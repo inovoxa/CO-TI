@@ -212,12 +212,38 @@ public final class CatalogoVOs {
         private LocalDateTime proximaTentativa;
         private String mensagem;
         private String resultado;
-        @Schema(description = "Dados do formulário enviados ao script; só para quem tem itsm:execucao:query")
-        private String dados;
+        @Schema(description = "Dados do formulário enviados ao script, como campo e valor; só para quem tem itsm:execucao:query")
+        private List<Campo> campos = new ArrayList<>();
+        @Schema(description = "Login da conta afetada no AD (o novo login, numa criação concluída)")
+        private String conta;
+        @Schema(description = "Nome da pessoa do pedido, quando o formulário traz")
+        private String pessoa;
         private Boolean senhaGuardada;
         private LocalDateTime senhaVistaEm;
         private LocalDateTime criadoEm;
         private LocalDateTime executadoEm;
+    }
+
+    @Data
+    @lombok.AllArgsConstructor
+    @lombok.NoArgsConstructor
+    public static class Campo {
+        private String campo;
+        private String valor;
+    }
+
+    /** Filtro da tela Execuções no AD; {@code status = atencao} junta erro e aguardando confirmação */
+    @Data
+    public static class ExecucaoFiltro {
+        private String status;
+        private Long chamadoId;
+        private String acao;
+        @Schema(description = "Trecho do login, do nome da pessoa ou de outro dado do pedido")
+        private String texto;
+        @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE)
+        private java.time.LocalDate de;
+        @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE)
+        private java.time.LocalDate ate;
     }
 
     @Data

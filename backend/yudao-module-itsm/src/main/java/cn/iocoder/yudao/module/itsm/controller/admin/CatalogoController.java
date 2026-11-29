@@ -125,9 +125,25 @@ public class CatalogoController {
     @GetMapping("/execucao/page")
     @Operation(summary = "Operações no AD pedidas pelos formulários")
     @PreAuthorize("@ss.hasPermission('itsm:execucao:query')")
-    public CommonResult<PageResult<CatalogoVOs.ExecucaoResp>> execucoes(@Valid PageParam p,
-                                                                         @RequestParam(value = "status", required = false) String status) {
-        return success(execucaoAdService.pagina(p, status));
+    public CommonResult<PageResult<CatalogoVOs.ExecucaoResp>> execucoes(@Valid PageParam p, CatalogoVOs.ExecucaoFiltro filtro) {
+        return success(execucaoAdService.pagina(p, filtro));
+    }
+
+    @GetMapping("/execucao/contagens")
+    @Operation(summary = "Quantas execuções há em cada situação")
+    @PreAuthorize("@ss.hasPermission('itsm:execucao:query')")
+    public CommonResult<java.util.Map<String, Long>> contagensExecucoes() {
+        return success(execucaoAdService.contagens());
+    }
+
+    /** Só o perfil Administrador (regra das planilhas); sem os dados pessoais do formulário */
+    @GetMapping("/execucao/exportar")
+    @Operation(summary = "Planilha das execuções do filtro")
+    @PreAuthorize("@ss.hasPermission('itsm:execucao:query')")
+    public void exportarExecucoes(CatalogoVOs.ExecucaoFiltro filtro, jakarta.servlet.http.HttpServletResponse resposta)
+            throws java.io.IOException {
+        cn.iocoder.yudao.framework.excel.core.util.Planilha.responder(resposta, "execucoes-ad.xlsx",
+                execucaoAdService.planilha(filtro, cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils.getLoginUserId()));
     }
 
     @GetMapping("/execucao/modo")

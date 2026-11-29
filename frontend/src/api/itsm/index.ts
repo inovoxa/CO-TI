@@ -508,7 +508,12 @@ export interface Execucao {
   proximaTentativa?: number
   mensagem?: string
   resultado?: string
-  dados?: string
+  /** Dados do formulário enviados ao script, como campo e valor */
+  campos: { campo: string; valor: string }[]
+  /** Login da conta afetada no AD (numa criação, o novo login depois de concluída) */
+  conta?: string
+  /** Nome da pessoa do pedido, quando o formulário traz */
+  pessoa?: string
   senhaGuardada: boolean
   senhaVistaEm?: number
   criadoEm: number
@@ -597,7 +602,23 @@ export const testarRegras = (
   fatos: Record<string, any>
 ): Promise<{ regraId: number; regraNome: string; acao: AcaoRegra }[]> =>
   request.post({ url: '/itsm/regra/testar', data: { fatos } })
-export const getExecucoes = (params: any) => request.get({ url: '/itsm/execucao/page', params })
+/** status 'atencao' junta erro e aguardando confirmação */
+export interface FiltroExecucao {
+  status?: string
+  chamadoId?: number
+  acao?: string
+  /** Trecho do login, do nome da pessoa ou de outro dado do pedido */
+  texto?: string
+  de?: string
+  ate?: string
+}
+export const getExecucoes = (params: FiltroExecucao & { pageNo: number; pageSize: number }) =>
+  request.get({ url: '/itsm/execucao/page', params })
+export const getContagensExecucoes = (): Promise<Record<string, number>> =>
+  request.get({ url: '/itsm/execucao/contagens' })
+/** Planilha do filtro, sem os dados pessoais do formulário (só Administrador) */
+export const exportarExecucoes = (params: FiltroExecucao): Promise<Blob> =>
+  request.download({ url: '/itsm/execucao/exportar', params })
 export const getModoAd = (): Promise<string> => request.get({ url: '/itsm/execucao/modo' })
 export const confirmarExecucao = (id: number) =>
   request.post({ url: '/itsm/execucao/confirmar', params: { id } })

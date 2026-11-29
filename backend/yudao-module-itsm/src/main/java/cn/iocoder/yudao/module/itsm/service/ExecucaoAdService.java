@@ -361,34 +361,146 @@ public class ExecucaoAdService {
         return m;
     }
 
+    /** Situações que pedem alguém: a operação falhou de vez ou espera um técnico confirmar */
+    static final List<String> ATENCAO = List.of("erro", "aguardando_confirmacao");
+    static final int MAX_EXPORTAR = 20_000;
+
     /** Fila para a equipe técnica. A senha cifrada nunca sai daqui. */
     @DataPermission(enable = false)
-    public PageResult<CatalogoVOs.ExecucaoResp> pagina(PageParam p, String status) {
-        PageResult<ExecucaoAdDO> r = execucaoMapper.selectPage(p, new LambdaQueryWrapperX<ExecucaoAdDO>()
-                .eqIfPresent(ExecucaoAdDO::getStatus, status).orderByDesc(ExecucaoAdDO::getId));
+    public PageResult<CatalogoVOs.ExecucaoResp> pagina(PageParam p, CatalogoVOs.ExecucaoFiltro f) {
+        PageResult<ExecucaoAdDO> r = execucaoMapper.selectPage(p, consulta(f));
+        Map<Long, String> titulos = titulos(r.getList());
+        return new PageResult<>(r.getList().stream().map(e -> resposta(e, titulos)).toList(), r.getTotal());
+    }
+
+    /** Quantas há em cada situação, para os contadores do topo da tela */
+    public Map<String, Long> contagens() {
+        Map<String, Long> m = new LinkedHashMap<>();
+        execucaoMapper.selectMaps(new com.baomidou.mybatisplus.core.conditions.query.QueryWrapper<ExecucaoAdDO>()
+                        .select("status", "count(*) AS total").groupBy("status"))
+                .forEach(l -> m.put(String.valueOf(l.get("status")), ((Number) l.get("total")).longValue()));
+        return m;
+    }
+
+    /**
+     * Planilha das execuções do filtro, sem os dados do formulário (CPF, nascimento, e-mail pessoal) e sem o resultado do
+     * script. Só Administrador (regra das planilhas); fica na auditoria.
+     */
+    @DataPermission(enable = false)
+    public List<cn.iocoder.yudao.framework.excel.core.util.Planilha.Aba> planilha(CatalogoVOs.ExecucaoFiltro f, Long userId) {
+        List<ExecucaoAdDO> lista = execucaoMapper.selectList(consulta(f).last("LIMIT " + MAX_EXPORTAR));
+        Map<Long, String> titulos = titulos(lista);
+        List<List<Object>> linhas = new ArrayList<>();
+        for (ExecucaoAdDO e : lista) {
+            CatalogoVOs.ExecucaoResp v = resposta(e, titulos);
+            linhas.add(new ArrayList<>(java.util.Arrays.asList(e.getChamadoId(), v.getChamadoTitulo(), e.getAcao(), v.getConta(),
+                    v.getPessoa(), e.getStatus(), e.getTentativas(), e.getMensagem(),
+                    cn.iocoder.yudao.framework.excel.core.util.Planilha.dataHora(e.getCriadoEm()),
+                    cn.iocoder.yudao.framework.excel.core.util.Planilha.dataHora(e.getExecutadoEm()))));
+        }
+        auditoria.registrar("ad.execucoes_exportar", userId, null, Map.of("linhas", linhas.size()));
+        return List.of(new cn.iocoder.yudao.framework.excel.core.util.Planilha.Aba("Execuções no AD", List.of("Chamado", "Pedido",
+                "Operação", "Conta no AD", "Pessoa", "Situação", "Tentativas", "Mensagem", "Criada em", "Executada em"), linhas));
+    }
+
+    private LambdaQueryWrapperX<ExecucaoAdDO> consulta(CatalogoVOs.ExecucaoFiltro f) {
+        LambdaQueryWrapperX<ExecucaoAdDO> w = new LambdaQueryWrapperX<>();
+        if ("atencao".equals(f.getStatus())) {
+            w.in(ExecucaoAdDO::getStatus, ATENCAO);
+        } else {
+            w.eqIfPresent(ExecucaoAdDO::getStatus, f.getStatus() == null || f.getStatus().isBlank() ? null : f.getStatus());
+        }
+        w.eqIfPresent(ExecucaoAdDO::getChamadoId, f.getChamadoId());
+        w.eqIfPresent(ExecucaoAdDO::getAcao, f.getAcao() == null || f.getAcao().isBlank() ? null : f.getAcao());
+        if (f.getTexto() != null && !f.getTexto().isBlank()) {
+            String t = "%" + f.getTexto().strip().toLowerCase(java.util.Locale.ROOT).replace("\\", "\\\\")
+                    .replace("%", "\\%").replace("_", "\\_") + "%";
+            w.and(x -> x.apply("lower(dados) LIKE {0}", t).or().apply("lower(coalesce(resultado, '')) LIKE {0}", t));
+        }
+        if (f.getDe() != null) {
+            w.ge(ExecucaoAdDO::getCriadoEm, f.getDe().atStartOfDay());
+        }
+        if (f.getAte() != null) {
+            w.lt(ExecucaoAdDO::getCriadoEm, f.getAte().plusDays(1).atStartOfDay());
+        }
+        return w.orderByDesc(ExecucaoAdDO::getId);
+    }
+
+    private Map<Long, String> titulos(List<ExecucaoAdDO> lista) {
         Map<Long, String> titulos = new HashMap<>();
-        if (!r.getList().isEmpty()) {
-            chamadoMapper.selectBatchIds(r.getList().stream().map(ExecucaoAdDO::getChamadoId).toList())
+        if (!lista.isEmpty()) {
+            chamadoMapper.selectBatchIds(lista.stream().map(ExecucaoAdDO::getChamadoId).distinct().toList())
                     .forEach(c -> titulos.put(c.getId(), c.getTitulo()));
         }
-        return new PageResult<>(r.getList().stream().map(e -> {
-            CatalogoVOs.ExecucaoResp v = new CatalogoVOs.ExecucaoResp();
-            v.setId(e.getId());
-            v.setChamadoId(e.getChamadoId());
-            v.setChamadoTitulo(titulos.getOrDefault(e.getChamadoId(), "(excluído)"));
-            v.setAcao(e.getAcao());
-            v.setStatus(e.getStatus());
-            v.setTentativas(e.getTentativas());
-            v.setProximaTentativa(e.getProximaTentativa());
-            v.setMensagem(e.getMensagem());
-            v.setResultado(e.getResultado());
-            v.setDados(e.getDados());
-            v.setSenhaGuardada(e.getSenhaCifrada() != null);
-            v.setSenhaVistaEm(e.getSenhaVistaEm());
-            v.setCriadoEm(e.getCriadoEm());
-            v.setExecutadoEm(e.getExecutadoEm());
-            return v;
-        }).toList(), r.getTotal());
+        return titulos;
+    }
+
+    private static CatalogoVOs.ExecucaoResp resposta(ExecucaoAdDO e, Map<Long, String> titulos) {
+        CatalogoVOs.ExecucaoResp v = new CatalogoVOs.ExecucaoResp();
+        v.setId(e.getId());
+        v.setChamadoId(e.getChamadoId());
+        v.setChamadoTitulo(titulos.getOrDefault(e.getChamadoId(), "(excluído)"));
+        v.setAcao(e.getAcao());
+        v.setStatus(e.getStatus());
+        v.setTentativas(e.getTentativas());
+        v.setProximaTentativa(e.getProximaTentativa());
+        v.setMensagem(e.getMensagem());
+        v.setResultado(e.getResultado());
+        Map<String, Object> dados = json(e.getDados());
+        Map<String, Object> resultado = json(e.getResultado());
+        v.setCampos(campos(dados));
+        v.setConta(conta(dados, resultado));
+        Object nome = dados.get("nome_completo");
+        v.setPessoa(nome == null || String.valueOf(nome).isBlank() ? null : String.valueOf(nome));
+        v.setSenhaGuardada(e.getSenhaCifrada() != null);
+        v.setSenhaVistaEm(e.getSenhaVistaEm());
+        v.setCriadoEm(e.getCriadoEm());
+        v.setExecutadoEm(e.getExecutadoEm());
+        return v;
+    }
+
+    /**
+     * A conta afetada: o login que o script devolveu (numa criação concluída) ou o campo de login do formulário
+     * (login_usuario_reset, login_usuario_desativar...). Não o login de quem pediu.
+     */
+    static String conta(Map<String, Object> dados, Map<String, Object> resultado) {
+        Object r = resultado.get("login");
+        if (r != null && !String.valueOf(r).isBlank()) {
+            return String.valueOf(r);
+        }
+        for (Map.Entry<String, Object> d : dados.entrySet()) {
+            if (d.getKey().startsWith("login_usuario") && d.getValue() != null && !String.valueOf(d.getValue()).isBlank()) {
+                return String.valueOf(d.getValue());
+            }
+        }
+        Object l = dados.get("login");
+        return l == null || String.valueOf(l).isBlank() ? null : String.valueOf(l);
+    }
+
+    /** "data_nascimento" → "Data nascimento"; o número do chamado já aparece na linha */
+    static List<CatalogoVOs.Campo> campos(Map<String, Object> dados) {
+        List<CatalogoVOs.Campo> out = new ArrayList<>();
+        dados.forEach((k, val) -> {
+            if (!"chamado_id".equals(k) && val != null && !String.valueOf(val).isBlank()) {
+                String rotulo = k.replace('_', ' ').strip();
+                rotulo = rotulo.isEmpty() ? k : Character.toUpperCase(rotulo.charAt(0)) + rotulo.substring(1);
+                out.add(new CatalogoVOs.Campo(rotulo, String.valueOf(val)));
+            }
+        });
+        return out;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> json(String s) {
+        if (s == null || s.isBlank()) {
+            return new LinkedHashMap<>();
+        }
+        try {
+            Map<String, Object> m = JsonUtils.parseObject(s, LinkedHashMap.class);
+            return m == null ? new LinkedHashMap<>() : m;
+        } catch (RuntimeException ex) {
+            return new LinkedHashMap<>();
+        }
     }
 
     private ExecucaoAdDO obter(Long id) {

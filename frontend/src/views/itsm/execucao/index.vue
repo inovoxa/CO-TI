@@ -1,18 +1,25 @@
+<!--
+  Service Desk → Execuções no AD: operações que o sistema faz sozinho no Active Directory a partir dos formulários
+  (criar conta, resetar senha, reativar, transferir, desativar). Abre no que precisa de alguém: erro e confirmação.
+-->
 <template>
+  <!-- contadores: clicar filtra -->
   <ContentWrap>
-    <div class="flex flex-wrap items-center gap-12px">
-      <el-select
-        v-model="status"
-        class="!w-220px"
-        clearable
-        placeholder="Todas as situações"
-        @change="buscar"
+    <div class="cartoes">
+      <div
+        v-for="c in cartoes"
+        :key="c.status"
+        :class="['cartao', c.tipo, { ativo: f.status === c.status }]"
+        @click="porCartao(c.status)"
       >
-        <el-option v-for="(s, k) in STATUS_EXECUCAO" :key="k" :label="s.rotulo" :value="k" />
-      </el-select>
-      <el-button @click="carregar"><Icon class="mr-4px" icon="ep:refresh" /> Atualizar</el-button>
+        <div class="numero">{{ c.total }}</div>
+        <div class="rotulo">{{ c.rotulo }}</div>
+        <div class="dica">{{ c.dica }}</div>
+      </div>
+      <div class="flex-1"></div>
       <el-tag
         :type="modo === 'ssh' ? 'success' : modo === 'simulado' ? 'warning' : 'info'"
+        class="self-start"
         disable-transitions
         effect="plain"
       >
@@ -22,36 +29,110 @@
   </ContentWrap>
 
   <ContentWrap>
-    <el-table v-loading="loading" :data="lista">
+    <div class="filtro">
+      <el-select v-model="f.status" class="!w-220px" clearable placeholder="Todas as situações" @change="buscar">
+        <el-option label="Precisa de atenção (erro ou confirmação)" value="atencao" />
+        <el-option v-for="(s, k) in ItsmApi.STATUS_EXECUCAO" :key="k" :label="s.rotulo" :value="k" />
+      </el-select>
+      <el-select v-model="f.acao" class="!w-190px" clearable placeholder="Todas as operações" @change="buscar">
+        <el-option v-for="a in ItsmApi.ACOES_AD" :key="a.valor" :label="a.rotulo" :value="a.valor" />
+      </el-select>
+      <el-input
+        v-model="f.texto"
+        class="!w-240px"
+        clearable
+        placeholder="Login ou nome da pessoa"
+        @change="buscar"
+        @keyup.enter="buscar"
+      >
+        <template #prefix><Icon icon="ep:search" /></template>
+      </el-input>
+      <el-input-number
+        v-model="f.chamadoId"
+        :controls="false"
+        :min="1"
+        class="!w-130px"
+        placeholder="Nº do chamado"
+        @change="buscar"
+      />
+      <el-date-picker
+        v-model="f.periodo"
+        class="!w-250px"
+        end-placeholder="até"
+        format="DD/MM/YYYY"
+        range-separator="a"
+        start-placeholder="criada de"
+        type="daterange"
+        value-format="YYYY-MM-DD"
+        @change="buscar"
+      />
+      <el-button @click="atualizar"><Icon class="mr-4px" icon="ep:refresh" />Atualizar</el-button>
+      <el-button v-if="filtrando" link type="primary" @click="limpar">Limpar filtros</el-button>
+      <div class="flex-1"></div>
+      <el-button v-hasRole="['super_admin']" :loading="exportando" plain @click="exportar">
+        <Icon class="mr-4px" icon="ep:download" />Exportar
+      </el-button>
+    </div>
+  </ContentWrap>
+
+  <ContentWrap>
+    <el-table v-loading="loading" :data="lista" row-key="id">
       <el-table-column type="expand">
         <template #default="{ row }">
-          <div class="px-16px">
-            <div v-if="row.mensagem"><b>Mensagem:</b> {{ row.mensagem }}</div>
-            <div v-if="row.resultado" class="mt-4px"
-              ><b>Resultado:</b> <code>{{ row.resultado }}</code></div
+          <div class="detalhe">
+            <el-alert
+              v-if="row.mensagem"
+              :closable="false"
+              :title="row.mensagem"
+              :type="row.status === 'erro' ? 'error' : 'info'"
+              class="mb-10px"
+              show-icon
+            />
+            <el-descriptions
+              v-if="row.campos.length"
+              :column="2"
+              border
+              size="small"
+              title="Dados enviados ao script"
             >
-            <div class="mt-4px"
-              ><b>Dados enviados ao script:</b> <code class="break-all">{{ row.dados }}</code></div
-            >
-            <div v-if="row.senhaVistaEm" class="mt-4px"
-              >Senha provisória vista pelo solicitante em {{ formatDate(row.senhaVistaEm) }}.</div
-            >
+              <el-descriptions-item v-for="c in row.campos" :key="c.campo" :label="c.campo">
+                {{ c.valor }}
+              </el-descriptions-item>
+            </el-descriptions>
+            <div v-if="row.resultado" class="mt-10px text-12px">
+              <b>Resultado do script:</b> <code class="break-all">{{ row.resultado }}</code>
+            </div>
+            <div class="nota mt-8px">
+              Criada em {{ formatDate(row.criadoEm) }}
+              <template v-if="row.senhaVistaEm">
+                · senha provisória vista pelo solicitante em {{ formatDate(row.senhaVistaEm) }}
+              </template>
+            </div>
           </div>
         </template>
       </el-table-column>
-      <el-table-column label="Chamado" width="90"
-        ><template #default="{ row }">#{{ row.chamadoId }}</template></el-table-column
-      >
-      <el-table-column label="Pedido" min-width="240" prop="chamadoTitulo" show-overflow-tooltip />
-      <el-table-column label="Operação" width="160">
-        <template #default="{ row }">{{
-          ACOES_AD.find((a) => a.valor === row.acao)?.rotulo || row.acao
-        }}</template>
-      </el-table-column>
-      <el-table-column label="Situação" width="180">
+      <el-table-column label="Chamado" width="100">
         <template #default="{ row }">
-          <el-tag :type="(STATUS_EXECUCAO[row.status]?.cor as any) || 'info'" disable-transitions>
-            {{ STATUS_EXECUCAO[row.status]?.rotulo || row.status }}
+          <el-button link type="primary" @click="detalheRef?.open(row.chamadoId)">
+            #{{ row.chamadoId }}
+          </el-button>
+        </template>
+      </el-table-column>
+      <el-table-column label="Pedido" min-width="220" prop="chamadoTitulo" show-overflow-tooltip />
+      <el-table-column label="Operação" width="150">
+        <template #default="{ row }">{{ rotuloAcao(row.acao) }}</template>
+      </el-table-column>
+      <el-table-column label="Conta no AD" min-width="190">
+        <template #default="{ row }">
+          <span v-if="row.conta" class="conta">{{ row.conta }}</span>
+          <span v-else class="nota">{{ row.acao === 'Criar' ? 'a criar' : '—' }}</span>
+          <div v-if="row.pessoa" class="nota">{{ row.pessoa }}</div>
+        </template>
+      </el-table-column>
+      <el-table-column label="Situação" width="200">
+        <template #default="{ row }">
+          <el-tag :type="(ItsmApi.STATUS_EXECUCAO[row.status]?.cor as any) || 'info'" disable-transitions>
+            {{ ItsmApi.STATUS_EXECUCAO[row.status]?.rotulo || row.status }}
           </el-tag>
           <el-tag
             v-if="row.senhaGuardada"
@@ -61,26 +142,18 @@
             size="small"
             >senha guardada</el-tag
           >
-        </template>
-      </el-table-column>
-      <el-table-column label="Tentativas" width="100">
-        <template #default="{ row }">
-          {{ row.tentativas }}
-          <div
-            v-if="row.status === 'pronta' && row.proximaTentativa"
-            class="text-12px text-[var(--el-text-color-secondary)]"
-          >
-            próxima {{ formatDate(row.proximaTentativa, 'HH:mm') }}
+          <div v-if="row.status === 'aguardando_aprovacao'" class="nota">
+            a aprovação está no chamado
+          </div>
+          <div v-if="row.status === 'pronta' && row.proximaTentativa" class="nota">
+            {{ row.tentativas ? 'nova tentativa' : 'agendada para' }}
+            {{ formatDate(row.proximaTentativa, 'DD/MM HH:mm') }}
           </div>
         </template>
       </el-table-column>
-      <el-table-column label="Mensagem" min-width="240" prop="mensagem" show-overflow-tooltip />
-      <el-table-column
-        :formatter="dateFormatter"
-        label="Executada em"
-        prop="executadoEm"
-        width="160"
-      />
+      <el-table-column align="center" label="Tentativas" width="95" prop="tentativas" />
+      <el-table-column label="Mensagem" min-width="200" prop="mensagem" show-overflow-tooltip />
+      <el-table-column :formatter="dateFormatter" label="Executada em" prop="executadoEm" width="160" />
       <el-table-column align="center" label="Ações" width="150">
         <template #default="{ row }">
           <el-button
@@ -120,16 +193,20 @@
       @pagination="carregar"
     />
   </ContentWrap>
+
+  <ChamadoDetalhe ref="detalheRef" @alterado="atualizar" />
 </template>
 
 <script lang="ts" setup>
 import { ElMessageBox } from 'element-plus'
 import { dateFormatter, formatDate } from '@/utils/formatTime'
+import download from '@/utils/download'
 import * as ItsmApi from '@/api/itsm'
-import { ACOES_AD, STATUS_EXECUCAO } from '@/api/itsm'
+import ChamadoDetalhe from '../chamado/ChamadoDetalhe.vue'
 
 defineOptions({ name: 'ItsmExecucaoAd' })
 const message = useMessage()
+
 const ROTULO_MODO: Record<string, string> = {
   desligado: 'desligada (técnicos executam)',
   simulado: 'simulada',
@@ -139,30 +216,102 @@ const ROTULO_MODO: Record<string, string> = {
 const loading = ref(true)
 const lista = ref<ItsmApi.Execucao[]>([])
 const total = ref(0)
-const status = ref<string>()
 const modo = ref('')
+const contagens = ref<Record<string, number>>({})
 const query = reactive({ pageNo: 1, pageSize: 20 })
+const detalheRef = ref<InstanceType<typeof ChamadoDetalhe>>()
+const vazio = () => ({
+  status: undefined as string | undefined,
+  acao: undefined as string | undefined,
+  texto: '',
+  chamadoId: undefined as number | undefined,
+  periodo: null as string[] | null
+})
+const f = ref(vazio())
+
+const qtd = (...s: string[]) => s.reduce((t, x) => t + (contagens.value[x] ?? 0), 0)
+const cartoes = computed(() => [
+  {
+    status: 'atencao',
+    rotulo: 'Precisam de atenção',
+    dica: 'erro ou aguardando confirmação',
+    total: qtd('erro', 'aguardando_confirmacao'),
+    tipo: qtd('erro', 'aguardando_confirmacao') ? 'perigo' : ''
+  },
+  {
+    status: 'aguardando_aprovacao',
+    rotulo: 'Aguardando aprovação',
+    dica: 'a aprovação está no chamado',
+    total: qtd('aguardando_aprovacao'),
+    tipo: 'aviso'
+  },
+  { status: 'pronta', rotulo: 'Na fila', dica: 'vão rodar em seguida', total: qtd('pronta', 'executando'), tipo: '' },
+  { status: 'sucesso', rotulo: 'Concluídas', dica: 'feitas no AD', total: qtd('sucesso'), tipo: 'ok' }
+])
+
+const filtrando = computed(
+  () => !!(f.value.status || f.value.acao || f.value.texto || f.value.chamadoId || f.value.periodo?.length)
+)
+
+const filtro = (): ItsmApi.FiltroExecucao => ({
+  status: f.value.status || undefined,
+  acao: f.value.acao || undefined,
+  texto: f.value.texto.trim() || undefined,
+  chamadoId: f.value.chamadoId || undefined,
+  de: f.value.periodo?.[0],
+  ate: f.value.periodo?.[1]
+})
 
 const carregar = async () => {
   loading.value = true
   try {
-    const data = await ItsmApi.getExecucoes({ ...query, status: status.value })
+    const data = await ItsmApi.getExecucoes({ ...query, ...filtro() })
     lista.value = data.list
     total.value = data.total
   } finally {
     loading.value = false
   }
 }
+
 const buscar = () => {
   query.pageNo = 1
   carregar()
+}
+
+const atualizar = async () => {
+  contagens.value = await ItsmApi.getContagensExecucoes()
+  await carregar()
+}
+
+/** Clicar no cartão filtra por ele; clicar de novo tira o filtro */
+const porCartao = (status: string) => {
+  f.value.status = f.value.status === status ? undefined : status
+  buscar()
+}
+
+const limpar = () => {
+  f.value = vazio()
+  buscar()
+}
+
+const rotuloAcao = (a: string) => ItsmApi.ACOES_AD.find((x) => x.valor === a)?.rotulo || a
+
+const exportando = ref(false)
+const exportar = async () => {
+  exportando.value = true
+  try {
+    download.excel(await ItsmApi.exportarExecucoes(filtro()), 'execucoes-ad.xlsx')
+    message.success('Planilha gerada, sem os dados pessoais do formulário')
+  } finally {
+    exportando.value = false
+  }
 }
 
 const confirmar = async (e: ItsmApi.Execucao) => {
   await message.confirm(`Confirmar a operação do chamado #${e.chamadoId}? A conta será bloqueada no AD.`)
   await ItsmApi.confirmarExecucao(e.id)
   message.success('Confirmada')
-  await carregar()
+  await atualizar()
 }
 
 const repetir = async (e: ItsmApi.Execucao) => {
@@ -173,24 +322,98 @@ const repetir = async (e: ItsmApi.Execucao) => {
   )
   await ItsmApi.repetirExecucao(e.id)
   message.success('Na fila')
-  await carregar()
+  await atualizar()
 }
 
 const cancelar = async (e: ItsmApi.Execucao) => {
-  const { value } = await ElMessageBox.prompt(
-    'Motivo (ex.: feito manualmente)',
-    'Cancelar execução',
-    {
-      confirmButtonText: 'Cancelar execução',
-      cancelButtonText: 'Voltar'
-    }
-  )
+  const { value } = await ElMessageBox.prompt('Motivo (ex.: feito manualmente)', 'Cancelar execução', {
+    confirmButtonText: 'Cancelar execução',
+    cancelButtonText: 'Voltar'
+  })
   await ItsmApi.cancelarExecucao(e.id, value)
-  await carregar()
+  await atualizar()
 }
 
 onMounted(async () => {
+  const [c, m] = await Promise.all([ItsmApi.getContagensExecucoes(), ItsmApi.getModoAd()])
+  contagens.value = c
+  modo.value = m
+  // abre no que precisa de alguém, quando houver
+  if (qtd('erro', 'aguardando_confirmacao')) f.value.status = 'atencao'
   await carregar()
-  modo.value = await ItsmApi.getModoAd()
 })
 </script>
+
+<style scoped>
+.cartoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.cartao {
+  min-width: 170px;
+  padding: 10px 14px;
+  cursor: pointer;
+  border: 1px solid var(--el-border-color);
+  border-left: 4px solid var(--el-color-info-light-5);
+  border-radius: 6px;
+  transition: background 0.15s;
+}
+
+.cartao:hover {
+  background: var(--el-fill-color-light);
+}
+
+.cartao.ativo {
+  background: var(--el-color-primary-light-9);
+  border-color: var(--el-color-primary);
+}
+
+.cartao.perigo {
+  border-left-color: var(--el-color-danger);
+}
+
+.cartao.aviso {
+  border-left-color: var(--el-color-warning);
+}
+
+.cartao.ok {
+  border-left-color: var(--el-color-success);
+}
+
+.numero {
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.cartao.perigo .numero {
+  color: var(--el-color-danger);
+}
+
+.rotulo {
+  font-size: 13px;
+}
+
+.dica,
+.nota {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+
+.filtro {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+
+.detalhe {
+  padding: 4px 16px 8px;
+}
+
+.conta {
+  font-family: Consolas, monospace;
+}
+</style>
