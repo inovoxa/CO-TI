@@ -7,7 +7,6 @@ import org.apache.fesod.sheet.ExcelWriter;
 import org.apache.fesod.sheet.FesodSheet;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellType;
-import org.apache.poi.ss.usermodel.DataFormatter;
 import org.apache.poi.ss.usermodel.DateUtil;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
@@ -39,6 +38,7 @@ public final class Planilha {
     private static final String TIPO_XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
     private static final DateTimeFormatter DATA_HORA = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
+    private static final DateTimeFormatter DATA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
     public record Aba(String nome, List<String> colunas, List<List<Object>> linhas) {
     }
@@ -144,6 +144,15 @@ public final class Planilha {
                 .replaceAll("[^a-z0-9]", "");
     }
 
+    /**
+     * Data digitada no Excel sai como 17/02/2026 (com a hora, se tiver), e não no formato da máquina do servidor, que
+     * pode ser o americano 2/17/26 e trocar dia por mês.
+     */
+    private static String data(Cell c) {
+        LocalDateTime d = c.getLocalDateTimeCellValue();
+        return d.toLocalTime().equals(java.time.LocalTime.MIDNIGHT) ? d.format(DATA) : d.format(DATA_HORA);
+    }
+
     /** Celular digitado como número não pode virar 1,6E+10; fórmula vale pelo último resultado calculado */
     private static String texto(Cell c) {
         if (c == null) {
@@ -152,7 +161,7 @@ public final class Planilha {
         CellType tipo = c.getCellType() == CellType.FORMULA ? c.getCachedFormulaResultType() : c.getCellType();
         return switch (tipo) {
             case STRING -> c.getStringCellValue().trim();
-            case NUMERIC -> DateUtil.isCellDateFormatted(c) ? new DataFormatter().formatCellValue(c)
+            case NUMERIC -> DateUtil.isCellDateFormatted(c) ? data(c)
                     : BigDecimal.valueOf(c.getNumericCellValue()).stripTrailingZeros().toPlainString();
             case BOOLEAN -> c.getBooleanCellValue() ? "sim" : "não";
             default -> "";

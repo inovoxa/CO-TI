@@ -2,9 +2,25 @@
   <ContentWrap>
     <el-tabs v-model="aba">
       <el-tab-pane label="Calendários" name="calendarios">
-        <el-button v-hasPermi="['itsm:calendario:update']" class="mb-12px" plain type="primary" @click="abrirCal()">
-          <Icon class="mr-5px" icon="ep:plus" /> Novo calendário
-        </el-button>
+        <div class="mb-12px flex gap-8px">
+          <el-button v-hasPermi="['itsm:calendario:update']" plain type="primary" @click="abrirCal()">
+            <Icon class="mr-5px" icon="ep:plus" /> Novo calendário
+          </el-button>
+          <el-button v-hasRole="['super_admin']" plain @click="exportarCal">
+            <Icon class="mr-5px" icon="ep:download" /> Exportar
+          </el-button>
+          <el-button
+            v-hasPermi="['itsm:calendario:update']"
+            v-hasRole="['super_admin']"
+            plain
+            @click="importadorCal?.abrir()"
+          >
+            <Icon class="mr-5px" icon="ep:upload" /> Importar
+          </el-button>
+        </div>
+        <p class="mb-12px mt-0 text-12px text-[var(--el-text-color-secondary)]">
+          Importe os feriados antes dos calendários: o calendário cita os feriados pelo nome e pela data.
+        </p>
         <el-table v-loading="loading" :data="calendarios">
           <el-table-column label="Calendário" min-width="180" prop="nome" />
           <el-table-column label="Expediente" min-width="320">
@@ -25,9 +41,22 @@
       </el-tab-pane>
 
       <el-tab-pane label="Feriados" name="feriados">
-        <el-button v-hasPermi="['itsm:calendario:update']" class="mb-12px" plain type="primary" @click="abrirFer()">
-          <Icon class="mr-5px" icon="ep:plus" /> Novo feriado
-        </el-button>
+        <div class="mb-12px flex gap-8px">
+          <el-button v-hasPermi="['itsm:calendario:update']" plain type="primary" @click="abrirFer()">
+            <Icon class="mr-5px" icon="ep:plus" /> Novo feriado
+          </el-button>
+          <el-button v-hasRole="['super_admin']" plain @click="exportarFer">
+            <Icon class="mr-5px" icon="ep:download" /> Exportar
+          </el-button>
+          <el-button
+            v-hasPermi="['itsm:calendario:update']"
+            v-hasRole="['super_admin']"
+            plain
+            @click="importadorFer?.abrir()"
+          >
+            <Icon class="mr-5px" icon="ep:upload" /> Importar
+          </el-button>
+        </div>
         <el-table :data="feriados">
           <el-table-column label="Feriado" min-width="200" prop="nome" />
           <el-table-column label="Data" width="220">
@@ -96,14 +125,40 @@
       <el-button @click="dlgFer = false">Cancelar</el-button>
     </template>
   </Dialog>
+
+  <ImportarPlanilha
+    ref="importadorCal"
+    :analisar="ItsmApi.planilhaCalendarios.analisar"
+    :aplicar="ItsmApi.planilhaCalendarios.aplicar"
+    nome-plural="calendários"
+    nome-singular="calendário"
+    @importado="carregar"
+  />
+  <ImportarPlanilha
+    ref="importadorFer"
+    :analisar="ItsmApi.planilhaFeriados.analisar"
+    :aplicar="ItsmApi.planilhaFeriados.aplicar"
+    nome-plural="feriados"
+    nome-singular="feriado"
+    @importado="carregar"
+  />
 </template>
 
 <script lang="ts" setup>
+import download from '@/utils/download'
+import ImportarPlanilha from '@/components/ImportarPlanilha/index.vue'
 import * as ItsmApi from '@/api/itsm'
 import { DIAS } from '@/api/itsm'
 
 defineOptions({ name: 'ItsmCalendario' })
 const message = useMessage()
+
+const importadorCal = ref<InstanceType<typeof ImportarPlanilha>>()
+const importadorFer = ref<InstanceType<typeof ImportarPlanilha>>()
+const exportarCal = async () =>
+  download.excel(await ItsmApi.planilhaCalendarios.exportar(), 'calendarios.xlsx')
+const exportarFer = async () =>
+  download.excel(await ItsmApi.planilhaFeriados.exportar(), 'feriados.xlsx')
 
 const aba = ref('calendarios')
 const loading = ref(true)

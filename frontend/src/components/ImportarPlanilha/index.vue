@@ -225,7 +225,9 @@ const confirmar = async () => {
   const ids = remover.value ? previa.value.ausentes.map((i) => i.id!) : []
   if (ids.length) {
     await message.delConfirm(
-      `Remover definitivamente ${ids.length} ${rotulo(ids.length)}? Esta ação não pode ser desfeita.`
+      props.desativar
+        ? `Desativar ${ids.length} ${rotulo(ids.length)}? Dá para reativar depois pela tela.`
+        : `Remover definitivamente ${ids.length} ${rotulo(ids.length)}? Esta ação não pode ser desfeita.`
     )
   }
   aplicando.value = true

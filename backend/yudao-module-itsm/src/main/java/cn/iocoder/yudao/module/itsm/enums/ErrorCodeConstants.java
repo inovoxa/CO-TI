@@ -156,4 +156,7 @@ public interface ErrorCodeConstants {
     ErrorCode ESTOQUE_ITEM_NAO_EXISTE = new ErrorCode(1_101_012_000, "Item não encontrado no estoque");
     ErrorCode ESTOQUE_INVALIDO = new ErrorCode(1_101_012_001, "{}");
 
+    // planilhas dos cadastros 1-101-013-xxx
+    ErrorCode PLANILHA_INVALIDA = new ErrorCode(1_101_013_000, "Planilha inválida: {}");
+
 }

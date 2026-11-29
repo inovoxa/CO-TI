@@ -3,6 +3,17 @@
     <el-button v-hasPermi="['itsm:origem:create']" plain type="primary" @click="abrir()">
       <Icon class="mr-5px" icon="ep:plus" /> Nova origem
     </el-button>
+    <el-button v-hasRole="['super_admin']" plain @click="exportar">
+      <Icon class="mr-5px" icon="ep:download" /> Exportar
+    </el-button>
+    <el-button
+      v-hasPermi="['itsm:origem:create', 'itsm:origem:update']"
+      v-hasRole="['super_admin']"
+      plain
+      @click="importador?.abrir()"
+    >
+      <Icon class="mr-5px" icon="ep:upload" /> Importar
+    </el-button>
   </ContentWrap>
 
   <ContentWrap>
@@ -40,9 +51,21 @@
       <el-button @click="dialogo = false">Cancelar</el-button>
     </template>
   </Dialog>
+
+  <ImportarPlanilha
+    ref="importador"
+    :analisar="ItsmApi.planilhaOrigens.analisar"
+    :aplicar="ItsmApi.planilhaOrigens.aplicar"
+    desativar
+    nome-plural="origens"
+    nome-singular="origem"
+    @importado="carregar"
+  />
 </template>
 
 <script lang="ts" setup>
+import download from '@/utils/download'
+import ImportarPlanilha from '@/components/ImportarPlanilha/index.vue'
 import * as ItsmApi from '@/api/itsm'
 
 defineOptions({ name: 'ItsmOrigem' })
@@ -55,6 +78,9 @@ const formRef = ref()
 const vazio = (): ItsmApi.Origem => ({ nome: '', padraoPortal: false, padraoEmail: false, ativo: true })
 const form = ref<ItsmApi.Origem>(vazio())
 const regras = { nome: [{ required: true, message: 'Informe o nome', trigger: 'blur' }] }
+const importador = ref<InstanceType<typeof ImportarPlanilha>>()
+const exportar = async () =>
+  download.excel(await ItsmApi.planilhaOrigens.exportar(), 'origens.xlsx')
 
 const carregar = async () => {
   loading.value = true

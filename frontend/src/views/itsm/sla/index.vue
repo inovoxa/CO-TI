@@ -9,6 +9,17 @@
           <el-button v-hasPermi="['itsm:sla:update']" @click="rodarAgora">
             <Icon class="mr-5px" icon="ep:video-play" /> Rodar escalonamento agora
           </el-button>
+          <el-button v-hasRole="['super_admin']" plain @click="exportar">
+            <Icon class="mr-5px" icon="ep:download" /> Exportar
+          </el-button>
+          <el-button
+            v-hasPermi="['itsm:sla:update']"
+            v-hasRole="['super_admin']"
+            plain
+            @click="importador?.abrir()"
+          >
+            <Icon class="mr-5px" icon="ep:upload" /> Importar
+          </el-button>
         </div>
         <el-table v-loading="loading" :data="slas">
           <el-table-column label="SLA" min-width="200" prop="nome" />
@@ -206,15 +217,30 @@
       <el-button @click="dialogo = false">Cancelar</el-button>
     </template>
   </Dialog>
+
+  <ImportarPlanilha
+    ref="importador"
+    :analisar="ItsmApi.planilhaSlas.analisar"
+    :aplicar="ItsmApi.planilhaSlas.aplicar"
+    desativar
+    nome-plural="SLAs"
+    nome-singular="SLA"
+    @importado="carregar"
+  />
 </template>
 
 <script lang="ts" setup>
 import UsuarioSelect from '@/components/UsuarioSelect/index.vue'
+import download from '@/utils/download'
+import ImportarPlanilha from '@/components/ImportarPlanilha/index.vue'
 import * as ItsmApi from '@/api/itsm'
 import { PRIORIDADES, UNIDADES } from '@/api/itsm'
 
 defineOptions({ name: 'ItsmSla' })
 const message = useMessage()
+
+const importador = ref<InstanceType<typeof ImportarPlanilha>>()
+const exportar = async () => download.excel(await ItsmApi.planilhaSlas.exportar(), 'slas.xlsx')
 
 const aba = ref('slas')
 const loading = ref(true)

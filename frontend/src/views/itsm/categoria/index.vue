@@ -6,6 +6,17 @@
     <el-button @click="expandir = !expandir"
       ><Icon class="mr-5px" icon="ep:sort" /> Expandir/recolher</el-button
     >
+    <el-button v-hasRole="['super_admin']" plain @click="exportar">
+      <Icon class="mr-5px" icon="ep:download" /> Exportar
+    </el-button>
+    <el-button
+      v-hasPermi="['itsm:categoria:create', 'itsm:categoria:update']"
+      v-hasRole="['super_admin']"
+      plain
+      @click="importador?.abrir()"
+    >
+      <Icon class="mr-5px" icon="ep:upload" /> Importar
+    </el-button>
   </ContentWrap>
 
   <ContentWrap>
@@ -156,16 +167,32 @@
       <el-button @click="dialogo = false">Cancelar</el-button>
     </template>
   </Dialog>
+
+  <ImportarPlanilha
+    ref="importador"
+    :analisar="ItsmApi.planilhaCategorias.analisar"
+    :aplicar="ItsmApi.planilhaCategorias.aplicar"
+    desativar
+    nome-plural="categorias"
+    nome-singular="categoria"
+    @importado="carregar"
+  />
 </template>
 
 <script lang="ts" setup>
 import UsuarioSelect from '@/components/UsuarioSelect/index.vue'
 import { garantirUsuarios, nomeUsuario } from '@/hooks/web/useUsuarios'
 import { handleTree } from '@/utils/tree'
+import download from '@/utils/download'
+import ImportarPlanilha from '@/components/ImportarPlanilha/index.vue'
 import * as ItsmApi from '@/api/itsm'
 
 defineOptions({ name: 'ItsmCategoria' })
 const message = useMessage()
+
+const importador = ref<InstanceType<typeof ImportarPlanilha>>()
+const exportar = async () =>
+  download.excel(await ItsmApi.planilhaCategorias.exportar(), 'categorias.xlsx')
 
 const loading = ref(true)
 const lista = ref<ItsmApi.Categoria[]>([])

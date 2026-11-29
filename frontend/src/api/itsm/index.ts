@@ -1,4 +1,5 @@
 import request from '@/config/axios'
+import type { ImportacaoPrevia, ImportacaoResultado } from '@/api/monitoramento'
 
 // ========== tipos ==========
 
@@ -252,6 +253,31 @@ export const salvarOrigem = (data: Origem): Promise<number> =>
   request.post({ url: '/itsm/origem/save', data })
 export const excluirOrigem = (id: number) =>
   request.delete({ url: '/itsm/origem/delete', params: { id } })
+
+// ========== planilhas dos cadastros (exportar e importar com prévia) ==========
+
+/** request.upload devolve a resposta inteira ({ code, data, msg }), ao contrário de get e post. */
+const enviarPlanilha = async <T>(url: string, data: object): Promise<T> =>
+  (await request.upload<{ data: T }>({ url, data })).data
+
+/** Exportar, analisar e aplicar a planilha de um cadastro, como `/itsm/categoria` */
+const planilhaDoCadastro = (base: string) => ({
+  exportar: (): Promise<Blob> => request.download({ url: `${base}/exportar` }),
+  analisar: (arquivo: File) =>
+    enviarPlanilha<ImportacaoPrevia>(`${base}/importar/analisar`, { arquivo }),
+  aplicar: (arquivo: File, removerIds: number[]) =>
+    enviarPlanilha<ImportacaoResultado>(`${base}/importar`, {
+      arquivo,
+      removerIds: removerIds.join(',')
+    })
+})
+
+export const planilhaCategorias = planilhaDoCadastro('/itsm/categoria')
+export const planilhaEquipes = planilhaDoCadastro('/itsm/equipe')
+export const planilhaOrigens = planilhaDoCadastro('/itsm/origem')
+export const planilhaSlas = planilhaDoCadastro('/itsm/sla')
+export const planilhaCalendarios = planilhaDoCadastro('/itsm/calendario')
+export const planilhaFeriados = planilhaDoCadastro('/itsm/feriado')
 
 // ========== SLA, calendários e feriados ==========
 

@@ -3,6 +3,17 @@
     <el-button v-hasPermi="['itsm:equipe:create']" plain type="primary" @click="abrir()">
       <Icon class="mr-5px" icon="ep:plus" /> Nova equipe
     </el-button>
+    <el-button v-hasRole="['super_admin']" plain @click="exportar">
+      <Icon class="mr-5px" icon="ep:download" /> Exportar
+    </el-button>
+    <el-button
+      v-hasPermi="['itsm:equipe:create', 'itsm:equipe:update']"
+      v-hasRole="['super_admin']"
+      plain
+      @click="importador?.abrir()"
+    >
+      <Icon class="mr-5px" icon="ep:upload" /> Importar
+    </el-button>
   </ContentWrap>
 
   <ContentWrap>
@@ -77,15 +88,31 @@
       <el-button @click="dialogo = false">Cancelar</el-button>
     </template>
   </Dialog>
+
+  <ImportarPlanilha
+    ref="importador"
+    :analisar="ItsmApi.planilhaEquipes.analisar"
+    :aplicar="ItsmApi.planilhaEquipes.aplicar"
+    desativar
+    nome-plural="equipes"
+    nome-singular="equipe"
+    @importado="carregar"
+  />
 </template>
 
 <script lang="ts" setup>
 import UsuarioSelect from '@/components/UsuarioSelect/index.vue'
 import { nomeUsuario } from '@/hooks/web/useUsuarios'
+import download from '@/utils/download'
+import ImportarPlanilha from '@/components/ImportarPlanilha/index.vue'
 import * as ItsmApi from '@/api/itsm'
 
 defineOptions({ name: 'ItsmEquipe' })
 const message = useMessage()
+
+const importador = ref<InstanceType<typeof ImportarPlanilha>>()
+const exportar = async () =>
+  download.excel(await ItsmApi.planilhaEquipes.exportar(), 'equipes.xlsx')
 
 const loading = ref(true)
 const lista = ref<ItsmApi.Equipe[]>([])
