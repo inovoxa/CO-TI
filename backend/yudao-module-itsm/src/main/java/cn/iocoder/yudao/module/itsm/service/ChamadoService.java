@@ -91,6 +91,8 @@ public class ChamadoService {
     @Resource
     private PermissionApi permissionApi;
     @Resource
+    private DistribuicaoService distribuicaoService;
+    @Resource
     private ItsmProperties props;
     @Resource
     private ApplicationEventPublisher eventos;
@@ -284,6 +286,17 @@ public class ChamadoService {
                 Optional.ofNullable(cat.getEquipeId()).ifPresent(equipes::add);
             }
         }
+        // equipe que distribui: um técnico dela recebe também (rodízio ou menos ocupado); a equipe continua no chamado
+        DistribuicaoService.Escolha distribuido = null;
+        if (tecnicos.isEmpty()) {
+            for (Long equipe : equipes.stream().distinct().toList()) {
+                distribuido = distribuicaoService.escolher(equipe);
+                if (distribuido != null) {
+                    tecnicos.add(distribuido.userId());
+                    break;
+                }
+            }
+        }
         CicloChamado.abrir(c, agora, !tecnicos.isEmpty() || !equipes.isEmpty());
         slaService.aplicarNaAbertura(c);
         chamadoMapper.insert(c);
@@ -298,6 +311,9 @@ public class ChamadoService {
         equipes.stream().distinct().forEach(e -> inserirAtor(c.getId(), AtorTipo.TECNICO, null, e));
         registrar(c.getId(), userId, "criado", null, ChamadoStatus.de(c.getStatus()).getRotulo());
         regras.nomes().forEach(n -> registrar(c.getId(), null, "regra", null, n));
+        if (distribuido != null) {
+            registrar(c.getId(), null, "distribuido", null, distribuido.descricao());
+        }
         pedirAprovacoesDasRegras(c.getId(), primeiro, regras);
         publicar(c.getId(), "criado", userId);
         return c.getId();
@@ -488,6 +504,10 @@ public class ChamadoService {
                 || (req.getEquipeId() != null && tipo != AtorTipo.TECNICO)) {
             throw exception(CHAMADO_ATOR_INVALIDO);
         }
+        boolean assumindo = req.getEquipeId() == null && Objects.equals(req.getUserId(), userId);
+        if (tipo == AtorTipo.TECNICO && !assumindo && !tem(userId, P_ATRIBUIR)) {
+            throw exception(CHAMADO_SO_QUEM_ATRIBUI);
+        }
         chamadoVisivel(req.getChamadoId());
         ChamadoDO c = travar(req.getChamadoId());
         exigirNaoFechado(c);
@@ -496,7 +516,8 @@ public class ChamadoService {
         } else {
             cadastros.obterEquipe(req.getEquipeId());
         }
-        boolean existe = atorMapper.selectList(ChamadoAtorDO::getChamadoId, c.getId()).stream()
+        List<ChamadoAtorDO> atuais = atorMapper.selectList(ChamadoAtorDO::getChamadoId, c.getId());
+        boolean existe = atuais.stream()
                 .anyMatch(a -> a.getTipo() == tipo.getCodigo() && Objects.equals(a.getUserId(), req.getUserId())
                         && Objects.equals(a.getEquipeId(), req.getEquipeId()));
         if (existe) {
@@ -508,6 +529,15 @@ public class ChamadoService {
         }
         registrar(c.getId(), userId, tipo.name().toLowerCase() + "+",
                 null, req.getUserId() != null ? nomePessoa(req.getUserId()) : cadastros.obterEquipe(req.getEquipeId()).getNome());
+        // mandado para uma equipe que distribui e ainda sem técnico pessoa: um técnico dela recebe também
+        if (tipo == AtorTipo.TECNICO && req.getEquipeId() != null
+                && atuais.stream().noneMatch(a -> a.getTipo() == AtorTipo.TECNICO.getCodigo() && a.getUserId() != null)) {
+            DistribuicaoService.Escolha x = distribuicaoService.escolher(req.getEquipeId());
+            if (x != null) {
+                inserirAtor(c.getId(), AtorTipo.TECNICO, x.userId(), null);
+                registrar(c.getId(), null, "distribuido", null, x.descricao());
+            }
+        }
         publicar(c.getId(), "ator", userId, atorId);
     }
 
@@ -516,6 +546,9 @@ public class ChamadoService {
         ChamadoAtorDO a = atorMapper.selectById(atorId);
         if (a == null) {
             throw exception(CHAMADO_ATOR_NAO_EXISTE);
+        }
+        if (a.getTipo() == AtorTipo.TECNICO.getCodigo() && !Objects.equals(a.getUserId(), userId) && !tem(userId, P_ATRIBUIR)) {
+            throw exception(CHAMADO_SO_QUEM_ATRIBUI);
         }
         chamadoVisivel(a.getChamadoId());
         ChamadoDO c = travar(a.getChamadoId());
@@ -534,6 +567,29 @@ public class ChamadoService {
                 a.getUserId() != null ? nomePessoa(a.getUserId()) : a.getEquipeId() != null
                         ? cadastros.obterEquipe(a.getEquipeId()).getNome() : a.getEmail(), null);
         publicar(c.getId(), "ator", userId);
+    }
+
+    /**
+     * O técnico logado sai do chamado, que volta para a equipe (ou para a fila de novos, se não tiver equipe). Não
+     * redistribui: quem coordena decide para quem vai.
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public void devolver(Long id, Long userId) {
+        ChamadoAtorDO meu = atorMapper.selectList(ChamadoAtorDO::getChamadoId, id).stream()
+                .filter(a -> a.getTipo() == AtorTipo.TECNICO.getCodigo() && Objects.equals(a.getUserId(), userId))
+                .findFirst().orElseThrow(() -> exception(CHAMADO_NAO_E_SEU));
+        removerAtor(meu.getId(), userId);
+    }
+
+    /**
+     * Abrindo pela tela, escolher equipe ou outro técnico é de quem atribui; o técnico pode abrir já como técnico de si
+     * mesmo. A abertura automática (monitores, alertas, e-mail) não passa por aqui.
+     */
+    public void exigirQuemAtribui(ChamadoVOs.CriarReq req, Long userId) {
+        boolean outros = !req.getEquipeIds().isEmpty() || req.getTecnicoIds().stream().anyMatch(t -> !Objects.equals(t, userId));
+        if (outros && !tem(userId, P_ATRIBUIR)) {
+            throw exception(CHAMADO_SO_QUEM_ATRIBUI);
+        }
     }
 
     /** O técnico logado assume o chamado (entra como técnico). */
@@ -1286,8 +1342,11 @@ public class ChamadoService {
         if (tecnico && st != ChamadoStatus.FECHADO) {
             if (tem(userId, P_UPDATE)) a.add("editar");
             if (tem(userId, P_ATRIBUIR)) a.add("atribuir");
+            // solicitantes e observadores: quem atende também mexe; técnicos e equipes só quem atribui
+            if (tem(userId, P_ATRIBUIR) || tem(userId, P_ATENDER)) a.add("participantes");
             if (tem(userId, P_ATENDER)) {
                 if (st.aberto() && !souTecnico) a.add("assumir");
+                if (st.aberto() && souTecnico) a.add("devolver");
                 if (st.aberto()) a.add("tarefa");
                 if (st.aberto()) a.add("solucionar");
                 if (st.aberto() && st != ChamadoStatus.PENDENTE) a.add("pendente");

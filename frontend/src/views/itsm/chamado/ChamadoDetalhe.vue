@@ -37,6 +37,9 @@
           >
             <Icon class="mr-4px" icon="ep:pointer" />Assumir
           </el-button>
+          <el-button v-if="pode('devolver')" @click="devolver">
+            <Icon class="mr-4px" icon="ep:back" />Devolver
+          </el-button>
           <el-button v-if="pode('pendente')" @click="pendente">
             <Icon class="mr-4px" icon="ep:video-pause" />Pendente
           </el-button>
@@ -331,7 +334,7 @@
           <div class="mb-6px flex items-center justify-between text-13px font-bold">
             {{ g.rotulo }}
             <el-button
-              v-if="pode('atribuir')"
+              v-if="mexeNoGrupo(g.tipo)"
               link
               size="small"
               type="primary"
@@ -344,7 +347,7 @@
             <el-tag
               v-for="a in (chamado as any)[g.campo]"
               :key="a.id"
-              :closable="pode('atribuir')"
+              :closable="mexeNoGrupo(g.tipo)"
               disable-transitions
               effect="plain"
               @close="removerAtor(a)"
@@ -603,6 +606,7 @@ const CAMPOS: Record<string, string> = {
   escalonamento: 'Escalonamento',
   satisfacao: 'Satisfação',
   regra: 'Regra aplicada',
+  distribuido: 'Distribuído para',
   'aprovacao+': '+ Aprovador',
   'problema+': '+ Problema',
   'mudanca+': '+ Mudança',
@@ -644,6 +648,8 @@ const atorDialogo = reactive({
 })
 
 const pode = (a: string) => !!chamado.value?.acoes.includes(a)
+/** Técnicos e equipes: só quem atribui; solicitantes e observadores: também quem atende */
+const mexeNoGrupo = (tipo: number) => (tipo === 2 ? pode('atribuir') : pode('participantes'))
 const rotuloAcaoAd = computed(
   () =>
     ACOES_AD.find((x) => x.valor === chamado.value?.execucaoAdAcao)?.rotulo ||
@@ -940,6 +946,17 @@ const enviarPedidoAprovacao = async () => {
   pedido.visivel = false
   message.success('Aprovação pedida')
   await recarregar()
+}
+
+const devolver = async () => {
+  await message.confirm(
+    'Devolver o chamado? Você sai dele, e ele volta para a equipe (ou para a fila de novos, se não tiver equipe).'
+  )
+  await ItsmApi.devolver(chamado.value!.id)
+  message.success('Chamado devolvido')
+  // sem equipe em comum, o técnico deixa de enxergar o chamado: fecha em vez de recarregar
+  visivel.value = false
+  emit('alterado')
 }
 
 const removerAtor = async (a: ItsmApi.Ator) => {

@@ -27,5 +27,9 @@ public class EquipeDO extends BaseDO {
     /** Grupo do AD que alimenta os membros (opcional) */
     private String grupoAd;
     private Boolean ativo;
+    /** Chamado que chega à equipe vai também para um técnico dela: nenhuma, rodizio ou menos_ocupado (Distribuicao) */
+    private String distribuicao;
+    /** Quem recebeu o último chamado distribuído, para o rodízio continuar do próximo */
+    private Long ultimoDistribuidoId;
 
 }

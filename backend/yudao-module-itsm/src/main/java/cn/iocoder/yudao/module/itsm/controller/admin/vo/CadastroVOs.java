@@ -56,6 +56,9 @@ public final class CadastroVOs {
         @Size(max = 255)
         private String grupoAd;
         private Boolean ativo = true;
+        @Schema(description = "Chamado que chega à equipe vai também para um técnico: nenhuma, rodizio ou menos_ocupado")
+        @Pattern(regexp = "nenhuma|rodizio|menos_ocupado", message = "Distribuição inválida")
+        private String distribuicao = "nenhuma";
         /** Membros da equipe (substitui a lista atual) */
         private List<Membro> membros = new ArrayList<>();
     }
@@ -76,6 +79,7 @@ public final class CadastroVOs {
         private String email;
         private String grupoAd;
         private Boolean ativo;
+        private String distribuicao;
         private List<Membro> membros = new ArrayList<>();
     }
 

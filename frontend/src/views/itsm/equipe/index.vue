@@ -33,6 +33,18 @@
           </el-tag>
         </template>
       </el-table-column>
+      <el-table-column label="Distribuição" width="140">
+        <template #default="{ row }">
+          <el-tag
+            v-if="row.distribuicao && row.distribuicao !== 'nenhuma'"
+            disable-transitions
+            size="small"
+            type="success"
+            >{{ rotuloDistribuicao(row.distribuicao) }}</el-tag
+          >
+          <span v-else class="text-[var(--el-text-color-placeholder)]">nenhuma</span>
+        </template>
+      </el-table-column>
       <el-table-column label="E-mail" prop="email" width="200" />
       <el-table-column label="Grupo do AD" prop="grupoAd" show-overflow-tooltip width="200" />
       <el-table-column align="center" label="Ativa" width="80">
@@ -81,6 +93,19 @@
           </el-checkbox>
         </el-checkbox-group>
       </el-form-item>
+      <el-form-item label="Distribuição">
+        <el-radio-group v-model="form.distribuicao">
+          <el-radio-button v-for="d in ItsmApi.DISTRIBUICOES" :key="d.valor" :value="d.valor">
+            {{ d.rotulo }}
+          </el-radio-button>
+        </el-radio-group>
+        <div class="w-full text-12px leading-snug text-[var(--el-text-color-secondary)]">
+          {{ ItsmApi.DISTRIBUICOES.find((d) => d.valor === form.distribuicao)?.ajuda }}
+          <template v-if="form.distribuicao !== 'nenhuma'">
+            Recebe quem é membro, está ativo e pode atender; o supervisor só recebe se for o único.
+          </template>
+        </div>
+      </el-form-item>
       <el-form-item label="Ativa"><el-switch v-model="form.ativo" /></el-form-item>
     </el-form>
     <template #footer>
@@ -111,6 +136,8 @@ defineOptions({ name: 'ItsmEquipe' })
 const message = useMessage()
 
 const importador = ref<InstanceType<typeof ImportarPlanilha>>()
+const rotuloDistribuicao = (d: string) =>
+  ItsmApi.DISTRIBUICOES.find((x) => x.valor === d)?.rotulo || d
 const exportar = async () =>
   download.excel(await ItsmApi.planilhaEquipes.exportar(), 'equipes.xlsx')
 
@@ -126,6 +153,7 @@ const vazio = (): ItsmApi.Equipe => ({
   email: '',
   grupoAd: '',
   ativo: true,
+  distribuicao: 'nenhuma',
   membros: []
 })
 const form = ref<ItsmApi.Equipe>(vazio())

@@ -87,6 +87,7 @@ public class ChamadoController {
     @Operation(summary = "Abrir chamado (equipe técnica)")
     @PreAuthorize("@ss.hasPermission('itsm:chamado:create')")
     public CommonResult<Long> criar(@Valid @RequestBody ChamadoVOs.CriarReq req) {
+        chamadoService.exigirQuemAtribui(req, getLoginUserId());
         return success(chamadoService.criar(req, getLoginUserId()));
     }
 
@@ -107,18 +108,26 @@ public class ChamadoController {
     }
 
     @PostMapping("/ator")
-    @Operation(summary = "Incluir solicitante, observador ou técnico (pessoa ou equipe)")
-    @PreAuthorize("@ss.hasPermission('itsm:chamado:atribuir')")
+    @Operation(summary = "Incluir solicitante, observador ou técnico (pessoa ou equipe); técnico e equipe só com atribuir")
+    @PreAuthorize("@ss.hasAnyPermissions('itsm:chamado:atribuir', 'itsm:chamado:atender')")
     public CommonResult<Boolean> adicionarAtor(@Valid @RequestBody ChamadoVOs.AtorReq req) {
         chamadoService.adicionarAtor(req, getLoginUserId());
         return success(true);
     }
 
     @DeleteMapping("/ator")
-    @Operation(summary = "Remover participante")
-    @PreAuthorize("@ss.hasPermission('itsm:chamado:atribuir')")
+    @Operation(summary = "Remover participante; tirar outro técnico ou equipe só com atribuir")
+    @PreAuthorize("@ss.hasAnyPermissions('itsm:chamado:atribuir', 'itsm:chamado:atender')")
     public CommonResult<Boolean> removerAtor(@RequestParam("id") Long atorId) {
         chamadoService.removerAtor(atorId, getLoginUserId());
+        return success(true);
+    }
+
+    @PostMapping("/devolver")
+    @Operation(summary = "O técnico logado sai do chamado, que volta para a equipe ou para a fila")
+    @PreAuthorize("@ss.hasPermission('itsm:chamado:atender')")
+    public CommonResult<Boolean> devolver(@RequestParam("id") Long id) {
+        chamadoService.devolver(id, getLoginUserId());
         return success(true);
     }
 

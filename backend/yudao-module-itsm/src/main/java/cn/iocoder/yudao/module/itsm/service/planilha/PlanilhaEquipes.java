@@ -6,6 +6,7 @@ import cn.iocoder.yudao.module.itsm.controller.admin.vo.CadastroVOs;
 import cn.iocoder.yudao.module.itsm.controller.admin.vo.PlanilhaVOs;
 import cn.iocoder.yudao.module.itsm.dal.dataobject.EquipeDO;
 import cn.iocoder.yudao.module.itsm.dal.mysql.EquipeMapper;
+import cn.iocoder.yudao.module.itsm.dominio.Distribuicao;
 import cn.iocoder.yudao.module.itsm.service.CadastroService;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
@@ -33,9 +34,9 @@ import java.util.stream.Collectors;
 public class PlanilhaEquipes extends ImportacaoCadastro<CadastroVOs.EquipeResp, CadastroVOs.EquipeSalvar> {
 
     private static final String NOME = "nome", DESCRICAO = "descricao", EMAIL = "email", GRUPO_AD = "grupoAd",
-            MEMBROS = "membros", SUPERVISORES = "supervisores", ATIVO = "ativo";
+            MEMBROS = "membros", SUPERVISORES = "supervisores", DISTRIBUICAO = "distribuicao", ATIVO = "ativo";
     static final List<String> COLUNAS = List.of("Equipe", "Descrição", "E-mail", "Grupo do AD", "Membros (login)",
-            "Supervisores (login)", "Situação");
+            "Supervisores (login)", "Distribuição", "Situação");
 
     @Resource
     private CadastroService cadastroService;
@@ -51,7 +52,7 @@ public class PlanilhaEquipes extends ImportacaoCadastro<CadastroVOs.EquipeResp, 
         for (CadastroVOs.EquipeResp e : equipes) {
             linhas.add(new ArrayList<>(Arrays.asList(e.getNome(), e.getDescricao(), e.getEmail(), e.getGrupoAd(),
                     lista(e.getMembros(), m -> true, logins), lista(e.getMembros(), m -> Boolean.TRUE.equals(m.getSupervisor()), logins),
-                    ativa(e.getAtivo()))));
+                    distribuicao(e.getDistribuicao()), ativa(e.getAtivo()))));
         }
         return List.of(new Planilha.Aba("Equipes", COLUNAS, linhas));
     }
@@ -73,6 +74,7 @@ public class PlanilhaEquipes extends ImportacaoCadastro<CadastroVOs.EquipeResp, 
         t.put("membros", MEMBROS);
         t.put("supervisoreslogin", SUPERVISORES);
         t.put("supervisores", SUPERVISORES);
+        t.put("distribuicao", DISTRIBUICAO);
         t.put("situacao", ATIVO);
         t.put("ativa", ATIVO);
         return t;
@@ -118,6 +120,7 @@ public class PlanilhaEquipes extends ImportacaoCadastro<CadastroVOs.EquipeResp, 
         vo.setEmail(texto(c, EMAIL, n ? null : atual.getEmail()));
         vo.setGrupoAd(texto(c, GRUPO_AD, n ? null : atual.getGrupoAd()));
         vo.setAtivo(situacao(c, ATIVO, n ? null : atual.getAtivo()));
+        vo.setDistribuicao(lerDistribuicao(c.get(DISTRIBUICAO), n ? null : atual.getDistribuicao()));
 
         // membros pelo login, mantendo a ordem em que vieram; supervisor que não está em Membros entra também
         Map<Long, CadastroVOs.Membro> membros = new LinkedHashMap<>();
@@ -147,6 +150,7 @@ public class PlanilhaEquipes extends ImportacaoCadastro<CadastroVOs.EquipeResp, 
         comparar(m, "Membros", lista(membrosDe, x -> true, logins), lista(novo.getMembros(), x -> true, logins));
         comparar(m, "Supervisores", lista(membrosDe, x -> Boolean.TRUE.equals(x.getSupervisor()), logins),
                 lista(novo.getMembros(), x -> Boolean.TRUE.equals(x.getSupervisor()), logins));
+        comparar(m, "Distribuição", n ? null : distribuicao(de.getDistribuicao()), distribuicao(novo.getDistribuicao()));
         comparar(m, "Situação", n ? null : ativa(de.getAtivo()), ativa(novo.getAtivo()));
         return m;
     }
@@ -167,6 +171,25 @@ public class PlanilhaEquipes extends ImportacaoCadastro<CadastroVOs.EquipeResp, 
     }
 
     // ----------------------------------------------------------------
+
+    private static String distribuicao(String modo) {
+        String r = Distribuicao.rotulo(modo);
+        return Character.toUpperCase(r.charAt(0)) + r.substring(1);
+    }
+
+    /** Nenhuma, Rodízio ou Menos ocupado; em branco mantém (ou nenhuma, na equipe nova) */
+    private static String lerDistribuicao(String valor, String atual) {
+        String v = vazio(valor);
+        if (v == null) {
+            return atual == null ? Distribuicao.NENHUMA : atual;
+        }
+        return switch (Planilha.titulo(v)) {
+            case "nenhuma", "nao", "" -> Distribuicao.NENHUMA;
+            case "rodizio" -> Distribuicao.RODIZIO;
+            case "menosocupado" -> Distribuicao.MENOS_OCUPADO;
+            default -> throw new IllegalArgumentException("distribuição: use Nenhuma, Rodízio ou Menos ocupado em vez de \"" + v + "\"");
+        };
+    }
 
     /** "joao.silva, maria; pedro" → ids; login que não existe ou está desativado recusa a linha */
     private List<Long> usuarios(String valor) {

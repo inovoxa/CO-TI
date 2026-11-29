@@ -19,6 +19,8 @@ public interface ErrorCodeConstants {
     ErrorCode CHAMADO_ATOR_NAO_EXISTE = new ErrorCode(1_101_000_008, "Participante não encontrado");
     ErrorCode CHAMADO_TAREFA_DATAS = new ErrorCode(1_101_000_009, "O fim da tarefa precisa ser depois do início");
     ErrorCode CHAMADO_SO_TECNICO = new ErrorCode(1_101_000_010, "Somente a equipe técnica pode registrar tarefas e soluções");
+    ErrorCode CHAMADO_SO_QUEM_ATRIBUI = new ErrorCode(1_101_000_011, "Só quem tem a permissão de atribuir (Coordenador de chamados) põe ou tira técnicos e equipes; o técnico pode assumir ou devolver o chamado");
+    ErrorCode CHAMADO_NAO_E_SEU = new ErrorCode(1_101_000_012, "Você não é técnico deste chamado");
 
     // cadastros 1-101-001-xxx
     ErrorCode CATEGORIA_NAO_EXISTE = new ErrorCode(1_101_001_000, "Categoria não encontrada");

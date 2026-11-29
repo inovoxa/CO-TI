@@ -121,8 +121,25 @@ export interface Equipe {
   email?: string
   grupoAd?: string
   ativo: boolean
+  /** Chamado que chega à equipe vai também para um técnico dela */
+  distribuicao?: Distribuicao
   membros: Membro[]
 }
+
+export type Distribuicao = 'nenhuma' | 'rodizio' | 'menos_ocupado'
+export const DISTRIBUICOES: { valor: Distribuicao; rotulo: string; ajuda: string }[] = [
+  { valor: 'nenhuma', rotulo: 'Nenhuma', ajuda: 'O chamado fica com a equipe até alguém assumir.' },
+  {
+    valor: 'rodizio',
+    rotulo: 'Rodízio',
+    ajuda: 'Cada chamado novo vai para o próximo técnico da equipe, em ordem.'
+  },
+  {
+    valor: 'menos_ocupado',
+    rotulo: 'Menos ocupado',
+    ajuda: 'Vai para o técnico da equipe com menos chamados abertos; no empate, segue o rodízio.'
+  }
+]
 
 export interface Origem {
   id?: number
@@ -196,6 +213,9 @@ export const removerAtor = (id: number) =>
   request.delete({ url: '/itsm/chamado/ator', params: { id } })
 export const assumir = (id: number) =>
   request.post({ url: '/itsm/chamado/assumir', params: { id } })
+/** O técnico logado sai do chamado, que volta para a equipe ou para a fila */
+export const devolver = (id: number) =>
+  request.post({ url: '/itsm/chamado/devolver', params: { id } })
 export const adicionarInteracao = (data: any) =>
   request.post({ url: '/itsm/chamado/interacao', data })
 export const colocarPendente = (chamadoId: number, motivo?: string) =>
