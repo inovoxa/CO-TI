@@ -320,7 +320,12 @@
         </el-descriptions>
 
         <ContatosUnidade v-if="chamado.deptId" class="mt-14px" :dept-id="chamado.deptId" />
-        <EstoqueDoChamado v-if="veEstoque" class="mt-14px" :chamado-id="chamado.id" />
+        <EstoqueDoChamado
+          v-if="veEstoque"
+          class="mt-14px"
+          :chamado-id="chamado.id"
+          :solicitantes="chamado.solicitantes"
+        />
 
         <div v-for="g in GRUPOS" :key="g.tipo" class="mt-14px">
           <div class="mb-6px flex items-center justify-between text-13px font-bold">

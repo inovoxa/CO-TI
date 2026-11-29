@@ -32,7 +32,7 @@
             :filter-method="procurar"
             filterable
             placeholder="Descrição, IMEI, linha ou patrimônio"
-            @change="form.tipo = ''"
+            @change="trocarItem"
           >
             <el-option
               v-for="i in itens"
@@ -43,16 +43,23 @@
           </el-select>
         </el-form-item>
         <el-form-item label="Movimento" required>
-          <el-select v-model="form.tipo" class="w-full" :disabled="!escolhido">
+          <el-select v-model="form.tipo" class="w-full" :disabled="!escolhido" @change="sugerirPessoa">
             <el-option v-for="t in tiposDoItem" :key="t" :label="ROTULOS[t]" :value="t" />
           </el-select>
         </el-form-item>
         <el-form-item v-if="escolhido?.controle === 'quantidade'" label="Quantidade">
           <el-input-number v-model="form.quantidade" :min="1" />
         </el-form-item>
-        <template v-if="form.tipo === 'retirada' || (form.tipo === 'devolucao' && escolhido?.controle === 'quantidade')">
+        <template v-if="pedePessoa">
           <el-form-item label="Pessoa" required>
-            <el-input v-model="form.pessoa" maxlength="150" />
+            <CampoPessoa
+              v-model:nome="form.pessoa"
+              v-model:pessoa-id="form.pessoaId"
+              @escolher="(p) => (form.destino = Api.destinoDe(p) || form.destino)"
+            />
+            <div v-if="form.sugestao" class="text-12px text-[var(--el-text-color-secondary)]">
+              {{ form.sugestao }}
+            </div>
           </el-form-item>
           <el-form-item label="Setor ou unidade">
             <el-input v-model="form.destino" maxlength="150" />
@@ -75,10 +82,12 @@
 <script lang="ts" setup>
 import * as Api from '@/api/itsm/estoque'
 import { checkPermi } from '@/utils/permission'
+import type { Ator } from '@/api/itsm'
 import { imprimirHtml, termoHtml } from './impressao'
+import CampoPessoa from './CampoPessoa.vue'
 
 /** Movimentos do estoque ligados a um chamado; quem pode movimentar registra daqui. */
-const props = defineProps<{ chamadoId: number }>()
+const props = defineProps<{ chamadoId: number; solicitantes?: Ator[] }>()
 const message = useMessage()
 const podeMovimentar = checkPermi(['itsm:estoque:update'])
 
@@ -94,7 +103,23 @@ const ROTULOS: Record<string, string> = {
 const lista = ref<Api.Movimento[]>([])
 const itens = ref<Api.Item[]>([])
 const salvando = ref(false)
-const form = reactive<any>({ visivel: false, itemId: undefined, tipo: '', quantidade: 1, pessoa: '', destino: '', motivo: '' })
+const vazio = () => ({
+  itemId: undefined as number | undefined,
+  tipo: '',
+  quantidade: 1,
+  pessoa: '',
+  pessoaId: undefined as number | undefined,
+  destino: '',
+  motivo: '',
+  /** De onde veio o nome já preenchido; some quando a pessoa é trocada */
+  sugestao: undefined as string | undefined,
+  /** O nome que foi sugerido: se ainda é ele, pode ser trocado por outra sugestão */
+  sugerido: undefined as string | undefined
+})
+const form = reactive({ visivel: false, ...vazio() })
+const pedePessoa = computed(
+  () => form.tipo === 'retirada' || (form.tipo === 'devolucao' && escolhido.value?.controle === 'quantidade')
+)
 
 const escolhido = computed(() => itens.value.find((i) => i.id === form.itemId))
 const tiposDoItem = computed<string[]>(() => {
@@ -118,17 +143,53 @@ const procurar = async (busca: string) => {
   itens.value = r.list.filter((i) => i.situacao !== 'baixado')
 }
 const abrir = async () => {
-  Object.assign(form, { visivel: true, itemId: undefined, tipo: '', quantidade: 1, pessoa: '', destino: '', motivo: '' })
+  Object.assign(form, { visivel: true, ...vazio() })
   await procurar('')
 }
+const trocarItem = () => {
+  form.tipo = ''
+}
+
+/**
+ * Retirada: já vem o solicitante do chamado. Devolução por quantidade: quem fez a última retirada do item, ou o
+ * solicitante. Só preenche se o campo está vazio ou ainda tem a sugestão anterior.
+ */
+const sugerirPessoa = async () => {
+  if (!pedePessoa.value || (form.pessoa && form.pessoa !== form.sugerido)) return
+  const item = form.itemId
+  const tipo = form.tipo
+  const ainda = () => form.visivel && form.itemId === item && form.tipo === tipo && (!form.pessoa || form.pessoa === form.sugerido)
+  if (tipo === 'devolucao' && item) {
+    const r = await Api.ultimaRetirada(item).catch(() => undefined)
+    if (r && ainda()) {
+      return aplicar(r.pessoa!, r.pessoaId, r.destino, 'Sugerido: quem fez a última retirada deste item.')
+    }
+  }
+  const s = (props.solicitantes ?? []).find((a) => a.tipo === 1)
+  if (!s || !ainda()) return
+  const p = s.userId ? await Api.getPessoa(s.userId).catch(() => null) : null
+  if (!ainda()) return
+  aplicar(p?.nome || s.nome, s.userId, Api.destinoDe(p), 'Sugerido: o solicitante do chamado.')
+}
+const aplicar = (nome: string, pessoaId: number | undefined, destino: string | undefined, sugestao: string) => {
+  Object.assign(form, { pessoa: nome, pessoaId, sugerido: nome, sugestao })
+  if (destino) form.destino = destino
+}
+watch(
+  () => form.pessoa,
+  (v) => {
+    if (v !== form.sugerido) form.sugestao = undefined
+  }
+)
 const salvar = async () => {
   salvando.value = true
   try {
     await Api.movimentar({
-      itemId: form.itemId,
+      itemId: form.itemId!,
       tipo: form.tipo,
       quantidade: form.quantidade,
       pessoa: form.pessoa,
+      pessoaId: form.pessoaId,
       destino: form.destino,
       motivo: form.motivo,
       chamadoId: props.chamadoId

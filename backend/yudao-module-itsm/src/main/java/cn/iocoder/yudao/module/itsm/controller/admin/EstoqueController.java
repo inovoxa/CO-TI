@@ -5,6 +5,7 @@ import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.excel.core.util.Planilha;
 import cn.iocoder.yudao.module.itsm.controller.admin.vo.EstoqueVOs;
 import cn.iocoder.yudao.module.itsm.service.EstoqueService;
+import cn.iocoder.yudao.module.itsm.service.PessoasDoContato;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
@@ -91,6 +92,27 @@ public class EstoqueController {
     @PreAuthorize("@ss.hasPermission('itsm:estoque:query')")
     public void exportar(@Valid EstoqueVOs.PaginaReq req, HttpServletResponse resposta) throws IOException {
         Planilha.responder(resposta, "estoque-gti.xlsx", estoqueService.planilha(req));
+    }
+
+    @GetMapping("/pessoas")
+    @Operation(summary = "Usuários do CO-TI e do AD para o campo Pessoa do movimento, com a unidade")
+    @PreAuthorize("@ss.hasPermission('itsm:estoque:update')")
+    public CommonResult<List<PessoasDoContato.Pessoa>> pessoas(@RequestParam("busca") String busca) {
+        return success(estoqueService.buscarPessoas(busca));
+    }
+
+    @GetMapping("/pessoa")
+    @Operation(summary = "Um usuário com a unidade, para preencher o movimento (ex.: o solicitante do chamado)")
+    @PreAuthorize("@ss.hasPermission('itsm:estoque:update')")
+    public CommonResult<PessoasDoContato.Pessoa> pessoa(@RequestParam("userId") Long userId) {
+        return success(estoqueService.pessoa(userId));
+    }
+
+    @GetMapping("/com-as-pessoas")
+    @Operation(summary = "Itens em uso com cada usuário (só os que têm algum)")
+    @PreAuthorize("@ss.hasPermission('itsm:estoque:query')")
+    public CommonResult<List<EstoqueVOs.ComPessoa>> comAsPessoas(@RequestParam("userIds") List<Long> userIds) {
+        return success(estoqueService.comAsPessoas(userIds.stream().limit(500).toList()));
     }
 
     @GetMapping("/historico")

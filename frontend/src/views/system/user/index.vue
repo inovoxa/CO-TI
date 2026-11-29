@@ -397,6 +397,7 @@ import * as UserApi from '@/api/system/user'
 import * as RoleApi from '@/api/system/role'
 import * as DeptApi from '@/api/system/dept'
 import * as IdentidadeApi from '@/api/identidade'
+import * as EstoqueApi from '@/api/itsm/estoque'
 import ImportarPlanilha from '@/components/ImportarPlanilha/index.vue'
 import UserForm from './UserForm.vue'
 import UserAssignRoleForm from './UserAssignRoleForm.vue'
@@ -500,12 +501,30 @@ const exportar = async () => {
   }
 }
 
+/**
+ * Itens do Estoque GTI ainda com estas pessoas, para avisar antes de desativar ou excluir. Sem a permissão do
+ * estoque, ou se a consulta falhar, não avisa (não impede a ação).
+ */
+const avisoEstoque = async (alvos: IdentidadeApi.UsuarioLinha[]) => {
+  if (!checkPermi(['itsm:estoque:query']) || !alvos.length) return ''
+  const l = await EstoqueApi.getComAsPessoas(alvos.map((a) => a.id)).catch(() => [])
+  if (!l.length) return ''
+  const nome = (id: number) => alvos.find((a) => a.id === id)?.username ?? `#${id}`
+  const linhas = l.map((c) => {
+    const itens = c.itens.slice(0, 3).map((i) => i.descricao).join(', ')
+    const mais = c.itens.length > 3 ? ` e mais ${c.itens.length - 3}` : ''
+    return `"${nome(c.userId)}" ainda está com ${c.itens.length} item(ns) do estoque: ${itens}${mais}.`
+  })
+  return ' ' + linhas.join(' ') + ' Registre a devolução no Estoque GTI.'
+}
+
 const handleStatusChange = async (row: IdentidadeApi.UsuarioLinha) => {
   try {
     const ativar = row.status === CommonStatusEnum.ENABLE
     await message.confirm(
       `${ativar ? 'Ativar' : 'Desativar'} "${row.username}"?` +
         (ativar ? '' : ' As sessões abertas acabam na hora.') +
+        (ativar ? '' : await avisoEstoque([row])) +
         (row.origem === 'ad'
           ? ' A conta vem do AD: a próxima sincronização volta a situação que está lá.'
           : '')
@@ -535,7 +554,8 @@ const handleCommand = async (command: string, row: IdentidadeApi.UsuarioLinha) =
     case 'excluir':
       try {
         await message.delConfirm(
-          `Excluir "${row.username}"? Prefira desativar: excluir apaga o vínculo com o histórico.`
+          `Excluir "${row.username}"? Prefira desativar: excluir apaga o vínculo com o histórico.` +
+            (await avisoEstoque([row]))
         )
       } catch {
         return
@@ -590,7 +610,8 @@ const emLote = async (
         `${TEXTOS[acao]} ${alvos.length === 1 ? `"${alvos[0].username}"` : `${alvos.length} usuários`}?` +
           (acao === 'mfa'
             ? ' Confirme a identidade antes: a pessoa poderá entrar só com a senha.'
-            : '')
+            : '') +
+          (acao === 'desativar' ? await avisoEstoque(alvos) : '')
       )
     } catch {
       return
@@ -616,7 +637,9 @@ const executar = async (acao: string) => {
   const alvos = selecionados.value
   if (acao === 'excluir') {
     try {
-      await message.delConfirm(`Excluir ${alvos.length} usuário(s)? Prefira desativar.`)
+      await message.delConfirm(
+        `Excluir ${alvos.length} usuário(s)? Prefira desativar.` + (await avisoEstoque(alvos))
+      )
     } catch {
       return
     }

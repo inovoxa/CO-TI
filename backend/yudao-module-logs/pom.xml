@@ -21,6 +21,12 @@
             <artifactId>yudao-module-system</artifactId>
             <version>${revision}</version>
         </dependency>
+        <!-- auditoria de quem consultou a navegação de uma pessoa -->
+        <dependency>
+            <groupId>cn.iocoder.boot</groupId>
+            <artifactId>yudao-module-identidade</artifactId>
+            <version>${revision}</version>
+        </dependency>
         <!-- gravação em lote pelo COPY do PostgreSQL -->
         <dependency>
             <groupId>org.postgresql</groupId>

@@ -54,6 +54,9 @@ public class EstoqueItemDO extends BaseDO {
     /** Quem está com o item agora */
     @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private String responsavel;
+    /** Usuário que está com o item, quando foi escolhido na lista */
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
+    private Long responsavelId;
     @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private String destino;
     @TableField(updateStrategy = FieldStrategy.ALWAYS)

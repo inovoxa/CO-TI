@@ -26,6 +26,8 @@ public class EstoqueMovimentoDO extends BaseDO {
     private String tipo;
     private Integer quantidade;
     private String pessoa;
+    /** Usuário escolhido na lista (null: nome digitado, sem cadastro) */
+    private Long pessoaId;
     private String destino;
     private String motivo;
     /** Chamado que originou o movimento */

@@ -48,7 +48,26 @@ public class PessoasDoContato {
             return List.of();
         }
         String like = "%" + t.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
-        List<Pessoa> r = new ArrayList<>(jdbcTemplate.query("""
+        List<Pessoa> r = new ArrayList<>(locais(
+                "(itsm.sem_acento(u.nickname) ILIKE itsm.sem_acento(?) OR u.username ILIKE ? OR u.email ILIKE ?) "
+                        + "ORDER BY u.nickname LIMIT ?", like, like, like, LIMITE));
+        if (r.size() < LIMITE && t.length() >= 2) {
+            r.addAll(doAd(t, r));
+        }
+        return r;
+    }
+
+    /** Um usuário do CO-TI (ativo ou não), com a unidade e o setor; vazio se não existir. */
+    public Optional<Pessoa> porId(Long usuarioId) {
+        return usuarioId == null ? Optional.empty() : consultar("u.id = ?", usuarioId).stream().findFirst();
+    }
+
+    private List<Pessoa> locais(String condicao, Object... p) {
+        return consultar("u.status = 0 AND " + condicao, p);
+    }
+
+    private List<Pessoa> consultar(String condicao, Object... p) {
+        return jdbcTemplate.query("""
                 SELECT u.id, u.username, u.nickname, u.email, s.name AS setor, un.id AS unidade_id, un.name AS unidade,
                        EXISTS (SELECT 1 FROM identidade.vinculo_ad v WHERE v.user_id = u.id) AS do_ad
                 FROM system_users u
@@ -61,17 +80,9 @@ public class PessoasDoContato {
                         WHERE p.deleted = 0 AND a.nivel < 20)
                     SELECT m.id, m.name FROM acima a JOIN monitor_unit m ON m.dept_id = a.id AND m.deleted = 0
                     ORDER BY a.nivel LIMIT 1) un ON true
-                WHERE u.deleted = 0 AND u.status = 0
-                  AND (itsm.sem_acento(u.nickname) ILIKE itsm.sem_acento(?) OR u.username ILIKE ? OR u.email ILIKE ?)
-                ORDER BY u.nickname LIMIT ?
-                """, (rs, i) -> new Pessoa(rs.getBoolean("do_ad") ? "ad" : "local", rs.getLong("id"),
-                rs.getString("username"), rs.getString("nickname"), vazioNulo(rs.getString("email")),
-                rs.getString("setor"), (Long) rs.getObject("unidade_id"), rs.getString("unidade")),
-                like, like, like, LIMITE));
-        if (r.size() < LIMITE && t.length() >= 2) {
-            r.addAll(doAd(t, r));
-        }
-        return r;
+                WHERE u.deleted = 0 AND""" + " " + condicao, (rs, i) -> new Pessoa(rs.getBoolean("do_ad") ? "ad" : "local",
+                rs.getLong("id"), rs.getString("username"), rs.getString("nickname"), vazioNulo(rs.getString("email")),
+                rs.getString("setor"), (Long) rs.getObject("unidade_id"), rs.getString("unidade")), p);
     }
 
     /** Contas do AD que ainda não são usuários do CO-TI (as que já são vieram na busca local). */

@@ -201,3 +201,93 @@ export const MEDIDAS = [
   { valor: 'rcvdbyte', rotulo: 'Banda recebida (download)' },
   { valor: 'sentbyte', rotulo: 'Banda enviada (upload)' }
 ]
+
+// ================================================================================== navegação (Web Filter do FortiGate)
+
+export interface FiltroNavegacao {
+  periodo?: string
+  de?: string
+  ate?: string
+  site?: string
+  categoria?: string
+  ip?: string
+  usuarioId?: number
+  deptId?: number
+  bloqueados?: boolean
+  /** Categorias que não entram (ex.: as de trabalho) */
+  semCategorias?: string[]
+  /** Minutos sem acesso que encerram uma sessão, na estimativa de tempo */
+  intervalo?: number
+  pagina?: number
+  tamanho?: number
+}
+/** Quem estava no IP: máquina do inventário que tem hoje o IP, a pessoa dela e a unidade da faixa. */
+export interface QuemNavegou {
+  ip: string
+  maquina?: string
+  ativoId?: number
+  usuario?: string
+  usuarioId?: number
+  unidade?: string
+}
+export interface ItemNavegacao {
+  valor: string
+  total: number
+  bloqueados: number
+  /** Tempo estimado de navegação, em minutos */
+  minutos: number
+}
+export interface ResumoNavegacao {
+  acessos: number
+  bloqueados: number
+  sites: number
+  ips: number
+  /** Tempo estimado de navegação no filtro, em minutos */
+  minutos: number
+  intervalo: number
+  sitesMais: ItemNavegacao[]
+  categorias: ItemNavegacao[]
+  quem: { quem: QuemNavegou; total: number; bloqueados: number; minutos: number }[]
+  periodo: string
+}
+export interface AcessoNavegacao {
+  momento: string
+  site?: string
+  url?: string
+  categoria?: string
+  bloqueado: boolean
+  loginFortigate?: string
+  quem?: QuemNavegou
+}
+export interface AcessosNavegacao {
+  lista: AcessoNavegacao[]
+  total: number
+  maisQue: boolean
+}
+/** Categorias do FortiGate ligadas ao trabalho: tiradas da estimativa de tempo com um clique */
+export const CATEGORIAS_TRABALHO = [
+  'Information Technology',
+  'Government and Legal Organizations',
+  'Business',
+  'Education',
+  'Reference',
+  'Health and Wellness',
+  'Web-based Email',
+  'Finance and Banking'
+]
+
+/** Minutos em "2 h 15 min" (estimativa) */
+export const duracao = (min?: number) => {
+  const m = Math.round(min ?? 0)
+  if (m < 60) return `${m} min`
+  const h = Math.floor(m / 60)
+  return m % 60 ? `${h} h ${m % 60} min` : `${h} h`
+}
+export const getResumoNavegacao = (f: FiltroNavegacao): Promise<ResumoNavegacao> =>
+  request.post({ url: '/logs/navegacao/resumo', data: f })
+export const getAcessosNavegacao = (f: FiltroNavegacao): Promise<AcessosNavegacao> =>
+  request.post({ url: '/logs/navegacao/acessos', data: f })
+export const getUnidadesNavegacao = (): Promise<{ deptId: number; nome: string }[]> =>
+  request.get({ url: '/logs/navegacao/unidades' })
+export const exportarNavegacao = (f: FiltroNavegacao) =>
+  request.download({ url: '/logs/navegacao/exportar', params: f })

@@ -53,6 +53,13 @@
         <el-option label="Novo" value="novo" />
         <el-option label="Usado" value="usado" />
       </el-select>
+      <UsuarioSelect
+        v-model="q.responsavelId"
+        class="!w-200px"
+        clearable
+        placeholder="Com quem está"
+        @change="buscar"
+      />
       <el-checkbox v-model="q.baixo" @change="buscar">Estoque baixo</el-checkbox>
       <el-checkbox v-model="q.garantia" @change="buscar">Garantia vencendo (90 dias)</el-checkbox>
       <div class="flex-1"></div>
@@ -279,7 +286,14 @@
       </el-form-item>
       <template v-if="pedePessoa">
         <el-form-item label="Pessoa" required>
-          <el-input v-model="mov.pessoa" maxlength="150" placeholder="Quem retira ou devolve" />
+          <CampoPessoa
+            v-model:nome="mov.pessoa"
+            v-model:pessoa-id="mov.pessoaId"
+            @escolher="(p) => (mov.destino = Api.destinoDe(p) || mov.destino)"
+          />
+          <div v-if="mov.sugestao" class="text-12px text-[var(--el-text-color-secondary)]">
+            {{ mov.sugestao }}
+          </div>
         </el-form-item>
         <el-form-item label="Setor ou unidade">
           <el-input v-model="mov.destino" maxlength="150" />
@@ -359,11 +373,15 @@
 import type { FormRules } from 'element-plus'
 import download from '@/utils/download'
 import * as Api from '@/api/itsm/estoque'
+import UsuarioSelect from '@/components/UsuarioSelect/index.vue'
+import { garantirUsuarios } from '@/hooks/web/useUsuarios'
 import { imprimirHtml, termoHtml, relatorioHtml } from './impressao'
+import CampoPessoa from './CampoPessoa.vue'
 
 /** Estoque da GTI: situação e saldo só mudam por movimento, que fica no histórico do item. */
 defineOptions({ name: 'ItsmEstoque' })
 const message = useMessage()
+const route = useRoute()
 
 const SITUACOES: Record<string, { rotulo: string; tipo: 'success' | 'primary' | 'warning' | 'info' }> =
   {
@@ -395,7 +413,8 @@ const q = reactive<any>({
   situacao: undefined,
   condicao: undefined,
   baixo: false,
-  garantia: false
+  garantia: false,
+  responsavelId: undefined as number | undefined
 })
 
 const data = (d?: string) => (d ? d.split('-').reverse().join('/') : '')
@@ -477,9 +496,12 @@ const mov = reactive<{
   tipo: string
   quantidade: number
   pessoa: string
+  pessoaId?: number
   destino: string
   motivo: string
   chamadoId?: number
+  /** De onde veio o nome já preenchido */
+  sugestao?: string
 }>({ visivel: false, tipo: 'retirada', quantidade: 1, pessoa: '', destino: '', motivo: '' })
 const pedePessoa = computed(
   () =>
@@ -493,9 +515,23 @@ const abrirMovimento = (i: Api.Item, tipoMov: string) => {
     tipo: tipoMov,
     quantidade: 1,
     pessoa: '',
+    pessoaId: undefined,
     destino: '',
     motivo: '',
-    chamadoId: undefined
+    chamadoId: undefined,
+    sugestao: undefined
+  })
+  // devolução de item por quantidade: já sugere quem fez a última retirada
+  if (tipoMov === 'devolucao' && i.controle === 'quantidade') sugerirQuemRetirou(i)
+}
+const sugerirQuemRetirou = async (i: Api.Item) => {
+  const r = await Api.ultimaRetirada(i.id!).catch(() => undefined)
+  if (!r || !mov.visivel || mov.item?.id !== i.id || mov.pessoa) return
+  Object.assign(mov, {
+    pessoa: r.pessoa,
+    pessoaId: r.pessoaId,
+    destino: r.destino || '',
+    sugestao: `Sugerido: quem fez a última retirada (${dataHora(r.quando)}). Troque se for outra pessoa.`
   })
 }
 const confirmarMovimento = async () => {
@@ -506,6 +542,7 @@ const confirmarMovimento = async () => {
       tipo: mov.tipo,
       quantidade: mov.quantidade,
       pessoa: mov.pessoa,
+      pessoaId: mov.pessoaId,
       destino: mov.destino,
       motivo: mov.motivo,
       chamadoId: mov.chamadoId
@@ -550,6 +587,12 @@ const salvarTipo = async () => {
 }
 
 onMounted(async () => {
+  // atalho da ficha do usuário: /estoque?responsavelId=...
+  const r = Number(route.query.responsavelId)
+  if (r) {
+    await garantirUsuarios([r]).catch(() => {})
+    q.responsavelId = r
+  }
   tipos.value = await Api.getTipos()
   await atualizar()
 })

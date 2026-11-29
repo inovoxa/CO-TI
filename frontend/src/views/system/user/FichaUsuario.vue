@@ -151,6 +151,31 @@
             </el-table>
           </el-tab-pane>
           <el-tab-pane
+            v-if="checkPermi(['itsm:estoque:query'])"
+            :label="`Estoque (${comEle.length})`"
+            name="estoque"
+          >
+            <el-table
+              :data="comEle"
+              class="cursor-pointer"
+              size="small"
+              @row-click="verNoEstoque"
+            >
+              <el-table-column label="Item" min-width="200">
+                <template #default="{ row }">
+                  {{ row.descricao }}
+                  <span class="ajuda">
+                    {{ [row.tipo, row.identificador, row.patrimonio && `pat. ${row.patrimonio}`].filter(Boolean).join(' · ') }}
+                  </span>
+                </template>
+              </el-table-column>
+              <el-table-column label="Setor ou unidade" min-width="140" prop="destino" />
+            </el-table>
+            <div class="ajuda mt-6px">
+              Itens do Estoque GTI que estão com a pessoa (retirados com o nome escolhido na lista).
+            </div>
+          </el-tab-pane>
+          <el-tab-pane
             v-if="checkPermi(['itsm:chamado:query'])"
             :label="`Chamados (${chamados.length})`"
             name="chamados"
@@ -193,6 +218,7 @@
 import * as IdentidadeApi from '@/api/identidade'
 import * as Inv from '@/api/inventario'
 import * as Itsm from '@/api/itsm'
+import * as Estoque from '@/api/itsm/estoque'
 import { checkPermi } from '@/utils/permission'
 import PropriedadesAd from './PropriedadesAd.vue'
 
@@ -206,6 +232,7 @@ const f = ref<IdentidadeApi.UsuarioFicha>()
 const u = computed(() => f.value?.usuario)
 const ativos = ref<Inv.Ativo[]>([])
 const chamados = ref<any[]>([])
+const comEle = ref<Estoque.Item[]>([])
 const largura = computed(() => (window.innerWidth < 1100 ? '100%' : '58%'))
 
 const quando = (d?: string) =>
@@ -215,12 +242,18 @@ const ir = (path: string, id: number) => {
   router.push({ path, query: { id } })
 }
 
+const verNoEstoque = () => {
+  visivel.value = false
+  router.push({ path: '/estoque', query: { responsavelId: u.value!.id } })
+}
+
 const abrir = async (id: number) => {
   visivel.value = true
   aba.value = 'perfis'
   carregando.value = true
   ativos.value = []
   chamados.value = []
+  comEle.value = []
   try {
     f.value = await IdentidadeApi.getFichaUsuario(id)
     // conta do AD abre direto nas propriedades lidas do AD
@@ -231,6 +264,10 @@ const abrir = async (id: number) => {
   if (checkPermi(['inventario:ativo:query']))
     Inv.getAtivosDoUsuario(id)
       .then((l) => (ativos.value = l))
+      .catch(() => {})
+  if (checkPermi(['itsm:estoque:query']))
+    Estoque.getComAsPessoas([id])
+      .then((l) => (comEle.value = l[0]?.itens ?? []))
       .catch(() => {})
   if (checkPermi(['itsm:chamado:query']))
     Itsm.getChamadoPage({ fila: 'todos', solicitanteId: id, pageNo: 1, pageSize: 20 })

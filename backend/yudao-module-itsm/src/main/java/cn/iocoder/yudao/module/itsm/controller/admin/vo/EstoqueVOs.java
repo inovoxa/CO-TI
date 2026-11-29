@@ -41,6 +41,8 @@ public final class EstoqueVOs {
         @Min(1)
         @Max(3650)
         private Integer garantiaDias;
+        /** Só os que estão com este usuário */
+        private Long responsavelId;
     }
 
     @Data
@@ -105,6 +107,7 @@ public final class EstoqueVOs {
         private LocalDate garantiaAte;
         private String usadoPor;
         private String responsavel;
+        private Long responsavelId;
         private String destino;
         private String observacao;
     }
@@ -120,6 +123,8 @@ public final class EstoqueVOs {
         private Integer quantidade = 1;
         @Size(max = 150)
         private String pessoa;
+        /** Usuário escolhido na lista; sem ele, vale só o nome digitado */
+        private Long pessoaId;
         @Size(max = 150)
         private String destino;
         @Size(max = 500)
@@ -141,10 +146,18 @@ public final class EstoqueVOs {
         private String tipo;
         private Integer quantidade;
         private String pessoa;
+        private Long pessoaId;
         private String destino;
         private String motivo;
         private String registradoPor;
         private LocalDateTime quando;
+    }
+
+    /** Itens que estão com um usuário (controle por unidade, em uso). */
+    @Data
+    public static class ComPessoa {
+        private Long userId;
+        private java.util.List<ItemResp> itens;
     }
 
     @Data

@@ -44,6 +44,8 @@ public class EstoqueService {
     private AdminUserApi adminUserApi;
     @Resource
     private ChamadoMapper chamadoMapper;
+    @Resource
+    private PessoasDoContato pessoas;
 
     // ------------------------------------------------------------------ tipos
 
@@ -117,7 +119,8 @@ public class EstoqueService {
         LambdaQueryWrapperX<EstoqueItemDO> q = new LambdaQueryWrapperX<EstoqueItemDO>()
                 .eqIfPresent(EstoqueItemDO::getTipoId, req.getTipoId())
                 .eqIfPresent(EstoqueItemDO::getSituacao, vazioNulo(req.getSituacao()))
-                .eqIfPresent(EstoqueItemDO::getCondicao, vazioNulo(req.getCondicao()));
+                .eqIfPresent(EstoqueItemDO::getCondicao, vazioNulo(req.getCondicao()))
+                .eqIfPresent(EstoqueItemDO::getResponsavelId, req.getResponsavelId());
         String busca = vazioNulo(req.getBusca());
         if (busca != null) {
             q.and(w -> w.like(EstoqueItemDO::getDescricao, busca).or().like(EstoqueItemDO::getIdentificador, busca)
@@ -155,6 +158,7 @@ public class EstoqueService {
                     throw exception(ESTOQUE_INVALIDO, "O tipo não muda depois do cadastro");
                 }
                 i.setResponsavel(atual.getResponsavel());
+                i.setResponsavelId(atual.getResponsavelId());
                 i.setDestino(atual.getDestino());
                 itemMapper.updateById(i);
                 return i.getId();
@@ -164,7 +168,7 @@ public class EstoqueService {
             i.setQuantidade(saldo);
             itemMapper.insert(i);
             if (saldo > 0) {
-                registrar(i.getId(), Estoque.ENTRADA, saldo, null, null, novo ? "Cadastro: item novo" : "Cadastro: item usado", userId, null);
+                registrar(i.getId(), Estoque.ENTRADA, saldo, null, null, null, novo ? "Cadastro: item novo" : "Cadastro: item usado", userId, null);
             }
             return i.getId();
         } catch (DuplicateKeyException e) {
@@ -185,6 +189,14 @@ public class EstoqueService {
         }
         String controle = obterTipo(i.getTipoId()).getControle();
         String pessoa = vazioNulo(req.getPessoa());
+        Long pessoaId = req.getPessoaId();
+        if (pessoaId != null) {
+            PessoasDoContato.Pessoa p = pessoas.porId(pessoaId)
+                    .orElseThrow(() -> exception(ESTOQUE_INVALIDO, "Usuário não encontrado"));
+            if (pessoa == null) {
+                pessoa = p.nome();
+            }
+        }
         String movimento = req.getTipo();
         String erro = Estoque.erro(controle, i.getSituacao(), i.getQuantidade(), movimento, req.getQuantidade(), pessoa, req.getMotivo());
         if (erro != null) {
@@ -193,12 +205,15 @@ public class EstoqueService {
         Estoque.Novo novo = Estoque.aplicar(controle, i.getSituacao(), i.getQuantidade(), movimento, req.getQuantidade());
         boolean porUnidade = Estoque.UNIDADE.equals(controle);
         // devolução sem nome: quem devolve é quem estava com o item
-        String quem = pessoa == null && porUnidade && Estoque.DEVOLUCAO.equals(movimento) ? i.getResponsavel() : pessoa;
+        boolean doResponsavel = pessoa == null && porUnidade && Estoque.DEVOLUCAO.equals(movimento);
+        String quem = doResponsavel ? i.getResponsavel() : pessoa;
+        Long quemId = doResponsavel ? i.getResponsavelId() : pessoaId;
         LambdaUpdateWrapper<EstoqueItemDO> u = new LambdaUpdateWrapper<EstoqueItemDO>().eq(EstoqueItemDO::getId, i.getId())
                 .set(EstoqueItemDO::getSituacao, novo.situacao()).set(EstoqueItemDO::getQuantidade, novo.quantidade());
         if (porUnidade) {
             boolean comAlguem = Estoque.EM_USO.equals(novo.situacao());
             u.set(EstoqueItemDO::getResponsavel, comAlguem ? pessoa : null)
+                    .set(EstoqueItemDO::getResponsavelId, comAlguem ? pessoaId : null)
                     .set(EstoqueItemDO::getDestino, comAlguem ? vazioNulo(req.getDestino()) : null);
             if (Estoque.DEVOLUCAO.equals(movimento)) {
                 // voltou de alguém: daqui em diante é usado, e fica registrado por quem passou
@@ -206,8 +221,36 @@ public class EstoqueService {
             }
         }
         itemMapper.update(null, u);
-        registrar(i.getId(), movimento, req.getQuantidade(), quem, vazioNulo(req.getDestino()), vazioNulo(req.getMotivo()), userId,
-                req.getChamadoId());
+        registrar(i.getId(), movimento, req.getQuantidade(), quem, quemId, vazioNulo(req.getDestino()), vazioNulo(req.getMotivo()),
+                userId, req.getChamadoId());
+    }
+
+    /** Itens em uso com cada um destes usuários (só quem tem algum), para a ficha e o aviso ao desativar. */
+    public List<EstoqueVOs.ComPessoa> comAsPessoas(Collection<Long> userIds) {
+        if (userIds == null || userIds.isEmpty()) {
+            return List.of();
+        }
+        Map<Long, EstoqueTipoDO> tipos = mapaTipos();
+        Map<Long, List<EstoqueVOs.ItemResp>> porPessoa = new LinkedHashMap<>();
+        itemMapper.selectList(new LambdaQueryWrapperX<EstoqueItemDO>().in(EstoqueItemDO::getResponsavelId, userIds)
+                        .eq(EstoqueItemDO::getSituacao, Estoque.EM_USO).orderByAsc(EstoqueItemDO::getDescricao))
+                .forEach(i -> porPessoa.computeIfAbsent(i.getResponsavelId(), k -> new ArrayList<>()).add(converter(i, tipos)));
+        return porPessoa.entrySet().stream().map(e -> {
+            EstoqueVOs.ComPessoa c = new EstoqueVOs.ComPessoa();
+            c.setUserId(e.getKey());
+            c.setItens(e.getValue());
+            return c;
+        }).toList();
+    }
+
+    /** Pessoas para o campo Pessoa do movimento (usuários do CO-TI e do AD), com a unidade. */
+    public List<PessoasDoContato.Pessoa> buscarPessoas(String busca) {
+        return pessoas.buscar(busca);
+    }
+
+    /** Um usuário com a unidade, para já preencher o movimento (ex.: o solicitante do chamado). */
+    public PessoasDoContato.Pessoa pessoa(Long userId) {
+        return pessoas.porId(userId).orElse(null);
     }
 
     /** Movimentos ligados a um chamado. */
@@ -247,6 +290,7 @@ public class EstoqueService {
             r.setTipo(m.getTipo());
             r.setQuantidade(m.getQuantidade());
             r.setPessoa(m.getPessoa());
+            r.setPessoaId(m.getPessoaId());
             r.setDestino(m.getDestino());
             r.setMotivo(m.getMotivo());
             AdminUserRespDTO u = pessoas.get(m.getUserId());
@@ -286,9 +330,9 @@ public class EstoqueService {
 
     // ------------------------------------------------------------------ internos
 
-    private void registrar(Long itemId, String tipo, int quantidade, String pessoa, String destino, String motivo, Long userId,
-                           Long chamadoId) {
-        movimentoMapper.insert(EstoqueMovimentoDO.builder().itemId(itemId).tipo(tipo).quantidade(quantidade).pessoa(pessoa)
+    private void registrar(Long itemId, String tipo, int quantidade, String pessoa, Long pessoaId, String destino, String motivo,
+                           Long userId, Long chamadoId) {
+        movimentoMapper.insert(EstoqueMovimentoDO.builder().itemId(itemId).tipo(tipo).quantidade(quantidade).pessoa(pessoa).pessoaId(pessoaId)
                 .destino(destino).motivo(motivo).chamadoId(chamadoId).userId(userId).quando(LocalDateTime.now()).build());
     }
 
@@ -339,6 +383,7 @@ public class EstoqueService {
         r.setGarantiaAte(i.getGarantiaAte());
         r.setUsadoPor(i.getUsadoPor());
         r.setResponsavel(i.getResponsavel());
+        r.setResponsavelId(i.getResponsavelId());
         r.setDestino(i.getDestino());
         r.setObservacao(i.getObservacao());
         return r;
