@@ -60,6 +60,9 @@
         <hutool-5.version>5.8.47</hutool-5.version>
         <hutool-6.version>6.0.0-M22</hutool-6.version>
         <fesod.version>2.1.0-incubating</fesod.version>
+        <!-- CO-TI: relatórios em PDF (HTML + CSS convertido no servidor) e leitura do histórico do Chrome (SQLite) -->
+        <openhtmltopdf.version>1.1.24</openhtmltopdf.version>
+        <sqlite-jdbc.version>3.47.1.0</sqlite-jdbc.version>
         <aviator.version>5.4.4</aviator.version>
         <velocity.version>2.4.1</velocity.version>
         <fastjson2.version>2.0.65</fastjson2.version>
@@ -519,6 +522,16 @@
                 <groupId>org.apache.fesod</groupId>
                 <artifactId>fesod-sheet</artifactId>
                 <version>${fesod.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.github.openhtmltopdf</groupId>
+                <artifactId>openhtmltopdf-pdfbox</artifactId>
+                <version>${openhtmltopdf.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.xerial</groupId>
+                <artifactId>sqlite-jdbc</artifactId>
+                <version>${sqlite-jdbc.version}</version>
             </dependency>
 
             <dependency>

@@ -291,3 +291,111 @@ export const getUnidadesNavegacao = (): Promise<{ deptId: number; nome: string }
   request.get({ url: '/logs/navegacao/unidades' })
 export const exportarNavegacao = (f: FiltroNavegacao) =>
   request.download({ url: '/logs/navegacao/exportar', params: f })
+
+// ---------------------------------------------------------------- histórico do navegador
+
+/** Arquivo History e a quem ele pertence; a tela manda de novo em cada chamada (o sistema não guarda o arquivo) */
+export interface ArquivoHistorico {
+  arquivo: File
+  usuarioId: number
+  estacao?: string
+  perfil?: string
+  /** Domínios dos sistemas do órgão, separados por vírgula */
+  institucionais?: string
+}
+
+export interface VisitaHistorico {
+  /** AAAA-MM-DD HH:mm:ss, horário de Brasília */
+  momento: string
+  titulo?: string
+  url: string
+  dominio: string
+  categoria: string
+  grupo: 'trabalho' | 'alheio' | 'indefinido'
+  /** Tempo estimado até a próxima visita (limitado a 5 min) */
+  segundos: number
+  /** Etapa intermediária de redirecionamento (a pessoa não viu esta página) */
+  redirecionamento: boolean
+}
+
+export interface DownloadHistorico {
+  momento: string
+  arquivo?: string
+  site?: string
+}
+
+export interface AberturaHistorico {
+  origem: { nome: string; bytes: number; sha256: string; recebidoEm: string }
+  pessoa: string
+  login: string
+  primeira?: string
+  ultima?: string
+  visitas: number
+  redirecionamentos: number
+  lista: VisitaHistorico[]
+  downloads: DownloadHistorico[]
+}
+
+export interface CabecalhoRelatorio {
+  orgao?: string
+  setor?: string
+  endereco?: string
+  /** data:image/...;base64, para mostrar na tela */
+  logo?: string
+}
+
+/** Domínios institucionais sugeridos na primeira vez (cada órgão ajusta e a tela lembra) */
+export const INSTITUCIONAIS_PADRAO = 'gov.br, 1doc.com.br'
+
+const URL_HISTORICO = '/logs/historico-navegador'
+
+const camposHistorico = (a: ArquivoHistorico, extra: Record<string, any> = {}) => {
+  const data: Record<string, any> = { ...a, ...extra }
+  Object.keys(data).forEach((k) => (data[k] === undefined || data[k] === null || data[k] === '') && delete data[k])
+  return data
+}
+
+/** Lê o arquivo e devolve as visitas classificadas (fica na auditoria) */
+export const abrirHistorico = async (a: ArquivoHistorico): Promise<AberturaHistorico> =>
+  (
+    await request.upload<{ data: AberturaHistorico }>({
+      url: `${URL_HISTORICO}/abrir`,
+      data: camposHistorico(a),
+      timeout: 300000
+    })
+  ).data
+
+/** Planilha das visitas do dia ou período (só Administrador) */
+export const exportarHistorico = (
+  a: ArquivoHistorico,
+  filtro: { de?: string; ate?: string; texto?: string }
+): Promise<Blob> =>
+  request.upload({
+    url: `${URL_HISTORICO}/exportar`,
+    data: camposHistorico(a, filtro),
+    responseType: 'blob',
+    timeout: 300000
+  })
+
+/** Relatório Executivo de Acessos em PDF do dia ou período */
+export const relatorioHistorico = (
+  a: ArquivoHistorico,
+  filtro: { de?: string; ate?: string; detalhamento: boolean }
+): Promise<Blob> =>
+  request.upload({
+    url: `${URL_HISTORICO}/relatorio`,
+    data: camposHistorico(a, { ...filtro, detalhamento: String(filtro.detalhamento) }),
+    responseType: 'blob',
+    timeout: 300000
+  })
+
+export const getCabecalhoRelatorio = (): Promise<CabecalhoRelatorio> =>
+  request.get({ url: `${URL_HISTORICO}/cabecalho` })
+export const salvarCabecalhoRelatorio = (c: CabecalhoRelatorio) =>
+  request.put({
+    url: `${URL_HISTORICO}/cabecalho`,
+    data: { orgao: c.orgao, setor: c.setor, endereco: c.endereco }
+  })
+export const enviarLogoRelatorio = (arquivo: File) =>
+  request.upload({ url: `${URL_HISTORICO}/cabecalho/logo`, data: { arquivo } })
+export const tirarLogoRelatorio = () => request.delete({ url: `${URL_HISTORICO}/cabecalho/logo` })

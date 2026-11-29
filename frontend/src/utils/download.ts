@@ -25,6 +25,10 @@ const download = {
   zip: (data: Blob, fileName: string) => {
     download0(data, fileName, 'application/zip')
   },
+  // CO-TI: relatórios em PDF gerados no servidor
+  pdf: (data: Blob, fileName: string) => {
+    download0(data, fileName, 'application/pdf')
+  },
   // 下载 Html 方法
   html: (data: Blob, fileName: string) => {
     download0(data, fileName, 'text/html')
