@@ -291,6 +291,9 @@ export const getUnidadesNavegacao = (): Promise<{ deptId: number; nome: string }
   request.get({ url: '/logs/navegacao/unidades' })
 export const exportarNavegacao = (f: FiltroNavegacao) =>
   request.download({ url: '/logs/navegacao/exportar', params: f })
+/** Relatório de Navegação em PDF do filtro, com o cabeçalho do órgão */
+export const relatorioNavegacao = (f: FiltroNavegacao): Promise<Blob> =>
+  request.download({ url: '/logs/navegacao/relatorio', params: f, timeout: 120000 })
 
 // ---------------------------------------------------------------- histórico do navegador
 

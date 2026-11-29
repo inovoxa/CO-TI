@@ -1,5 +1,9 @@
 package cn.iocoder.yudao.module.logs.service;
 
+import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
+import cn.iocoder.yudao.framework.excel.core.util.Pdf;
+import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
+import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
 import cn.iocoder.yudao.framework.excel.core.util.Planilha;
 import cn.iocoder.yudao.module.identidade.service.AuditoriaService;
 import cn.iocoder.yudao.module.logs.dominio.Fluxos;
@@ -37,6 +41,10 @@ public class NavegacaoService {
     private DataSource dataSource;
     @Resource
     private AuditoriaService auditoriaService;
+    @Resource
+    private CabecalhoRelatorioService cabecalhoService;
+    @Resource
+    private AdminUserApi adminUserApi;
 
     private JdbcTemplate jdbc;
 
@@ -106,8 +114,12 @@ public class NavegacaoService {
     // ================================================================================== consultas
 
     public Resumo resumo(Filtro f, Long quemConsulta) {
-        Onde w = onde(f);
         auditar("logs.navegacao_consulta", f, quemConsulta);
+        return calcular(f);
+    }
+
+    private Resumo calcular(Filtro f) {
+        Onde w = onde(f);
         Map<String, Object> t = jdbc.queryForMap("SELECT count(*) AS acessos, "
                 + "count(*) FILTER (WHERE campos->>'action' = 'blocked') AS bloqueados, "
                 + "count(DISTINCT campos->>'hostname') AS sites, count(DISTINCT campos->>'srcip') AS ips "
@@ -138,6 +150,55 @@ public class NavegacaoService {
                 + " LIMIT ?) x", Long.class, pc.toArray());
         long t = total == null ? 0 : total;
         return new Acessos(lista, Math.min(t, ConsultaLogsService.LIMITE_TOTAL), t > ConsultaLogsService.LIMITE_TOTAL);
+    }
+
+    /** Quantos bloqueios recentes entram no relatório em PDF */
+    static final int BLOQUEIOS_NO_RELATORIO = 30;
+
+    /**
+     * Relatório de Navegação em PDF do filtro da tela: números, categorias, sites, máquinas e os últimos bloqueios, com o
+     * cabeçalho do órgão. Sempre fica na auditoria.
+     */
+    public HistoricoNavegadorService.Relatorio relatorio(Filtro f, Long quem) {
+        Resumo r = calcular(f);
+        Filtro soBloqueios = BeanUtils.toBean(f, Filtro.class);
+        soBloqueios.setBloqueados(true);
+        Onde wb = onde(soBloqueios);
+        List<Object> p = new ArrayList<>(wb.p);
+        p.add(BLOQUEIOS_NO_RELATORIO);
+        List<Acesso> bloqueios = linhas(wb, " LIMIT ?", p);
+
+        List<String> filtro = new ArrayList<>();
+        if (f.getUsuarioId() != null) {
+            AdminUserRespDTO u = adminUserApi.getUser(f.getUsuarioId());
+            filtro.add("Pessoa: " + (u == null ? "#" + f.getUsuarioId() : u.getNickname() + " (" + u.getUsername() + ")"));
+        }
+        if (texto(f.getIp()) != null) {
+            filtro.add("IP: " + texto(f.getIp()));
+        }
+        if (f.getDeptId() != null) {
+            unidades().stream().filter(x -> f.getDeptId().equals(x.deptId())).findFirst()
+                    .ifPresent(x -> filtro.add("Unidade: " + x.nome()));
+        }
+        if (texto(f.getSite()) != null) {
+            filtro.add("Site: " + texto(f.getSite()));
+        }
+        if (texto(f.getCategoria()) != null) {
+            filtro.add("Categoria: " + texto(f.getCategoria()));
+        }
+        if (Boolean.TRUE.equals(f.getBloqueados())) {
+            filtro.add("Só bloqueados");
+        }
+        if (f.getSemCategorias() != null && !f.getSemCategorias().isEmpty()) {
+            filtro.add("Sem as categorias: " + String.join(", ", f.getSemCategorias()));
+        }
+        AdminUserRespDTO analista = quem == null ? null : adminUserApi.getUser(quem);
+        LocalDateTime agora = LocalDateTime.now(HistoricoNavegadorService.FUSO).withNano(0);
+        byte[] pdf = Pdf.gerar(RelatorioNavegacaoHtml.montar(new RelatorioNavegacaoHtml.Dados(cabecalhoService.obter(),
+                analista == null ? null : analista.getNickname(), agora, filtro, r, bloqueios)));
+        auditar("logs.navegacao_relatorio", f, quem);
+        return new HistoricoNavegadorService.Relatorio(pdf, "Relatorio_Navegacao_"
+                + agora.format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd-HHmm")) + ".pdf");
     }
 
     /** Planilha com os acessos do filtro (no máximo {@link #MAX_EXPORTAR} linhas, os mais recentes). */
@@ -318,7 +379,7 @@ public class NavegacaoService {
     /** Navegação de uma pessoa ou de um IP, e toda exportação, ficam na auditoria (dado pessoal). */
     private void auditar(String acao, Filtro f, Long quemConsulta) {
         boolean pessoal = f.getUsuarioId() != null || texto(f.getIp()) != null;
-        if (!pessoal && !acao.endsWith("exportar")) {
+        if (!pessoal && !acao.endsWith("exportar") && !acao.endsWith("relatorio")) {
             return;
         }
         Map<String, Object> d = new LinkedHashMap<>();

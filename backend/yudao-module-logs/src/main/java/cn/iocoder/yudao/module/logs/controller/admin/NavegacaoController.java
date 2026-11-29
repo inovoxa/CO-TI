@@ -1,7 +1,9 @@
 package cn.iocoder.yudao.module.logs.controller.admin;
 
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
+import cn.iocoder.yudao.framework.excel.core.util.Pdf;
 import cn.iocoder.yudao.framework.excel.core.util.Planilha;
+import cn.iocoder.yudao.module.logs.service.HistoricoNavegadorService;
 import cn.iocoder.yudao.module.logs.service.NavegacaoService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -47,6 +49,15 @@ public class NavegacaoController {
     @PreAuthorize(VER)
     public CommonResult<List<NavegacaoService.Unidade>> unidades() {
         return success(navegacaoService.unidades());
+    }
+
+    /** Relatório em PDF do filtro da tela, com o cabeçalho do órgão; fica na auditoria. */
+    @GetMapping("/relatorio")
+    @Operation(summary = "Relatório de Navegação em PDF do filtro")
+    @PreAuthorize(VER)
+    public void relatorio(@ModelAttribute NavegacaoService.Filtro filtro, HttpServletResponse resposta) throws IOException {
+        HistoricoNavegadorService.Relatorio r = navegacaoService.relatorio(filtro, getLoginUserId());
+        Pdf.responder(resposta, r.arquivo(), r.pdf());
     }
 
     /** Só o perfil Administrador (regra das planilhas); fica na auditoria. */

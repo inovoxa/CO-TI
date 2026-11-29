@@ -50,6 +50,9 @@
         <el-button type="success" @click="buscar"><Icon class="mr-4px" icon="ep:search" />Buscar</el-button>
         <el-button v-if="filtrando" @click="limpar">Limpar</el-button>
         <div class="flex-1"></div>
+        <el-button plain @click="relatorio">
+          <Icon class="mr-4px" icon="ep:document" />Relatório PDF
+        </el-button>
         <el-button v-hasRole="['super_admin']" :loading="exportando" plain @click="exportar">
           <Icon class="mr-4px" icon="ep:download" />Exportar
         </el-button>
@@ -187,6 +190,7 @@
         @pagination="carregarLista"
       />
     </ContentWrap>
+    <VisualizarPdf ref="pdfRef" arquivo="Relatorio_Navegacao.pdf" titulo="Relatório de Navegação" />
   </div>
 </template>
 
@@ -194,6 +198,7 @@
 import * as Api from '@/api/logs'
 import UsuarioSelect from '@/components/UsuarioSelect/index.vue'
 import download from '@/utils/download'
+import VisualizarPdf from '@/components/VisualizarPdf/index.vue'
 import { garantirUsuarios } from '@/hooks/web/useUsuarios'
 import { quando } from '../contexto'
 
@@ -292,6 +297,10 @@ const limpar = () => {
   Object.assign(f, vazio())
   buscar()
 }
+
+const pdfRef = ref<InstanceType<typeof VisualizarPdf>>()
+/** O relatório usa o filtro da última busca (o mesmo dos números da tela) */
+const relatorio = () => pdfRef.value?.abrir(() => Api.relatorioNavegacao(aplicado))
 
 const exportar = async () => {
   exportando.value = true
