@@ -5,6 +5,17 @@
 <template>
   <!-- contadores: clicar filtra -->
   <ContentWrap>
+    <el-alert
+      v-if="pausa.pausada"
+      :closable="false"
+      class="mb-12px"
+      show-icon
+      type="error"
+      :title="`Automação no AD pausada${pausa.alteradoPor ? ' por ' + pausa.alteradoPor : ''}${
+        pausa.alteradoEm ? ' em ' + formatDate(pausa.alteradoEm as any, 'DD/MM/YYYY HH:mm') : ''
+      }: as operações entram na fila, mas nenhuma roda até retomar.`"
+      :description="pausa.motivo ? 'Motivo: ' + pausa.motivo : undefined"
+    />
     <div class="cartoes">
       <div
         v-for="c in cartoes"
@@ -25,6 +36,17 @@
       >
         Automação no AD: {{ ROTULO_MODO[modo] || modo }}
       </el-tag>
+      <el-button
+        v-if="modo !== 'desligado'"
+        v-hasRole="['super_admin']"
+        :type="pausa.pausada ? 'success' : 'danger'"
+        class="self-start"
+        plain
+        @click="alternarPausa"
+      >
+        <Icon :icon="pausa.pausada ? 'ep:video-play' : 'ep:video-pause'" class="mr-5px" />
+        {{ pausa.pausada ? 'Retomar automação' : 'Pausar automação' }}
+      </el-button>
     </div>
   </ContentWrap>
 
@@ -217,6 +239,7 @@ const loading = ref(true)
 const lista = ref<ItsmApi.Execucao[]>([])
 const total = ref(0)
 const modo = ref('')
+const pausa = ref<ItsmApi.PausaAd>({ pausada: false })
 const contagens = ref<Record<string, number>>({})
 const query = reactive({ pageNo: 1, pageSize: 20 })
 const detalheRef = ref<InstanceType<typeof ChamadoDetalhe>>()
@@ -308,7 +331,9 @@ const exportar = async () => {
 }
 
 const confirmar = async (e: ItsmApi.Execucao) => {
-  await message.confirm(`Confirmar a operação do chamado #${e.chamadoId}? A conta será bloqueada no AD.`)
+  await message.confirm(
+    `Confirmar a operação "${e.acao}" do chamado #${e.chamadoId}? Ela será executada no AD em seguida.`
+  )
   await ItsmApi.confirmarExecucao(e.id)
   message.success('Confirmada')
   await atualizar()
@@ -335,14 +360,36 @@ const cancelar = async (e: ItsmApi.Execucao) => {
 }
 
 onMounted(async () => {
-  const [c, m] = await Promise.all([ItsmApi.getContagensExecucoes(), ItsmApi.getModoAd()])
+  const [c, m, p] = await Promise.all([
+    ItsmApi.getContagensExecucoes(),
+    ItsmApi.getModoAd(),
+    ItsmApi.getPausaAd()
+  ])
   contagens.value = c
   modo.value = m
+  pausa.value = p
   // vindo do aviso do sino, mostra a operação daquele chamado; senão abre no que precisa de alguém
   if (chamadoDoLink()) f.value.chamadoId = chamadoDoLink()
   else if (qtd('erro', 'aguardando_confirmacao')) f.value.status = 'atencao'
   await carregar()
 })
+
+/** Pausa geral: só o Administrador; fica na auditoria */
+const alternarPausa = async () => {
+  if (pausa.value.pausada) {
+    await message.confirm('Retomar a automação no AD? As operações na fila voltam a rodar em seguida.')
+    await ItsmApi.pausarAd(false)
+  } else {
+    const { value } = await ElMessageBox.prompt(
+      'As operações continuam entrando na fila, mas nenhuma roda até alguém retomar. Motivo (opcional):',
+      'Pausar a automação no AD',
+      { confirmButtonText: 'Pausar', cancelButtonText: 'Voltar', inputPattern: /^.{0,500}$/s }
+    )
+    await ItsmApi.pausarAd(true, value || undefined)
+  }
+  pausa.value = await ItsmApi.getPausaAd()
+  message.success(pausa.value.pausada ? 'Automação pausada' : 'Automação retomada')
+}
 
 /** ?chamado= do link do aviso de erro no sino */
 const route = useRoute()

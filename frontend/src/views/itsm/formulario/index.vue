@@ -31,9 +31,14 @@ v-hasRole="['super_admin']"
       </el-table-column>
       <el-table-column label="Automação no AD" width="150">
         <template #default="{ row }">
-          <el-tag v-if="row.acaoAd" disable-transitions effect="plain" type="warning">{{
-            rotuloAcao(row.acaoAd)
-          }}</el-tag>
+          <el-tag
+            v-if="row.acaoAd"
+            :type="row.automacaoLigada === false ? 'info' : 'warning'"
+            disable-transitions
+            effect="plain"
+            >{{ rotuloAcao(row.acaoAd)
+            }}{{ row.automacaoLigada === false ? ' (confirmar)' : '' }}</el-tag
+          >
           <span v-else>—</span>
         </template>
       </el-table-column>
@@ -159,6 +164,13 @@ v-hasRole="['super_admin']"
             >
               <el-option v-for="a in ACOES_AD" :key="a.valor" :label="a.rotulo" :value="a.valor" />
             </el-select>
+            <div v-if="form.acaoAd" class="automacao">
+              <el-switch
+                v-model="form.automacaoLigada"
+                active-text="Automação ligada"
+                inactive-text="Desligada: um técnico confirma antes"
+              />
+            </div>
             <div v-if="form.acaoAd" class="dica">
               Roda o Executar_AD_Automatico.ps1 depois da aprovação. As perguntas precisam ter os
               nomes que o script lê (ex.: <code>login_usuario_reset</code>,
@@ -345,6 +357,7 @@ const vazio = (): ItsmApi.Formulario => ({
   urgencia: 3,
   impacto: 3,
   aprovacao: 'nenhuma',
+  automacaoLigada: true,
   ativo: true,
   ordem: 0,
   definicao: { secoes: [{ nome: '', perguntas: [novaPergunta()] }] }
@@ -491,6 +504,11 @@ onMounted(carregar)
   background: var(--el-fill-color-lighter);
   border-radius: 8px;
 }
+.automacao {
+  width: 100%;
+  margin-top: 6px;
+}
+
 .dica {
   margin-top: 4px;
   font-size: 12px;

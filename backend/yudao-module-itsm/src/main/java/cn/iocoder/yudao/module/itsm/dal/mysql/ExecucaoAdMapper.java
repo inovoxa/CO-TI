@@ -31,6 +31,16 @@ public interface ExecucaoAdMapper extends BaseMapperX<ExecucaoAdDO> {
             + " AND executado_em < now() - make_interval(secs => #{segundos}) RETURNING id")
     List<Long> marcarInterrompidas(@Param("segundos") int segundos);
 
+    @Select("SELECT coalesce((SELECT pausada FROM itsm.automacao_ad_pausa WHERE id = 1), false)")
+    boolean pausada();
+
+    @Select("SELECT pausada, motivo, alterado_por, alterado_em FROM itsm.automacao_ad_pausa WHERE id = 1")
+    java.util.Map<String, Object> selectPausa();
+
+    @Update("UPDATE itsm.automacao_ad_pausa SET pausada = #{pausada}, motivo = #{motivo}, alterado_por = #{userId},"
+            + " alterado_em = now() WHERE id = 1")
+    int atualizarPausa(@Param("pausada") boolean pausada, @Param("motivo") String motivo, @Param("userId") Long userId);
+
     default ExecucaoAdDO selectByChamadoId(Long chamadoId) {
         return selectOne(ExecucaoAdDO::getChamadoId, chamadoId);
     }

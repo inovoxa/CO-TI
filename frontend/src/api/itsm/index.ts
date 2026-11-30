@@ -453,6 +453,8 @@ export interface Formulario {
   aprovadorId?: number
   aprovador?: string
   acaoAd?: string
+  /** Desligada: a operação no AD espera um técnico confirmar antes de rodar */
+  automacaoLigada?: boolean
   ativo: boolean
   ordem: number
 }
@@ -620,6 +622,16 @@ export const getContagensExecucoes = (): Promise<Record<string, number>> =>
 export const exportarExecucoes = (params: FiltroExecucao): Promise<Blob> =>
   request.download({ url: '/itsm/execucao/exportar', params })
 export const getModoAd = (): Promise<string> => request.get({ url: '/itsm/execucao/modo' })
+export interface PausaAd {
+  pausada: boolean
+  motivo?: string
+  alteradoPor?: string
+  alteradoEm?: string
+}
+export const getPausaAd = (): Promise<PausaAd> => request.get({ url: '/itsm/execucao/pausa' })
+/** Pausar ou retomar toda a automação no AD (só Administrador) */
+export const pausarAd = (pausada: boolean, motivo?: string) =>
+  request.put({ url: '/itsm/execucao/pausa', data: { pausada, motivo } })
 export const confirmarExecucao = (id: number) =>
   request.post({ url: '/itsm/execucao/confirmar', params: { id } })
 export const repetirExecucao = (id: number) =>

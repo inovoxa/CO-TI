@@ -39,5 +39,7 @@ public class ExecucaoAdDO {
     private java.time.LocalDateTime executadoEm;
     /** Pedido vindo de integração: no sucesso, fecha o chamado sem esperar o solicitante e desativa a conta no portal */
     private Boolean fecharAoConcluir;
+    /** Veio de formulário com a automação desligada: depois da aprovação, espera um técnico confirmar */
+    private Boolean confirmarAntes;
 
 }

@@ -153,6 +153,22 @@ public class CatalogoController {
         return success(execucaoAdService.modo());
     }
 
+    @GetMapping("/execucao/pausa")
+    @Operation(summary = "Se a automação no AD está pausada, por quem e por quê")
+    @PreAuthorize("@ss.hasPermission('itsm:execucao:query')")
+    public CommonResult<CatalogoVOs.PausaAd> pausa() {
+        return success(execucaoAdService.pausa());
+    }
+
+    @PutMapping("/execucao/pausa")
+    @Operation(summary = "Pausar ou retomar a automação no AD (só Administrador)")
+    @PreAuthorize("@ss.hasRole('super_admin')")
+    public CommonResult<Boolean> pausar(@Valid @RequestBody CatalogoVOs.PausarAdReq req) {
+        execucaoAdService.pausar(req.getPausada(), req.getMotivo(),
+                cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils.getLoginUserId());
+        return success(true);
+    }
+
     @PostMapping("/execucao/repetir")
     @Operation(summary = "Repetir uma execução com erro ou cancelada")
     @PreAuthorize("@ss.hasPermission('itsm:execucao:update')")

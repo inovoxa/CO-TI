@@ -97,6 +97,8 @@ public final class CatalogoVOs {
         private Long aprovadorId;
         @Pattern(regexp = "^(Criar|Reset|Reativar|Desativar|AcessoPasta|Transferir|CriarEmail)?$")
         private String acaoAd;
+        @Schema(description = "Desligada: a operação no AD espera um técnico confirmar antes de rodar")
+        private Boolean automacaoLigada = true;
         private Boolean destaque = false;
         private Boolean ativo = true;
         @Min(0) @Max(100000)
@@ -124,6 +126,7 @@ public final class CatalogoVOs {
         private Long aprovadorId;
         private String aprovador;
         private String acaoAd;
+        private Boolean automacaoLigada;
         private Boolean ativo;
         private Integer ordem;
     }
@@ -244,6 +247,22 @@ public final class CatalogoVOs {
         private java.time.LocalDate de;
         @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE)
         private java.time.LocalDate ate;
+    }
+
+    @Data
+    public static class PausaAd {
+        private Boolean pausada;
+        private String motivo;
+        private String alteradoPor;
+        private java.time.LocalDateTime alteradoEm;
+    }
+
+    @Data
+    public static class PausarAdReq {
+        @jakarta.validation.constraints.NotNull
+        private Boolean pausada;
+        @Size(max = 500)
+        private String motivo;
     }
 
     @Data

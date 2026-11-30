@@ -89,6 +89,7 @@ public class FormularioService {
             AdminUserRespDTO u = pessoas.get(f.getAprovadorId());
             r.setAprovador(u == null ? null : u.getNickname());
             r.setAcaoAd(f.getAcaoAd());
+            r.setAutomacaoLigada(!Boolean.FALSE.equals(f.getAutomacaoLigada()));
             r.setDestaque(f.getDestaque());
             r.setAtivo(f.getAtivo());
             r.setOrdem(f.getOrdem());
@@ -148,6 +149,7 @@ public class FormularioService {
                 .aprovacao(req.getAprovacao()).aprovadorCampo("campo".equals(req.getAprovacao()) ? req.getAprovadorCampo() : null)
                 .aprovadorId("fixo".equals(req.getAprovacao()) ? req.getAprovadorId() : null)
                 .acaoAd(req.getAcaoAd() == null || req.getAcaoAd().isBlank() ? null : req.getAcaoAd())
+                .automacaoLigada(!Boolean.FALSE.equals(req.getAutomacaoLigada()))
                 .destaque(Boolean.TRUE.equals(req.getDestaque())).ativo(req.getAtivo()).ordem(req.getOrdem()).build();
         if (req.getId() == null) {
             formularioMapper.insert(f);
@@ -294,7 +296,12 @@ public class FormularioService {
             if (v != null && v.getLogin() != null) {
                 dados.putIfAbsent("login_solicitante", v.getLogin());
             }
-            execucaoAdService.criar(chamadoId, f.getAcaoAd(), dados, aguarda);
+            boolean ligada = !Boolean.FALSE.equals(f.getAutomacaoLigada());
+            execucaoAdService.criar(chamadoId, f.getAcaoAd(), dados, aguarda, ligada);
+            if (!ligada && !"desligado".equals(execucaoAdService.modo())) {
+                chamadoService.acompanhamentoSistema(chamadoId, null, "A automação no AD está desligada neste formulário: a operação \""
+                        + f.getAcaoAd() + "\" espera um técnico confirmar em Execuções no AD" + (aguarda ? ", depois da aprovação." : "."), true);
+            }
             if ("desligado".equals(execucaoAdService.modo())) {
                 chamadoService.acompanhamentoSistema(chamadoId, null, "A automação no AD está desligada neste servidor: "
                         + "execute a operação \"" + f.getAcaoAd() + "\" manualmente e registre a solução.", true);
@@ -351,9 +358,10 @@ public class FormularioService {
         dados.put("somente_login", "true");
         ChamadoDO ch = chamadoMapper.selectById(chamadoId);
         // uma regra do catálogo ainda pode exigir aprovação: ela prevalece
+        boolean ligada = !Boolean.FALSE.equals(f.getAutomacaoLigada());
         String status = ch.getValidacao() != null && ch.getValidacao() == Aprovacoes.AGUARDANDO ? "aguardando_aprovacao"
-                : pedido.aguardaConfirmacao() ? "aguardando_confirmacao" : "pronta";
-        execucaoAdService.criarDeIntegracao(chamadoId, f.getAcaoAd(), dados, status, pedido.executarEm());
+                : pedido.aguardaConfirmacao() || !ligada ? "aguardando_confirmacao" : "pronta";
+        execucaoAdService.criarDeIntegracao(chamadoId, f.getAcaoAd(), dados, status, pedido.executarEm(), !ligada);
         if ("desligado".equals(execucaoAdService.modo())) {
             chamadoService.acompanhamentoSistema(chamadoId, null, "A automação no AD está desligada neste servidor: execute a operação \""
                     + f.getAcaoAd() + "\" manualmente e registre a solução.", true);
@@ -414,6 +422,7 @@ public class FormularioService {
                 s.setAprovacao(Optional.ofNullable(texto(m.get("aprovacao"))).orElse("nenhuma"));
                 s.setAprovadorCampo(texto(m.get("aprovador_campo")));
                 s.setAcaoAd(texto(m.get("acao_ad")));
+                s.setAutomacaoLigada(!"false".equals(texto(m.get("automacao_ligada"))));
                 s.setDestaque(Boolean.parseBoolean(texto(m.get("destaque"))));
                 s.setOrdem(m.get("ordem") != null ? inteiro(m.get("ordem"), ordem) : ordem);
                 s.setDefinicao(JsonUtils.parseObject(JsonUtils.toJsonString(Map.of("secoes", m.get("secoes"))),
@@ -515,6 +524,7 @@ public class FormularioService {
             AdminUserRespDTO aprovador = pessoas.get(f.getAprovadorId());
             m.put("aprovador_username", aprovador == null ? null : aprovador.getUsername());
             m.put("acao_ad", f.getAcaoAd());
+            m.put("automacao_ligada", !Boolean.FALSE.equals(f.getAutomacaoLigada()));
             m.put("destaque", Boolean.TRUE.equals(f.getDestaque()));
             m.put("ativo", f.getAtivo());
             m.put("ordem", f.getOrdem());

@@ -43,6 +43,8 @@ public class FormularioDO extends BaseDO {
     private Long aprovadorId;
     /** Criar | Reset | Reativar | Desativar | AcessoPasta | Transferir | CriarEmail */
     private String acaoAd;
+    /** Desligada: a operação no AD espera um técnico confirmar antes de rodar */
+    private Boolean automacaoLigada;
     /** Aparece com realce no catálogo */
     private Boolean destaque;
     private Boolean ativo;

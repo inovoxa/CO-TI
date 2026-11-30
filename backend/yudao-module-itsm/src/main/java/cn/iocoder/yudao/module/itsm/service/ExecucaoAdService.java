@@ -98,11 +98,42 @@ public class ExecucaoAdService {
         return executor == null ? "desligado" : executor.modo();
     }
 
+    /** Pausa geral: as operações entram na fila, mas nenhuma roda até retomar. */
+    public CatalogoVOs.PausaAd pausa() {
+        Map<String, Object> p = execucaoMapper.selectPausa();
+        CatalogoVOs.PausaAd v = new CatalogoVOs.PausaAd();
+        v.setPausada(p != null && Boolean.TRUE.equals(p.get("pausada")));
+        if (p != null) {
+            v.setMotivo((String) p.get("motivo"));
+            Object quem = p.get("alterado_por");
+            if (quem instanceof Number n) {
+                AdminUserDO u = adminUserMapper.selectById(n.longValue());
+                v.setAlteradoPor(u == null ? null : u.getNickname());
+            }
+            Object em = p.get("alterado_em");
+            v.setAlteradoEm(em instanceof java.sql.Timestamp t ? t.toLocalDateTime() : em instanceof LocalDateTime l ? l : null);
+        }
+        return v;
+    }
+
+    /** Só o Administrador; fica na auditoria */
+    public void pausar(boolean pausada, String motivo, Long userId) {
+        String m = motivo == null || motivo.isBlank() ? null : motivo.strip();
+        execucaoMapper.atualizarPausa(pausada, pausada ? m : null, userId);
+        auditoria.registrar(pausada ? "ad.automacao_pausada" : "ad.automacao_retomada", userId, null,
+                m == null ? Map.of() : Map.of("motivo", m));
+        log.warn("[pausar][automação no AD {} por {}]", pausada ? "pausada" : "retomada", userId);
+    }
+
     // ------------------------------------------------------------------ ciclo
 
-    public void criar(Long chamadoId, String acao, Map<String, String> dados, boolean aguardaAprovacao) {
+    /**
+     * @param automacaoLigada do formulário; desligada, a operação espera um técnico confirmar (depois da aprovação, se houver)
+     */
+    public void criar(Long chamadoId, String acao, Map<String, String> dados, boolean aguardaAprovacao, boolean automacaoLigada) {
         execucaoMapper.insert(ExecucaoAdDO.builder().chamadoId(chamadoId).acao(acao).dados(JsonUtils.toJsonString(dados))
-                .status(aguardaAprovacao ? "aguardando_aprovacao" : "pronta").tentativas(0).criadoEm(LocalDateTime.now()).build());
+                .status(aguardaAprovacao ? "aguardando_aprovacao" : automacaoLigada ? "pronta" : "aguardando_confirmacao")
+                .confirmarAntes(!automacaoLigada).tentativas(0).criadoEm(LocalDateTime.now()).build());
     }
 
     /**
@@ -111,9 +142,10 @@ public class ExecucaoAdService {
      * @param status     pronta | aguardando_confirmacao | aguardando_aprovacao
      * @param executarEm data futura para rodar; vazio = assim que possível
      */
-    public void criarDeIntegracao(Long chamadoId, String acao, Map<String, String> dados, String status, LocalDateTime executarEm) {
+    public void criarDeIntegracao(Long chamadoId, String acao, Map<String, String> dados, String status, LocalDateTime executarEm,
+                                  boolean confirmarAntes) {
         execucaoMapper.insert(ExecucaoAdDO.builder().chamadoId(chamadoId).acao(acao).dados(JsonUtils.toJsonString(dados))
-                .status(status).tentativas(0).proximaTentativa(executarEm).fecharAoConcluir(true).criadoEm(LocalDateTime.now()).build());
+                .status(status).confirmarAntes(confirmarAntes).tentativas(0).proximaTentativa(executarEm).fecharAoConcluir(true).criadoEm(LocalDateTime.now()).build());
     }
 
     /** Um técnico confirma o pedido que estava esperando. */
@@ -149,7 +181,9 @@ public class ExecucaoAdService {
     public void liberar(Long chamadoId) {
         ExecucaoAdDO e = execucaoMapper.selectByChamadoId(chamadoId);
         if (e != null && "aguardando_aprovacao".equals(e.getStatus())) {
-            execucaoMapper.updateById(ExecucaoAdDO.builder().id(e.getId()).status("pronta").build());
+            // formulário com a automação desligada: aprovado, ainda espera um técnico confirmar
+            execucaoMapper.updateById(ExecucaoAdDO.builder().id(e.getId())
+                    .status(Boolean.TRUE.equals(e.getConfirmarAntes()) ? "aguardando_confirmacao" : "pronta").build());
         }
     }
 
@@ -164,7 +198,7 @@ public class ExecucaoAdService {
     /** Roda o que estiver pronto (chamado pela tarefa agendada). @return quantas foram processadas */
     @DataPermission(enable = false)
     public int processarFila() {
-        if (executor == null) {
+        if (executor == null || execucaoMapper.pausada()) {
             return 0;
         }
         List<Long> presas = execucaoMapper.marcarInterrompidas(Math.max(300, props.getAd().getSsh().getTempoLimiteSeg() * 3));
