@@ -97,6 +97,14 @@ public final class SnmpLeitura {
         }
         String tipo = impressora ? "impressora" : tipoRede(d, interfaces, descr);
         String mac = interfaces.stream().map(Interface::mac).filter(Objects::nonNull).findFirst().orElse(null);
+        // a descrição não disse o que é (telefone Avaya costuma não dizer): vale o que o fabricante do MAC indica
+        FabricanteMac.Info peloMac = FabricanteMac.de(mac);
+        if ("outro".equals(tipo) && peloMac != null && peloMac.tipo() != null) {
+            tipo = peloMac.tipo();
+        }
+        if (fabricante == null && peloMac != null) {
+            fabricante = peloMac.fabricante();
+        }
         String nome = Optional.ofNullable(d.v(SYS_NAME)).orElse(ip);
         Normalizacao.Resumo r = new Normalizacao.Resumo(tipo, nome, fabricante, modelo, serie, null, null, null, null, null, false,
                 null, null, null, null, null, ip, mac, null, null, "desconhecido", null, null, ip);
