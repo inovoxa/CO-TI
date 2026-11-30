@@ -64,6 +64,8 @@ public class ExecucaoAdService {
     @Resource
     private AuditoriaService auditoria;
     @Resource
+    private SinoChamadoService sino;
+    @Resource
     @Lazy
     private ChamadoService chamadoService;
     @Resource
@@ -165,9 +167,10 @@ public class ExecucaoAdService {
         if (executor == null) {
             return 0;
         }
-        int presas = execucaoMapper.marcarInterrompidas(Math.max(300, props.getAd().getSsh().getTempoLimiteSeg() * 3));
-        if (presas > 0) {
-            log.warn("[processarFila][{} execuções interrompidas marcadas como erro]", presas);
+        List<Long> presas = execucaoMapper.marcarInterrompidas(Math.max(300, props.getAd().getSsh().getTempoLimiteSeg() * 3));
+        if (!presas.isEmpty()) {
+            log.warn("[processarFila][{} execuções interrompidas marcadas como erro]", presas.size());
+            execucaoMapper.selectBatchIds(presas).forEach(e -> sino.avisarErroAd(e.getChamadoId(), e.getAcao()));
         }
         int n = 0;
         for (Long id : execucaoMapper.selectIdsProntas(20)) {
@@ -305,6 +308,9 @@ public class ExecucaoAdService {
         execucaoMapper.updateById(ExecucaoAdDO.builder().id(e.getId()).status(status)
                 .mensagem(mensagem.length() > 2000 ? mensagem.substring(0, 2000) : mensagem)
                 .resultado(resultado).senhaCifrada(senhaCifrada).executadoEm(LocalDateTime.now()).build());
+        if ("erro".equals(status)) {
+            sino.avisarErroAd(e.getChamadoId(), e.getAcao());
+        }
     }
 
     // ------------------------------------------------------------------ ações manuais

@@ -26,10 +26,10 @@ public interface ExecucaoAdMapper extends BaseMapperX<ExecucaoAdDO> {
      * Execuções que ficaram em "executando" (o servidor caiu no meio): viram erro. Não voltam para a fila sozinhas
      * porque a operação pode ter sido feita no AD; um técnico confere e repete.
      */
-    @Update("UPDATE itsm.execucao_ad SET status = 'erro', mensagem = 'Execução interrompida (o servidor parou no meio). '"
+    @Select("UPDATE itsm.execucao_ad SET status = 'erro', mensagem = 'Execução interrompida (o servidor parou no meio). '"
             + " || 'Confira no AD se a operação foi feita antes de repetir.' WHERE status = 'executando'"
-            + " AND executado_em < now() - make_interval(secs => #{segundos})")
-    int marcarInterrompidas(@Param("segundos") int segundos);
+            + " AND executado_em < now() - make_interval(secs => #{segundos}) RETURNING id")
+    List<Long> marcarInterrompidas(@Param("segundos") int segundos);
 
     default ExecucaoAdDO selectByChamadoId(Long chamadoId) {
         return selectOne(ExecucaoAdDO::getChamadoId, chamadoId);

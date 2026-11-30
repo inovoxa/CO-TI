@@ -10,6 +10,9 @@ import cn.iocoder.yudao.module.itsm.dal.mysql.*;
 import cn.iocoder.yudao.module.itsm.dominio.Aprovacoes;
 import cn.iocoder.yudao.module.itsm.enums.AtorTipo;
 import cn.iocoder.yudao.module.system.dal.dataobject.user.AdminUserDO;
+import cn.iocoder.yudao.module.system.dal.dataobject.permission.RoleDO;
+import cn.iocoder.yudao.module.system.dal.mysql.permission.RoleMapper;
+import cn.iocoder.yudao.module.system.dal.mysql.permission.UserRoleMapper;
 import cn.iocoder.yudao.module.system.dal.mysql.user.AdminUserMapper;
 import cn.iocoder.yudao.module.system.service.notify.NotifySendService;
 import jakarta.annotation.Resource;
@@ -63,6 +66,10 @@ public class SinoChamadoService {
     @Resource
     private NotifySendService notifySendService;
     @Resource
+    private RoleMapper roleMapper;
+    @Resource
+    private UserRoleMapper userRoleMapper;
+    @Resource
     private WebSocketSenderApi webSocketSenderApi;
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
@@ -94,6 +101,10 @@ public class SinoChamadoService {
     }
 
     private void enviar(ChamadoDO c, String modelo, Map<Long, String> destinos, Map<String, Object> extras) {
+        enviar(c, modelo, destinos, extras, "coti_chamado_" + modelo);
+    }
+
+    private void enviar(ChamadoDO c, String modelo, Map<Long, String> destinos, Map<String, Object> extras, String codigo) {
         if (destinos.isEmpty()) {
             return;
         }
@@ -110,7 +121,7 @@ public class SinoChamadoService {
             params.put("titulo", titulo);
             params.put("papel", papel);
             params.putAll(extras);
-            notifySendService.sendSingleNotifyToAdmin(id, "coti_chamado_" + modelo, params);
+            notifySendService.sendSingleNotifyToAdmin(id, codigo, params);
             try {
                 webSocketSenderApi.sendObject(UserTypeEnum.ADMIN.getValue(), id, "sino", Map.of("chamado", c.getId()));
             } catch (Exception ex) {
@@ -125,6 +136,44 @@ public class SinoChamadoService {
         Map<Long, String> d = new LinkedHashMap<>();
         tecnicos(chamadoAtorMapper.selectList(ChamadoAtorDO::getChamadoId, c.getId()), d);
         enviar(c, modelo, d, Map.of("hora", prazo.format(HORA)));
+    }
+
+    /** Perfis avisados quando a automação no AD falha; o Administrador só se não houver coordenador */
+    static final String PERFIL_COORDENADOR = "coordenador_chamados", PERFIL_ADMIN = "super_admin";
+
+    /**
+     * Operação no AD terminou em erro: avisa os técnicos do chamado e quem coordena os chamados. O link abre a tela
+     * Execuções no AD filtrada pelo chamado. Falha no aviso não desfaz nada; fica no log.
+     */
+    @DataPermission(enable = false)
+    public void avisarErroAd(Long chamadoId, String acao) {
+        try {
+            ChamadoDO c = chamadoMapper.selectById(chamadoId);
+            if (c == null) {
+                return;
+            }
+            Map<Long, String> d = new LinkedHashMap<>();
+            tecnicos(chamadoAtorMapper.selectList(ChamadoAtorDO::getChamadoId, c.getId()), d);
+            Set<Long> coordenadores = usuariosDoPerfil(PERFIL_COORDENADOR);
+            if (coordenadores.isEmpty()) {
+                coordenadores = usuariosDoPerfil(PERFIL_ADMIN);
+            }
+            coordenadores.forEach(u -> d.putIfAbsent(u, TECNICO));
+            enviar(c, "", d, Map.of("acao", acao == null ? "?" : acao, "link", "/servicedesk/execucoes-ad?chamado=" + c.getId()),
+                    "coti_execucao_ad_erro");
+        } catch (Exception ex) {
+            log.error("[avisarErroAd][chamado {}]", chamadoId, ex);
+        }
+    }
+
+    private Set<Long> usuariosDoPerfil(String codigo) {
+        RoleDO r = roleMapper.selectByCode(codigo);
+        if (r == null || !CommonStatusEnum.isEnable(r.getStatus())) {
+            return Set.of();
+        }
+        Set<Long> ids = new LinkedHashSet<>();
+        userRoleMapper.selectListByRoleIds(List.of(r.getId())).forEach(ur -> ids.add(ur.getUserId()));
+        return ids;
     }
 
     /** Pessoa → papel, que define para onde o aviso leva. Técnico prevalece, para abrir a visão completa. */

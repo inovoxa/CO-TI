@@ -338,10 +338,29 @@ onMounted(async () => {
   const [c, m] = await Promise.all([ItsmApi.getContagensExecucoes(), ItsmApi.getModoAd()])
   contagens.value = c
   modo.value = m
-  // abre no que precisa de alguém, quando houver
-  if (qtd('erro', 'aguardando_confirmacao')) f.value.status = 'atencao'
+  // vindo do aviso do sino, mostra a operação daquele chamado; senão abre no que precisa de alguém
+  if (chamadoDoLink()) f.value.chamadoId = chamadoDoLink()
+  else if (qtd('erro', 'aguardando_confirmacao')) f.value.status = 'atencao'
   await carregar()
 })
+
+/** ?chamado= do link do aviso de erro no sino */
+const route = useRoute()
+const chamadoDoLink = () => {
+  const n = Number(route.query.chamado)
+  return Number.isInteger(n) && n > 0 ? n : undefined
+}
+// outro aviso clicado com a tela já aberta
+watch(
+  () => route.query.chamado,
+  async () => {
+    const id = chamadoDoLink()
+    if (!id) return
+    f.value = { ...vazio(), chamadoId: id }
+    query.pageNo = 1
+    await atualizar()
+  }
+)
 </script>
 
 <style scoped>
