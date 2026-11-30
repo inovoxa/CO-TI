@@ -247,6 +247,15 @@ class InventarioDominioTest {
             assertEquals("ssd", Normalizacao.classeDisco(disco(m, fixo)), m);
         }
         assertEquals("ssd", Normalizacao.classeDisco(Map.of("MODEL", "Generic 512G", "INTERFACE", "NVMe")));
+        // NVMe OEM sem "SSD" nem "NVMe" no nome, pelo modelo ou pelo fabricante
+        for (String m : List.of("WD PC SN740 SDDPNQD-512G-1006", "SK hynix BC711 HFM256GD3JX013N", "SK hynix PC611", "KXG60ZNV256G TOSHIBA",
+                "SAMSUNG PM991 MZ9LQ256HBJQ", "Micron_2200_MTFDHBA256TCK", "Lexar 512GB", "KIOXIA KBG50ZNV512G", "SSSTC CL1-8D256")) {
+            assertEquals("ssd", Normalizacao.classeDisco(disco(m, fixo)), m);
+        }
+        // NVMe genérico: a série no formato EUI-64 denuncia
+        assertEquals("ssd", Normalizacao.classeDisco(Map.of("MODEL", "Disk 256GB", "TYPE", fixo,
+                "SERIALNUMBER", "0025_3884_81B1_5A6E_0000_0000_0000_0001.")));
+        assertEquals("desconhecido", Normalizacao.classeDisco(Map.of("MODEL", "Disk 256GB", "TYPE", fixo, "SERIALNUMBER", "WD-WCC4E1234567")));
         // HD pelo modelo
         for (String m : List.of("WDC WD10EZEX-08WN4A0", "ST1000DM010-2EP102", "TOSHIBA MQ01ABD100", "Hitachi HTS545050A7E380", "SAMSUNG HD502HJ",
                 "TOSHIBA DT01ACA100")) {
@@ -257,6 +266,8 @@ class InventarioDominioTest {
         // a máquina
         assertEquals("ssd", Normalizacao.discoTipo(List.of(disco("Samsung SSD 860", fixo), disco("SanDisk Cruzer USB Device", "Removable Media"))));
         assertEquals("misto", Normalizacao.discoTipo(List.of(disco("KINGSTON SA400S37240G", fixo), disco("ST1000DM010-2EP102", fixo))));
+        // NVMe com o sistema + HD de dados: os dois
+        assertEquals("misto", Normalizacao.discoTipo(List.of(disco("SK hynix BC711 HFM256GD3JX013N", fixo), disco("ST1000DM010-2EP102", fixo))));
         assertEquals("hdd", Normalizacao.discoTipo(List.of(disco("WDC WD10EZEX-08WN4A0", fixo), disco("Disco genérico", fixo))));
         assertEquals("desconhecido", Normalizacao.discoTipo(List.of(disco("Disco genérico", fixo))));
         assertNull(Normalizacao.discoTipo(List.of()));

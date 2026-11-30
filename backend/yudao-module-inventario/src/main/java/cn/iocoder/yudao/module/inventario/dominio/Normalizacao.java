@@ -291,7 +291,18 @@ public final class Normalizacao {
 
     /** Modelos de SSD que não trazem "SSD" no nome (OEM Samsung, Kingston A400/UV400/NV, WD Green/Blue SSD, Micron, Kioxia, SK hynix). */
     private static final Pattern MODELO_SSD = Pattern.compile(
-            "\\b(mz[0-9a-z]{5,}|sa400\\w*|suv[0-9]\\w*|sv300\\w*|skc[0-9]\\w*|snv[0-9s]\\w*|sedc\\w*|wds[0-9]\\w*|mtfd\\w*|thnsn\\w*|kbg[0-9]\\w*|hf[sm][0-9]\\w*|pc sn[0-9]\\w*|ct[0-9]+(mx|bx|p[0-9])\\w*)");
+            "\\b(mz[0-9a-z]{5,}|sa400\\w*|suv[0-9]\\w*|sv300\\w*|skc[0-9]\\w*|snv[0-9s]\\w*|sedc\\w*|wds[0-9]\\w*|mtfd\\w*|thnsn\\w*|kbg[0-9]\\w*|hf[sm][0-9]\\w*|pc sn[0-9]\\w*|ct[0-9]+(mx|bx|p[0-9])\\w*"
+            // NVMe OEM: WD SN530/SN740, SK hynix BC511/PC711, Kioxia/Toshiba KXG, Samsung PM981/PM991, ADATA IM2P
+            + "|sn[0-9]{3}\\w*|(bc|pc)[0-9]{3}\\b|kxg\\w*|pm9[0-9]{2}\\w*|im2p\\w*)");
+    /** Fabricantes que não fazem HD interno: o disco deles é SSD mesmo sem "SSD" no modelo. */
+    private static final Pattern MARCA_SSD = Pattern.compile(
+            "(?<![a-z])(sk hynix|hynix|kioxia|micron|crucial|kingston|lexar|phison|ssstc|plextor|patriot|pny|xpg|adata|netac|apacer"
+            + "|teamgroup|corsair|mushkin|biwin|kingspec|ramaxel|ymtc|foresee|silicon power)(?![a-z])");
+    /**
+     * Série de disco NVMe no Windows: o identificador EUI-64/NGUID em grupos de 4, como {@code 0025_3884_81B1_5A6E.}.
+     * Disco SATA ou HD não tem série nesse formato.
+     */
+    private static final Pattern SERIE_NVME = Pattern.compile("^([0-9a-f]{4}_){3,}[0-9a-f]{4}\\.?$");
     /** Modelos de HD (disco giratório) dos fabricantes comuns. */
     private static final Pattern MODELO_HD = Pattern.compile(
             "\\b(wd[0-9]{2,}[a-z]\\w*|st[0-9]{3,}[a-z]{2}\\w*|hts[0-9]\\w*|hgst\\w*|hitachi\\w*|mq0[0-9]\\w*|dt01\\w*|hdw[a-z]\\w*|hd[0-9]{3}[a-z]{2}\\w*|hn-m\\w*)");
@@ -328,7 +339,8 @@ public final class Normalizacao {
         if (Termos.contem(texto, "usb", "removable", "removivel", "cd-rom", "cdrom", "dvd", "card reader", "sd card", "floppy", "flash drive")) {
             return null;
         }
-        if (Termos.contem(texto, "ssd", "nvme", "solid state", "m.2") || MODELO_SSD.matcher(texto).find()) {
+        if (Termos.contem(texto, "ssd", "nvme", "solid state", "m.2") || MODELO_SSD.matcher(texto).find()
+                || MARCA_SSD.matcher(texto).find() || SERIE_NVME.matcher(simples(d.get("SERIALNUMBER"))).matches()) {
             return "ssd";
         }
         if (Termos.contem(texto, "hdd", "rpm") || MODELO_HD.matcher(texto).find()) {
