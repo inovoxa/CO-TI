@@ -52,3 +52,4 @@ ignorar o que já existe e só então ligar. Ignorar ou cadastrar o equipamento 
 | `CO_TI_INVENTARIO_IPDISCOVER` | `true` | liga ou desliga a descoberta |
 | `CO_TI_INVENTARIO_IPDISCOVER_POR_REDE` | `1` | quantos varredores por sub-rede |
 | `CO_TI_INVENTARIO_IPDISCOVER_REDES` | vazio (todas) | lista CIDR das sub-redes que podem ser varridas |
+| `CO_TI_INVENTARIO_TELEFONES_AUTOMATICO` | `true` | telefone IP reconhecido pelo MAC vira ativo sozinho (os ignorados ficam de fora) |

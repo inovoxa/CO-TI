@@ -449,7 +449,8 @@ Detalhes do protocolo e das regras: `docs/specs/inventario-agentes.md`.
 - **Alerta:** a regra "Equipamento desconhecido na rede" vem desligada.
 - **Variáveis:**
   - `CO_TI_INVENTARIO_IPDISCOVER` liga ou desliga a descoberta;
-  - `CO_TI_INVENTARIO_IPDISCOVER_REDES` limita as sub-redes varridas.
+  - `CO_TI_INVENTARIO_IPDISCOVER_REDES` limita as sub-redes varridas;
+  - `CO_TI_INVENTARIO_TELEFONES_AUTOMATICO=false` desliga o cadastro automático dos telefones IP achados na rede.
 - Detalhes: `docs/specs/inventario-rede.md`.
 
 ### SNMP: impressoras, switches e o que não tem agente

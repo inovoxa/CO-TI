@@ -280,6 +280,12 @@ public class AtivoService {
 
     @Transactional(rollbackFor = Exception.class)
     public Long criar(AtivoVOs.CriarReq req, Long userId) {
+        return criar(req, userId, "Cadastrado à mão");
+    }
+
+    /** @param comoFoi o que fica no histórico ("Cadastrado à mão", "Cadastrado sozinho pela descoberta de rede"...) */
+    @Transactional(rollbackFor = Exception.class)
+    public Long criar(AtivoVOs.CriarReq req, Long userId, String comoFoi) {
         if (!TIPOS.contains(req.getTipo())) {
             throw exception(ATIVO_TIPO_INVALIDO);
         }
@@ -294,7 +300,7 @@ public class AtivoService {
             a.setDeptId(u == null ? null : u.getDeptId());
         }
         cmdbAtivoMapper.insert(a);
-        historico(a.getId(), userId, "manual", "cadastro", null, "Cadastrado à mão");
+        historico(a.getId(), userId, "manual", "cadastro", null, comoFoi);
         return a.getId();
     }
 

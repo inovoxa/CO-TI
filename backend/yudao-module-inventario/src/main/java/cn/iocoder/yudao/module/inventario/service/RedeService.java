@@ -171,10 +171,15 @@ public class RedeService {
             }
             AtivoDO conhecido = cmdbAtivoMapper.selectPorMac(mac);
             RedeDispositivoDO atual = cmdbRedeDispositivoMapper.selectOne(RedeDispositivoDO::getMac, mac);
+            Long deptId = varredor == null ? null : varredor.getDeptId();
             if (atual == null) {
-                cmdbRedeDispositivoMapper.insert(RedeDispositivoDO.builder().mac(mac).ip(ip).nome(nome).subrede(sub.getSubrede())
+                RedeDispositivoDO novo = RedeDispositivoDO.builder().mac(mac).ip(ip).nome(nome).subrede(sub.getSubrede())
                         .mascara(sub.getMascara()).ativoId(conhecido == null ? null : conhecido.getId()).ignorado(false)
-                        .vistoPor(ativoId).deptId(varredor == null ? null : varredor.getDeptId()).primeiraVez(agora).ultimaVez(agora).build());
+                        .vistoPor(ativoId).deptId(deptId).primeiraVez(agora).ultimaVez(agora).build();
+                cmdbRedeDispositivoMapper.insert(novo);
+                if (conhecido == null) {
+                    telefoneAutomatico(novo);
+                }
             } else {
                 RedeDispositivoDO m = RedeDispositivoDO.builder().id(atual.getId()).ip(ip).subrede(sub.getSubrede())
                         .mascara(sub.getMascara()).vistoPor(ativoId).deptId(varredor == null ? null : varredor.getDeptId())
@@ -186,6 +191,11 @@ public class RedeService {
                     m.setAtivoId(conhecido.getId());
                 }
                 cmdbRedeDispositivoMapper.updateById(m);
+                if (atual.getAtivoId() == null && conhecido == null && !Boolean.TRUE.equals(atual.getIgnorado())) {
+                    // já estava na lista sem cadastro (achado antes desta opção, ou antes de o MAC ser reconhecido)
+                    telefoneAutomatico(RedeDispositivoDO.builder().id(atual.getId()).mac(mac).ip(ip)
+                            .nome(nome != null ? nome : atual.getNome()).deptId(deptId).build());
+                }
             }
             n++;
         }
@@ -193,6 +203,27 @@ public class RedeService {
             cmdbRedeVarredorMapper.updateById(RedeVarredorDO.builder().id(v.getId()).ultimaVarredura(agora).build());
         }
         return n;
+    }
+
+    /**
+     * Telefone IP reconhecido pelo MAC vira ativo sem esperar ninguém (opção telefones-automatico). Quem foi marcado
+     * como ignorado não entra; um ativo apagado depois não volta, porque o equipamento continua ligado a ele.
+     */
+    private void telefoneAutomatico(RedeDispositivoDO d) {
+        FabricanteMac.Info f = FabricanteMac.de(d.getMac());
+        if (!inventarioProperties.isTelefonesAutomatico() || f == null || !"telefone".equals(f.tipo())) {
+            return;
+        }
+        AtivoVOs.CriarReq c = new AtivoVOs.CriarReq();
+        c.setNome(d.getNome() != null && !d.getNome().isBlank() ? d.getNome() : f.fabricante() + " " + d.getIp());
+        c.setTipo("telefone");
+        c.setIp(d.getIp());
+        c.setFabricante(f.fabricante());
+        c.setDeptId(d.getDeptId());
+        Long id = ativoService.criar(c, null, "Cadastrado sozinho: telefone " + f.fabricante() + " achado na descoberta de rede");
+        cmdbAtivoMapper.updateById(AtivoDO.builder().id(id).mac(d.getMac()).build());
+        cmdbRedeDispositivoMapper.updateById(RedeDispositivoDO.builder().id(d.getId()).ativoId(id).build());
+        log.info("[inventario] telefone {} ({}) cadastrado sozinho como ativo {}", d.getIp(), f.fabricante(), id);
     }
 
     static boolean ipValido(String ip) {

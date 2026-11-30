@@ -52,6 +52,8 @@ public class InventarioProperties {
     private int ipdiscoverLatencia = 100;
     /** Sub-redes que podem ser varridas (CIDR); vazio = todas as que os agentes informarem, menos link-local */
     private List<String> ipdiscoverRedes = new ArrayList<>();
+    /** Telefone IP que a descoberta acha (reconhecido pelo MAC) vira ativo sozinho; ignorados ficam de fora */
+    private boolean telefonesAutomatico = true;
 
     /** Varredura SNMP de impressoras e equipamentos de rede (ms); 0 = só pelo botão "Varrer agora". */
     private long snmpIntervaloMs = 6 * 60 * 60 * 1000L;

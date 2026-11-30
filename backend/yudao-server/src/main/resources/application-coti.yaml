@@ -312,6 +312,7 @@ coti:
     ipdiscover: ${CO_TI_INVENTARIO_IPDISCOVER:true}   # descoberta de rede pelos agentes OCS
     ipdiscover-por-rede: ${CO_TI_INVENTARIO_IPDISCOVER_POR_REDE:1}
     ipdiscover-redes: ${CO_TI_INVENTARIO_IPDISCOVER_REDES:}   # vazio = todas as sub-redes dos agentes
+    telefones-automatico: ${CO_TI_INVENTARIO_TELEFONES_AUTOMATICO:true}   # telefone IP achado na rede (pelo MAC) vira ativo sozinho
     snmp-intervalo-ms: ${CO_TI_INVENTARIO_SNMP_MS:21600000}   # varredura SNMP a cada 6 h; 0 = só manual
     snmp-tempo-limite-ms: ${CO_TI_INVENTARIO_SNMP_TEMPO_MS:1500}
     # pacotes (teledeploy): os agentes baixam de https://<pacotes-endereco>; vazio = CO_TI_URL_PUBLICA + /download
