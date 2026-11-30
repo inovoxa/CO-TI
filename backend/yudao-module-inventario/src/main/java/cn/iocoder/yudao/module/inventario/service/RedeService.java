@@ -17,6 +17,7 @@ import cn.iocoder.yudao.module.inventario.dal.mysql.CmdbAtivoMapper;
 import cn.iocoder.yudao.module.inventario.dal.mysql.CmdbComponenteMapper;
 import cn.iocoder.yudao.module.inventario.dal.mysql.CmdbRedeDispositivoMapper;
 import cn.iocoder.yudao.module.inventario.dal.mysql.CmdbRedeVarredorMapper;
+import cn.iocoder.yudao.module.inventario.dominio.FabricanteMac;
 import cn.iocoder.yudao.module.inventario.dominio.Protocolo;
 import cn.iocoder.yudao.module.inventario.dominio.Redes;
 import com.fasterxml.jackson.core.type.TypeReference;
@@ -259,13 +260,13 @@ public class RedeService {
     public List<Planilha.Aba> planilha(RedeVOs.PaginaReq req) {
         req.setPageSize(PageParam.PAGE_SIZE_NONE);
         List<List<Object>> equipamentos = pagina(req).getList().stream().<List<Object>>map(d -> Arrays.asList(d.getIp(), d.getMac(),
-                d.getNome(), d.getSubrede(), d.getAtivoNome(), d.getAtivoTipo(), d.getVistoPor(),
+                d.getNome(), d.getFabricante(), d.getSubrede(), d.getAtivoNome(), d.getAtivoTipo(), d.getVistoPor(),
                 d.getAtivoId() != null ? "Já cadastrado" : Boolean.TRUE.equals(d.getIgnorado()) ? "Ignorado" : "Desconhecido",
                 d.getObservacao(), Planilha.dataHora(d.getPrimeiraVez()), Planilha.dataHora(d.getUltimaVez()))).toList();
         List<List<Object>> redes = subredes().stream().<List<Object>>map(s -> Arrays.asList(s.getSubrede(), s.getMascara(),
                 s.getDispositivos(), s.getDesconhecidos(), String.join(", ", s.getVarredores()),
                 Planilha.dataHora(s.getUltimaVarredura()))).toList();
-        return List.of(new Planilha.Aba("Equipamentos", List.of("IP", "MAC", "Nome", "Sub-rede", "Ativo", "Tipo do ativo", "Visto por",
+        return List.of(new Planilha.Aba("Equipamentos", List.of("IP", "MAC", "Nome", "Fabricante (pelo MAC)", "Sub-rede", "Ativo", "Tipo do ativo", "Visto por",
                         "Situação", "Observação", "Primeira vez", "Última vez"), equipamentos),
                 new Planilha.Aba("Sub-redes", List.of("Sub-rede", "Máscara", "Equipamentos", "Desconhecidos", "Varrida por",
                         "Última varredura"), redes));
@@ -286,6 +287,12 @@ public class RedeService {
             String b = "%" + req.getBusca().trim().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
             q.and(w -> w.apply("ip ILIKE {0}", b).or().apply("mac ILIKE {0}", b).or().apply("nome ILIKE {0}", b));
         }
+        if (req.getTipoSugerido() != null && !req.getTipoSugerido().isBlank()) {
+            // prefixos vêm da tabela interna, já validados (AA:BB:CC): seguro montar o IN
+            List<String> prefixos = FabricanteMac.prefixosDoTipo(req.getTipoSugerido().trim());
+            q.apply(prefixos.isEmpty() ? "1 = 0" : "left(mac, 8) IN ("
+                    + prefixos.stream().map(p -> "'" + p + "'").collect(Collectors.joining(",")) + ")");
+        }
         q.last("ORDER BY subrede, inet(ip)");
         PageResult<RedeDispositivoDO> p = cmdbRedeDispositivoMapper.selectPage(req, q);
         Set<Long> ids = p.getList().stream().map(RedeDispositivoDO::getAtivoId).filter(Objects::nonNull).collect(Collectors.toSet());
@@ -300,6 +307,9 @@ public class RedeService {
             vo.setIp(d.getIp());
             vo.setNome(d.getNome());
             vo.setSubrede(d.getSubrede());
+            FabricanteMac.Info f = FabricanteMac.de(d.getMac());
+            vo.setFabricante(f == null ? null : f.fabricante());
+            vo.setTipoSugerido(f == null ? null : f.tipo());
             vo.setAtivoId(d.getAtivoId());
             AtivoDO a = d.getAtivoId() == null ? null : ativos.get(d.getAtivoId());
             vo.setAtivoNome(a == null ? null : a.getNome());
@@ -332,6 +342,33 @@ public class RedeService {
         cmdbAtivoMapper.updateById(AtivoDO.builder().id(ativoId).mac(d.getMac()).build());
         cmdbRedeDispositivoMapper.updateById(RedeDispositivoDO.builder().id(d.getId()).ativoId(ativoId).ignorado(false).build());
         return ativoId;
+    }
+
+    /**
+     * Cadastra vários equipamentos descobertos de uma vez, com o mesmo tipo. Nome = o que veio da rede ou
+     * "fabricante IP"; fabricante pelo MAC. Os que já viraram ativo ficam de fora.
+     *
+     * @return quantos foram cadastrados
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public int cadastrarLote(RedeVOs.CadastrarLoteReq req, Long userId) {
+        int n = 0;
+        for (Long id : new LinkedHashSet<>(req.getIds())) {
+            RedeDispositivoDO d = existente(id);
+            if (d.getAtivoId() != null) {
+                continue;
+            }
+            FabricanteMac.Info f = FabricanteMac.de(d.getMac());
+            RedeVOs.CadastrarReq c = new RedeVOs.CadastrarReq();
+            c.setId(d.getId());
+            c.setNome(d.getNome() != null && !d.getNome().isBlank() ? d.getNome() : f != null ? f.fabricante() + " " + d.getIp() : d.getIp());
+            c.setTipo(req.getTipo());
+            c.setFabricante(f == null ? null : f.fabricante());
+            c.setDeptId(req.getDeptId());
+            cadastrar(c, userId);
+            n++;
+        }
+        return n;
     }
 
     public void ignorar(Long id, boolean ignorado, String observacao) {

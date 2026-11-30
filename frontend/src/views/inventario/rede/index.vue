@@ -66,6 +66,20 @@
         </el-input>
       </el-form-item>
       <el-form-item>
+        <el-checkbox
+          v-model="q.tipoSugerido"
+          false-value=""
+          label="Só telefones (pelo MAC)"
+          true-value="telefone"
+          @change="buscar"
+        />
+      </el-form-item>
+      <el-form-item v-if="pode && selecionados.length">
+        <el-button type="primary" @click="abrirLote">
+          Cadastrar {{ selecionados.length }} selecionado{{ selecionados.length > 1 ? 's' : '' }}
+        </el-button>
+      </el-form-item>
+      <el-form-item>
         <el-button v-hasRole="['super_admin']" plain @click="exportar">
           <Icon class="mr-4px" icon="ep:download" /> Exportar
         </el-button>
@@ -74,10 +88,30 @@
   </ContentWrap>
 
   <ContentWrap>
-    <el-table v-loading="loading" :data="lista">
+    <el-table
+      ref="tabelaRef"
+      v-loading="loading"
+      :data="lista"
+      row-key="id"
+      @selection-change="(l) => (selecionados = l)"
+    >
+      <el-table-column v-if="pode" :selectable="(r) => !r.ativoId" type="selection" width="40" />
       <el-table-column label="IP" prop="ip" width="130" />
       <el-table-column label="MAC" prop="mac" width="160" />
       <el-table-column label="Nome" min-width="160" prop="nome" show-overflow-tooltip />
+      <el-table-column label="Fabricante" min-width="130">
+        <template #default="{ row }">
+          {{ row.fabricante || '—' }}
+          <el-tag
+            v-if="row.tipoSugerido === 'telefone'"
+            class="ml-4px"
+            disable-transitions
+            effect="plain"
+            size="small"
+            >telefone</el-tag
+          >
+        </template>
+      </el-table-column>
       <el-table-column label="Ativo" min-width="170">
         <template #default="{ row }">
           <el-link
@@ -161,6 +195,37 @@
       <el-button @click="form.visivel = false">Cancelar</el-button>
     </template>
   </Dialog>
+
+  <Dialog v-model="lote.visivel" title="Cadastrar selecionados como ativos" width="520px">
+    <div class="mb-10px text-13px">
+      {{ selecionados.length }} equipamento{{ selecionados.length > 1 ? 's' : '' }}. O nome fica o
+      que veio da rede ou, sem ele, o fabricante e o IP; o fabricante vem do MAC. Dá para ajustar
+      cada um depois em Ativos.
+    </div>
+    <el-form label-width="110px">
+      <el-form-item label="Tipo">
+        <el-select v-model="lote.tipo" class="w-full">
+          <el-option v-for="t in TIPOS_ATIVO" :key="t.valor" :label="t.rotulo" :value="t.valor" />
+        </el-select>
+      </el-form-item>
+      <el-form-item label="Unidade">
+        <el-tree-select
+          v-model="lote.deptId"
+          :data="depts"
+          :props="defaultProps"
+          check-strictly
+          class="w-full"
+          clearable
+          node-key="id"
+          placeholder="A de quem varreu"
+        />
+      </el-form-item>
+    </el-form>
+    <template #footer>
+      <el-button :loading="lote.salvando" type="primary" @click="cadastrarLote">Cadastrar</el-button>
+      <el-button @click="lote.visivel = false">Cancelar</el-button>
+    </template>
+  </Dialog>
 </template>
 
 <script lang="ts" setup>
@@ -193,7 +258,16 @@ const q = reactive({
   pageSize: 20,
   situacao: 'desconhecidos',
   subrede: undefined as string | undefined,
-  busca: ''
+  busca: '',
+  tipoSugerido: ''
+})
+const tabelaRef = ref()
+const selecionados = ref<Inv.DispositivoRede[]>([])
+const lote = reactive({
+  visivel: false,
+  salvando: false,
+  tipo: 'telefone',
+  deptId: undefined as number | undefined
 })
 const formRef = ref()
 const form = reactive({
@@ -227,9 +301,37 @@ const filtrarSubrede = (s: string) => {
 
 const abrirCadastro = async (d: Inv.DispositivoRede) => {
   form.d = d
-  form.dados = { id: d.id, nome: d.nome || d.ip, tipo: 'impressora' }
+  form.dados = {
+    id: d.id,
+    nome: d.nome || (d.fabricante ? `${d.fabricante} ${d.ip}` : d.ip),
+    tipo: d.tipoSugerido || 'impressora',
+    fabricante: d.fabricante
+  }
   form.visivel = true
   if (!depts.value.length) depts.value = handleTree(await DeptApi.getSimpleDeptList())
+}
+const abrirLote = async () => {
+  const sugeridos = new Set(selecionados.value.map((d) => d.tipoSugerido || ''))
+  lote.tipo = sugeridos.size === 1 && !sugeridos.has('') ? [...sugeridos][0] : 'telefone'
+  lote.deptId = undefined
+  lote.visivel = true
+  if (!depts.value.length) depts.value = handleTree(await DeptApi.getSimpleDeptList())
+}
+const cadastrarLote = async () => {
+  lote.salvando = true
+  try {
+    const n = await Inv.cadastrarLoteRede({
+      ids: selecionados.value.map((d) => d.id),
+      tipo: lote.tipo,
+      deptId: lote.deptId
+    })
+    message.success(`${n} ativo${n === 1 ? '' : 's'} cadastrado${n === 1 ? '' : 's'}`)
+    lote.visivel = false
+    tabelaRef.value?.clearSelection()
+    await Promise.all([carregar(), carregarSubredes()])
+  } finally {
+    lote.salvando = false
+  }
 }
 const cadastrar = async () => {
   await formRef.value.validate()

@@ -1,0 +1,193 @@
+# Prefixo do MAC (OUI) -> fabricante e tipo sugerido. Gerado da lista "manuf" do Wireshark (registro IEEE).
+# Só fabricantes de telefonia; tipo vazio = o fabricante faz outros equipamentos também.
+00:00:75	Nortel	
+00:01:81	Nortel	
+00:02:5F	Nortel	
+00:03:42	Nortel	
+00:03:4B	Nortel	
+00:04:0D	Avaya	telefone
+00:04:13	Snom	telefone
+00:04:38	Nortel	
+00:04:DC	Nortel	
+00:04:F2	Poly	telefone
+00:08:5D	Mitel	telefone
+00:09:97	Nortel	
+00:0B:82	Grandstream	telefone
+00:0C:F7	Nortel	
+00:0C:F8	Nortel	
+00:0E:40	Nortel	
+00:0E:62	Nortel	
+00:0E:C0	Nortel	
+00:0F:06	Nortel	
+00:0F:6A	Nortel	
+00:0F:CD	Nortel	
+00:10:45	Nortel	
+00:10:BC	Aastra	telefone
+00:11:58	Nortel	
+00:11:8B	Alcatel-Lucent	
+00:11:F9	Nortel	
+00:12:83	Nortel	
+00:13:0A	Nortel	
+00:13:65	Nortel	
+00:14:0D	Nortel	
+00:14:0E	Nortel	
+00:14:C7	Nortel	
+00:15:40	Nortel	
+00:15:65	Yealink	telefone
+00:15:9B	Nortel	
+00:15:E8	Nortel	
+00:16:60	Nortel	
+00:16:CA	Nortel	
+00:17:65	Nortel	
+00:17:D1	Nortel	
+00:18:B0	Nortel	
+00:19:69	Nortel	
+00:19:E1	Nortel	
+00:1A:3F	Intelbras	
+00:1A:8F	Nortel	
+00:1A:E8	Unify	telefone
+00:1B:25	Nortel	
+00:1B:4F	Avaya	telefone
+00:1B:BA	Nortel	
+00:1C:17	Nortel	
+00:1C:9C	Nortel	
+00:1C:EB	Nortel	
+00:1D:42	Nortel	
+00:1D:AF	Nortel	
+00:1E:1F	Nortel	
+00:1E:7E	Nortel	
+00:1E:CA	Nortel	
+00:1F:0A	Nortel	
+00:1F:46	Nortel	
+00:1F:9A	Nortel	
+00:1F:C1	Htek	telefone
+00:1F:DA	Nortel	
+00:20:D8	Nortel	
+00:20:DA	Alcatel-Lucent	
+00:21:04	Gigaset	telefone
+00:21:62	Nortel	
+00:21:E1	Nortel	
+00:22:67	Nortel	
+00:23:0D	Nortel	
+00:24:00	Nortel	
+00:24:43	Nortel	
+00:24:7F	Nortel	
+00:24:B5	Nortel	
+00:26:8B	Escene	telefone
+00:54:9F	Avaya	telefone
+00:60:38	Nortel	
+00:90:7A	Spectralink	telefone
+00:90:8E	Nortel	
+00:90:CF	Nortel	
+00:D0:95	Alcatel-Lucent	
+00:E0:07	Avaya	telefone
+00:E0:B1	Alcatel-Lucent	
+00:E0:DA	Alcatel-Lucent	
+04:8A:15	Avaya	telefone
+08:00:0F	Mitel	telefone
+0C:11:05	Akuvox	
+0C:38:3E	Fanvil	telefone
+10:CD:AE	Avaya	telefone
+14:00:E9	Mitel	telefone
+14:4C:FF	Grandstream	telefone
+14:61:2F	Avaya	telefone
+14:B3:70	Gigaset	telefone
+18:0D:2C	Intelbras	
+1C:71:26	Snom	telefone
+24:9A:D8	Yealink	telefone
+24:B2:09	Avaya	telefone
+24:D9:21	Avaya	telefone
+24:FD:0D	Intelbras	
+2C:F4:C5	Avaya	telefone
+2C:FA:A2	Alcatel-Lucent	
+30:E1:F1	Intelbras	
+34:75:C7	Avaya	telefone
+34:97:D7	Yealink	telefone
+38:BB:3C	Avaya	telefone
+3C:3A:73	Avaya	telefone
+3C:B1:5B	Avaya	telefone
+40:B2:C8	Nortel	
+44:32:2A	Avaya	telefone
+44:3B:32	Intelbras	
+44:DB:D2	Yealink	telefone
+48:51:CF	Intelbras	
+50:61:84	Avaya	telefone
+50:CD:22	Avaya	telefone
+54:6C:AC	Intelbras	
+54:BA:D9	Intelbras	
+58:10:8C	Intelbras	
+58:16:26	Avaya	telefone
+58:9E:C6	Gigaset	telefone
+5C:E2:86	Nortel	
+60:49:C1	Avaya	telefone
+60:DB:EF	Unify	telefone
+64:16:7F	Poly	telefone
+64:4F:56	Yealink	telefone
+64:6A:52	Avaya	telefone
+64:A7:DD	Avaya	telefone
+64:C3:54	Avaya	telefone
+68:78:4C	Nortel	
+6C:A8:49	Avaya	telefone
+6C:FA:58	Avaya	telefone
+70:30:18	Avaya	telefone
+70:38:EE	Avaya	telefone
+70:52:C5	Avaya	telefone
+70:7C:69	Avaya	telefone
+78:24:59	Alcatel-Lucent	
+78:99:12	Flyingvoice	telefone
+7C:2F:80	Gigaset	telefone
+80:17:7D	Nortel	
+80:1D:AA	Avaya	telefone
+80:5E:0C	Yealink	telefone
+80:5E:C0	Yealink	telefone
+80:85:44	Intelbras	
+80:8F:E8	Intelbras	
+84:83:71	Avaya	telefone
+88:3C:93	Alcatel-Lucent	
+90:1C:9E	Alcatel-Lucent	
+90:FB:5B	Avaya	telefone
+94:24:E1	Alcatel-Lucent	
+98:2A:0A	Intelbras	
+98:D8:8C	Nortel	
+98:E5:5B	Intelbras	
+9C:AD:EF	Obihai	telefone
+A0:09:ED	Avaya	telefone
+A0:12:90	Avaya	telefone
+A0:51:C6	Avaya	telefone
+A4:21:8A	Nortel	
+A4:25:1B	Avaya	telefone
+A4:78:86	Avaya	telefone
+A4:D5:30	Avaya	telefone
+AC:1E:A9	Intelbras	
+B0:61:A9	Yealink	telefone
+B0:AD:AA	Avaya	telefone
+B4:47:5E	Avaya	telefone
+B4:A9:5A	Avaya	telefone
+B4:B0:17	Avaya	telefone
+B8:7E:E5	Intelbras	
+BC:AD:AB	Avaya	telefone
+C0:57:BC	Avaya	telefone
+C0:74:AD	Grandstream	telefone
+C4:BE:D4	Avaya	telefone
+C4:FC:22	Yealink	telefone
+C8:1F:EA	Avaya	telefone
+C8:F4:06	Avaya	telefone
+CC:81:30	Intelbras	
+CC:F9:54	Avaya	telefone
+D4:78:56	Avaya	telefone
+D4:EA:0E	Avaya	telefone
+D8:36:5F	Intelbras	
+D8:77:8B	Intelbras	
+DC:08:56	Alcatel-Lucent	
+E0:26:36	Nortel	
+E4:5D:52	Avaya	telefone
+E8:05:6D	Nortel	
+E8:E7:32	Alcatel-Lucent	
+EC:1D:A9	Yealink	telefone
+EC:74:D7	Grandstream	telefone
+F0:16:53	Yealink	telefone
+F8:03:32	Khomp	
+F8:15:47	Avaya	telefone
+F8:73:A2	Avaya	telefone
+FC:83:99	Avaya	telefone
+FC:A8:41	Avaya	telefone

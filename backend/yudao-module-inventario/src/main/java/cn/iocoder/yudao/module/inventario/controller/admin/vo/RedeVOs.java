@@ -2,6 +2,7 @@ package cn.iocoder.yudao.module.inventario.controller.admin.vo;
 
 import cn.iocoder.yudao.framework.common.pojo.PageParam;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
@@ -33,6 +34,8 @@ public final class RedeVOs {
         private String situacao;
         /** IP, MAC ou nome */
         private String busca;
+        /** telefone = só os que o MAC indica ser telefone */
+        private String tipoSugerido;
     }
 
     @Data
@@ -42,6 +45,10 @@ public final class RedeVOs {
         private String ip;
         private String nome;
         private String subrede;
+        /** Pelo começo do MAC */
+        private String fabricante;
+        /** Tipo de ativo que o fabricante sugere (telefone) */
+        private String tipoSugerido;
         private Long ativoId;
         private String ativoNome;
         private String ativoTipo;
@@ -70,6 +77,17 @@ public final class RedeVOs {
         private String patrimonio;
         private Long deptId;
         private String observacao;
+    }
+
+    /** Cadastra vários de uma vez (telefones, por exemplo): nome = o da rede ou fabricante + IP. */
+    @Data
+    public static class CadastrarLoteReq {
+        @NotEmpty
+        @Size(max = 500)
+        private List<Long> ids;
+        @NotBlank
+        private String tipo;
+        private Long deptId;
     }
 
     @Data

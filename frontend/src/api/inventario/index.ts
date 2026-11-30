@@ -361,6 +361,10 @@ export interface DispositivoRede {
   ip: string
   nome?: string
   subrede?: string
+  /** Pelo começo do MAC */
+  fabricante?: string
+  /** Tipo de ativo que o fabricante sugere (telefone) */
+  tipoSugerido?: string
   ativoId?: number
   ativoNome?: string
   ativoTipo?: string
@@ -379,7 +383,13 @@ export const exportarRede = (params: any): Promise<Blob> =>
   request.download({ url: '/inventario/rede/exportar', params })
 export const cadastrarDispositivoRede = (data: any): Promise<number> =>
   request.post({ url: '/inventario/rede/cadastrar', data })
-export const ignorarDispositivoRede = (id: number, ignorado: boolean, observacao?: string) =>
+/** Cadastra vários de uma vez, com o mesmo tipo; devolve quantos foram cadastrados */
+export const cadastrarLoteRede = (data: {
+  ids: number[]
+  tipo: string
+  deptId?: number
+}): Promise<number> => request.post({ url: '/inventario/rede/cadastrar-lote', data })
+export const ignorarDispositivoRede =(id: number, ignorado: boolean, observacao?: string) =>
   request.post({ url: '/inventario/rede/ignorar', data: { id, ignorado, observacao } })
 
 // ========== SNMP ==========

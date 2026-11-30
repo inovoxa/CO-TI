@@ -57,6 +57,13 @@ public class RedeController {
         return success(redeService.cadastrar(req, getLoginUserId()));
     }
 
+    @PostMapping("/cadastrar-lote")
+    @Operation(summary = "Cadastrar vários equipamentos descobertos de uma vez, com o mesmo tipo")
+    @PreAuthorize("@ss.hasPermission('inventario:ativo:update')")
+    public CommonResult<Integer> cadastrarLote(@Valid @RequestBody RedeVOs.CadastrarLoteReq req) {
+        return success(redeService.cadastrarLote(req, getLoginUserId()));
+    }
+
     @PostMapping("/ignorar")
     @Operation(summary = "Marcar (ou desmarcar) como conhecido sem cadastro")
     @PreAuthorize("@ss.hasPermission('inventario:ativo:update')")
