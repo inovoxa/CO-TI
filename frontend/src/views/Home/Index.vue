@@ -275,7 +275,8 @@ const grupos = computed(() => {
           label: 'No ar',
           valor: `${n(m.noAr)}/${n(m.todos - m.pausado)}`,
           apoio: m.lento ? `${n(m.lento)} lentos` : 'tempo de resposta normal',
-          nivel: m.fora ? 'crit' : m.lento ? 'warn' : 'ok',
+          // quem está fora já fica vermelho no card ao lado; aqui só amarela com monitor lento
+          nivel: m.lento ? 'warn' : 'ok',
           to: link('MonitoramentoMonitor')
         },
         {
