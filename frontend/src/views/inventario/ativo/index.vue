@@ -350,287 +350,7 @@
     />
   </ContentWrap>
 
-  <!-- detalhe -->
-  <el-drawer v-model="detalhe.visivel" :size="largura" destroy-on-close>
-    <template #header>
-      <div v-if="detalhe.d" class="min-w-0">
-        <div class="truncate text-17px font-bold">
-          <Icon :icon="icone(detalhe.d.ativo.tipo)" class="mr-6px align-middle" />{{
-            detalhe.d.ativo.nome
-          }}
-        </div>
-        <div class="mt-6px flex flex-wrap gap-6px">
-          <el-tag :type="cor(SITUACOES_ATIVO, detalhe.d.ativo.situacao)" disable-transitions>{{
-            rotulo(SITUACOES_ATIVO, detalhe.d.ativo.situacao)
-          }}</el-tag>
-          <el-tag disable-transitions type="info">{{
-            rotulo(TIPOS_ATIVO, detalhe.d.ativo.tipo)
-          }}</el-tag>
-          <el-tag disable-transitions type="info">{{ ORIGENS[detalhe.d.ativo.origem] }}</el-tag>
-          <el-tag v-if="detalhe.d.ativo.soSemSuporte" disable-transitions type="danger"
-            >Sistema sem suporte do fabricante</el-tag
-          >
-          <el-tag v-if="detalhe.d.ativo.semContato" disable-transitions type="danger"
-            >Sem comunicação</el-tag
-          >
-        </div>
-      </div>
-    </template>
-    <template v-if="detalhe.d">
-      <div v-if="pode" class="mb-12px">
-        <el-button @click="abrirEdicao"><Icon class="mr-4px" icon="ep:edit" />Editar</el-button>
-      </div>
-      <el-alert
-        v-for="al in detalhe.d.alertas"
-        :key="al.id"
-        :closable="false"
-        class="mb-8px"
-        show-icon
-        type="warning"
-      >
-        <template #title>
-          {{ al.titulo }}
-          <span v-if="al.chamadoId"> · chamado #{{ al.chamadoId }}</span>
-        </template>
-        <span v-if="al.detalhe">{{ al.detalhe }}</span>
-      </el-alert>
-      <el-descriptions :column="2" border size="small">
-        <el-descriptions-item label="Patrimônio">{{ a.patrimonio || '—' }}</el-descriptions-item>
-        <el-descriptions-item label="TAG">{{ a.tag || '—' }}</el-descriptions-item>
-        <el-descriptions-item label="Número de série">{{
-          a.numeroSerie || '—'
-        }}</el-descriptions-item>
-        <el-descriptions-item label="Fabricante">{{ a.fabricante || '—' }}</el-descriptions-item>
-        <el-descriptions-item label="Modelo">{{ a.modelo || '—' }}</el-descriptions-item>
-        <el-descriptions-item v-if="computador || a.soNome" label="Sistema">
-          {{ a.soNome || '—' }}
-          <span v-if="a.soVersao" class="text-12px"> ({{ a.soVersao }})</span>
-          <span v-if="a.soArquitetura" class="text-12px"> · {{ a.soArquitetura }}</span>
-        </el-descriptions-item>
-        <el-descriptions-item v-if="computador || a.cpu" label="Processador">
-          {{ a.cpu || '—' }}<span v-if="a.cpuNucleos"> · {{ a.cpuNucleos }} núcleos</span>
-        </el-descriptions-item>
-        <el-descriptions-item v-if="computador || a.memoriaMb" label="Memória">{{
-          gb(a.memoriaMb)
-        }}</el-descriptions-item>
-        <el-descriptions-item v-if="computador || a.discoTotalMb || a.discoTipo" label="Disco">
-          {{ gb(a.discoTotalMb) }}
-          <span v-if="a.discoLivreMb !== undefined && a.discoLivreMb !== null">
-            · {{ gb(a.discoLivreMb) }} livres</span
-          >
-          <el-tag
-            v-if="a.discoTipo"
-            :type="cor(DISCOS, a.discoTipo)"
-            class="ml-6px"
-            disable-transitions
-            size="small"
-            >{{ rotulo(DISCOS, a.discoTipo) }}</el-tag
-          >
-        </el-descriptions-item>
-        <el-descriptions-item label="IP / MAC"
-          >{{ a.ip || '—' }}<span v-if="a.mac"> · {{ a.mac }}</span></el-descriptions-item
-        >
-        <el-descriptions-item v-if="a.tipo === 'telefone' || a.ramal" label="Ramal">{{
-          a.ramal || '—'
-        }}</el-descriptions-item>
-        <el-descriptions-item v-if="conexao?.conectadoEm" :span="2" label="Conectado em">
-          <el-link
-            type="primary"
-            @click="abrir(conexao.conectadoEm.switchId)"
-            >{{ conexao.conectadoEm.switchNome }}</el-link
-          >
-          <span v-if="conexao.conectadoEm.switchIp"> ({{ conexao.conectadoEm.switchIp }})</span>
-          · porta <b>{{ conexao.conectadoEm.porta }}</b>
-          <span v-if="conexao.conectadoEm.vlan"> · VLAN {{ conexao.conectadoEm.vlan }}</span>
-          <span class="ml-4px text-12px text-[var(--el-text-color-secondary)]"
-            >visto em {{ quando(conexao.conectadoEm.vistoEm) }}</span
-          >
-          <el-tag
-            v-if="conexao.conectadoEm.subida"
-            class="ml-4px"
-            disable-transitions
-            size="small"
-            type="warning"
-            >porta com {{ conexao.conectadoEm.macsNaPorta }} equipamentos: o switch da ponta não
-            responde SNMP</el-tag
-          >
-        </el-descriptions-item>
-        <el-descriptions-item v-if="computador || a.dominio" label="Domínio">{{
-          a.dominio || '—'
-        }}</el-descriptions-item>
-        <el-descriptions-item label="Usuário">
-          {{ a.usuarioNome || '—' }}
-          <span v-if="a.usuarioLogin" class="text-12px text-[var(--el-text-color-secondary)]">
-            ({{ a.usuarioLogin }})</span
-          >
-        </el-descriptions-item>
-        <el-descriptions-item label="Unidade">
-          {{ a.deptNome || '—' }}
-          <span v-if="a.deptManual" class="text-12px text-[var(--el-text-color-secondary)]">
-            (escolhida à mão)</span
-          >
-          <span v-else class="text-12px text-[var(--el-text-color-secondary)]">
-            {{ a.deptNome ? '(pela faixa de IP)' : '(nenhum IP numa faixa)' }}</span
-          >
-        </el-descriptions-item>
-        <el-descriptions-item v-if="a.ips" label="IPs">{{
-          a.ips.split(',').join(', ')
-        }}</el-descriptions-item>
-        <el-descriptions-item v-if="AGENTES.includes(a.origem)" label="Antivírus">
-          <el-tag :type="cor(ANTIVIRUS, a.antivirus)" disable-transitions size="small">{{
-            rotulo(ANTIVIRUS, a.antivirus)
-          }}</el-tag>
-        </el-descriptions-item>
-        <el-descriptions-item v-if="a.origem !== 'manual'" label="Agente">{{
-          a.agente || '—'
-        }}</el-descriptions-item>
-        <el-descriptions-item v-if="a.origem !== 'manual'" label="Último inventário">{{
-          quando(a.ultimoInventario)
-        }}</el-descriptions-item>
-        <el-descriptions-item v-if="a.origem !== 'manual'" label="Último contato">{{
-          quando(a.ultimoContato)
-        }}</el-descriptions-item>
-        <el-descriptions-item v-if="a.paginas" label="Páginas impressas">{{
-          a.paginas.toLocaleString('pt-BR')
-        }}</el-descriptions-item>
-        <el-descriptions-item v-if="a.localizacao" label="Localização (SNMP)">{{
-          a.localizacao
-        }}</el-descriptions-item>
-        <el-descriptions-item v-if="a.firmware" label="Firmware">{{
-          a.firmware
-        }}</el-descriptions-item>
-        <el-descriptions-item v-if="a.descricaoSnmp" :span="2" label="Descrição (SNMP)">{{
-          a.descricaoSnmp
-        }}</el-descriptions-item>
-        <el-descriptions-item v-if="a.observacao" :span="2" label="Observação">{{
-          a.observacao
-        }}</el-descriptions-item>
-      </el-descriptions>
-
-      <PaginasMes
-        v-if="detalhe.d.ativo.tipo === 'impressora'"
-        :ativo-id="detalhe.d.ativo.id"
-      />
-
-      <el-tabs v-model="aba" class="mt-12px" @tab-change="trocarAba">
-        <el-tab-pane :label="`Hardware (${contar(HARDWARE)})`" name="hardware">
-          <Pecas
-            :componentes="detalhe.d.componentes"
-            :tipos="HARDWARE"
-            vazio="O agente ainda não mandou o hardware"
-          />
-        </el-tab-pane>
-        <el-tab-pane :label="`Rede (${contar(REDE)})`" name="rede">
-          <Pecas
-            :componentes="detalhe.d.componentes"
-            :tipos="REDE"
-            vazio="Nenhuma placa de rede informada"
-          />
-        </el-tab-pane>
-        <el-tab-pane :label="`Dispositivos (${contar(DISPOSITIVOS)})`" name="dispositivos">
-          <Pecas
-            :componentes="detalhe.d.componentes"
-            :tipos="DISPOSITIVOS"
-            vazio="Nenhum monitor, teclado, mouse, USB, impressora ou modem informado"
-          />
-        </el-tab-pane>
-        <el-tab-pane :label="`Softwares (${detalhe.d.softwares.length})`" name="softwares">
-          <el-input
-            v-model="filtroSoftware"
-            class="mb-8px !w-260px"
-            clearable
-            placeholder="Filtrar"
-            size="small"
-          />
-          <el-table :data="softwaresFiltrados" max-height="460" size="small">
-            <el-table-column label="Nome" min-width="220" prop="nome" show-overflow-tooltip />
-            <el-table-column label="Versão" prop="versao" width="130" show-overflow-tooltip />
-            <el-table-column label="Editora" min-width="150" prop="editora" show-overflow-tooltip />
-            <el-table-column label="Instalado em" width="110">
-              <template #default="{ row }">{{ dataCurta(row.instaladoEm) }}</template>
-            </el-table-column>
-          </el-table>
-        </el-tab-pane>
-        <el-tab-pane :label="`Chamados (${detalhe.d.chamados.length})`" name="chamados">
-          <el-empty
-            v-if="!detalhe.d.chamados.length"
-            :image-size="60"
-            description="Nenhum chamado ligado a este ativo"
-          />
-          <el-table v-else :data="detalhe.d.chamados" size="small">
-            <el-table-column label="Nº" width="80">
-              <template #default="{ row }">
-                <el-link type="primary" @click="irChamado(row.chamadoId)"
-                  >#{{ row.chamadoId }}</el-link
-                >
-              </template>
-            </el-table-column>
-            <el-table-column label="Título" min-width="240" prop="titulo" show-overflow-tooltip />
-            <el-table-column label="Aberto em" width="150">
-              <template #default="{ row }">{{ quando(row.abertoEm) }}</template>
-            </el-table-column>
-          </el-table>
-        </el-tab-pane>
-        <el-tab-pane
-          v-if="conexao?.portas.length"
-          :label="`Portas (${portasDoSwitch.length})`"
-          name="portas"
-        >
-          <el-table :data="portasDoSwitch" max-height="520" size="small">
-            <el-table-column label="Porta" min-width="110" prop="porta" />
-            <el-table-column label="VLAN" width="70">
-              <template #default="{ row }">{{ row.vlans.join(', ') || '—' }}</template>
-            </el-table-column>
-            <el-table-column label="O que está ligado" min-width="300">
-              <template #default="{ row }">
-                <div v-for="v in row.vizinhos" :key="'v' + v.vizinho">
-                  <Icon class="mr-4px align-middle" icon="ep:connection" />
-                  <b>{{ v.vizinho }}</b>
-                  <span v-if="v.vizinhoPorta" class="text-12px text-[var(--el-text-color-secondary)]">
-                    · porta {{ v.vizinhoPorta }}</span
-                  >
-                </div>
-                <template v-if="row.macs.length <= 6">
-                  <div v-for="m in row.macs" :key="m.mac">
-                    <el-link v-if="m.ativoId" type="primary" @click="abrir(m.ativoId)">{{
-                      m.ativoNome
-                    }}</el-link>
-                    <span v-else class="text-[var(--el-text-color-secondary)]">não cadastrado</span>
-                    <span class="ml-4px text-12px text-[var(--el-text-color-secondary)]">{{
-                      m.mac
-                    }}</span>
-                  </div>
-                </template>
-                <div v-else class="text-[var(--el-text-color-secondary)]">
-                  {{ row.macs.length }} equipamentos (porta de subida para outro switch)
-                </div>
-              </template>
-            </el-table-column>
-          </el-table>
-          <div class="mt-4px text-12px text-[var(--el-text-color-secondary)]">
-            Pela tabela de MACs e pelo LLDP do switch, lidos pelo SNMP a cada varredura.
-          </div>
-        </el-tab-pane>
-        <el-tab-pane label="Histórico" name="historico">
-          <el-table v-loading="hist.carregando" :data="hist.lista" size="small">
-            <el-table-column label="Quando" width="150">
-              <template #default="{ row }">{{ quando(row.quando) }}</template>
-            </el-table-column>
-            <el-table-column label="O quê" min-width="300">
-              <template #default="{ row }">{{ descreverHistorico(row) }}</template>
-            </el-table-column>
-            <el-table-column label="Quem" prop="usuario" width="140" show-overflow-tooltip />
-          </el-table>
-          <Pagination
-            v-model:limit="hist.pageSize"
-            v-model:page="hist.pageNo"
-            :total="hist.total"
-            @pagination="carregarHistorico"
-          />
-        </el-tab-pane>
-      </el-tabs>
-    </template>
-  </el-drawer>
+  <FichaAtivo ref="fichaRef" @editar="abrirEdicao" />
 
   <!-- edição / cadastro -->
   <Dialog
@@ -757,12 +477,10 @@
 <script lang="ts" setup>
 import InconsistenciasInventario from './InconsistenciasInventario.vue'
 import UsuarioSelect from '@/components/UsuarioSelect/index.vue'
-import Pecas from './Pecas.vue'
-import PaginasMes from './PaginasMes.vue'
+import FichaAtivo from './FichaAtivo.vue'
 import * as Inv from '@/api/inventario'
 import {
   ANTIVIRUS,
-  COMPONENTES,
   DISCOS,
   ORIGENS,
   SITUACOES_ATIVO,
@@ -782,7 +500,6 @@ const message = useMessage()
 const route = useRoute()
 const router = useRouter()
 const pode = checkPermi(['inventario:ativo:update'])
-const largura = computed(() => (window.innerWidth < 1100 ? '100%' : '62%'))
 const regras = {
   nome: [{ required: true, message: 'Informe o nome', trigger: 'blur' }],
   tipo: [{ required: true, message: 'Escolha o tipo', trigger: 'change' }]
@@ -798,7 +515,7 @@ const unidades = ref<Inv.UnidadeAtivo[]>([])
 const opcoesUnidade = computed(() => {
   const d = form.dados.deptId
   if (!d || unidades.value.some((u) => u.deptId === d)) return unidades.value
-  return [{ id: 0, deptId: d, nome: `${a.value?.deptNome ?? '#' + d} (setor, não é uma unidade)`, ativa: true }, ...unidades.value]
+  return [{ id: 0, deptId: d, nome: `${form.original?.deptNome ?? '#' + d} (setor, não é uma unidade)`, ativa: true }, ...unidades.value]
 })
 const q = reactive({
   pageNo: 1,
@@ -844,107 +561,21 @@ const limparExtras = () => {
   q.busca = ''
   buscar()
 }
-const detalhe = reactive({ visivel: false, d: undefined as Inv.Detalhe | undefined })
-const a = computed(() => detalhe.d!.ativo)
-/** Sistema, processador, memória, disco e domínio só fazem sentido em computador (nos outros, só se vierem preenchidos) */
-const computador = computed(() =>
-  ['desktop', 'notebook', 'servidor', 'virtual'].includes(detalhe.d?.ativo.tipo ?? '')
-)
-const aba = ref('hardware')
-const HARDWARE = [
-  'bios',
-  'processador',
-  'memoria',
-  'disco',
-  'volume',
-  'video',
-  'som',
-  'controlador',
-  'bateria',
-  'slot',
-  'suprimento'
-]
-const REDE = ['rede']
-const DISPOSITIVOS = ['monitor', 'entrada', 'usb', 'impressora', 'modem']
-const contar = (tipos: string[]) =>
-  (detalhe.d?.componentes ?? []).filter((c) => tipos.includes(c.tipo)).length
-const filtroSoftware = ref('')
-const hist = reactive({
-  pageNo: 1,
-  pageSize: 20,
-  total: 0,
-  lista: [] as Inv.Historico[],
-  carregando: false
-})
+const fichaRef = ref<InstanceType<typeof FichaAtivo>>()
 const formRef = ref()
 const form = reactive({
   visivel: false,
   novo: false,
   manual: false,
   deptManual: false,
+  /** O ativo como estava ao abrir a edição */
+  original: undefined as Inv.Ativo | undefined,
   dados: {} as any
 })
 
 const icone = (tipo: string) => TIPOS_ATIVO.find((t) => t.valor === tipo)?.icone ?? 'ep:box'
 const quando = (d?: string) =>
   d ? new Date(d).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '—'
-const dataCurta = (d?: string) => (d ? d.split('-').reverse().join('/') : '—')
-
-const softwaresFiltrados = computed(() => {
-  const f = filtroSoftware.value.trim().toLowerCase()
-  const l = detalhe.d?.softwares ?? []
-  return f ? l.filter((s) => `${s.nome} ${s.editora ?? ''}`.toLowerCase().includes(f)) : l
-})
-
-const CAMPOS: Record<string, string> = {
-  nome: 'Nome',
-  tipo: 'Tipo',
-  fabricante: 'Fabricante',
-  modelo: 'Modelo',
-  numero_serie: 'Número de série',
-  patrimonio: 'Patrimônio',
-  so_nome: 'Sistema',
-  so_versao: 'Versão do sistema',
-  so_arquitetura: 'Arquitetura',
-  so_sem_suporte: 'Sem suporte',
-  cpu: 'Processador',
-  cpu_nucleos: 'Núcleos',
-  memoria_mb: 'Memória (MB)',
-  disco_total_mb: 'Disco (MB)',
-  mac: 'MAC',
-  ramal: 'Ramal',
-  ip: 'IP',
-  dominio: 'Domínio',
-  usuario_login: 'Usuário logado',
-  usuario_id: 'Usuário',
-  antivirus: 'Antivírus',
-  disco_tipo: 'Tipo de disco',
-  situacao: 'Situação',
-  dept_id: 'Unidade',
-  device_id: 'Identificador do agente'
-}
-const descreverHistorico = (h: Inv.Historico) => {
-  const de = h.antes ?? '—'
-  const para = h.depois ?? '—'
-  switch (h.tipo) {
-    case 'componente_incluido':
-      return `Peça incluída (${COMPONENTES[h.campo ?? ''] ?? h.campo ?? ''}): ${para}`
-    case 'componente_removido':
-      return `Peça removida (${COMPONENTES[h.campo ?? ''] ?? h.campo ?? ''}): ${para}`
-    case 'software_instalado':
-      return `Software instalado: ${para}`
-    case 'software_removido':
-      return `Software removido: ${para}`
-    case 'limpeza':
-      if (h.campo === 'mesclado') return `Limpeza: ${de} juntado → ${para}`
-      if (h.campo === 'dados_agente') return `Limpeza: ${para} (agente de ${de})`
-      return `Limpeza · ${CAMPOS[h.campo ?? ''] ?? h.campo}: ${de} → ${para}`
-    default:
-      if (h.campo === 'inventario' || h.campo === 'cadastro' || h.campo === 'chamado')
-        return h.depois ?? `Desligado: ${de}`
-      return `${CAMPOS[h.campo ?? ''] ?? h.campo}: ${de} → ${para}`
-  }
-}
 
 const inconsistenciasRef = ref()
 const outrosIps = (r: Inv.Ativo) => (r.ips || '').split(',').filter((x) => x && x !== r.ip)
@@ -1018,53 +649,7 @@ const limparSoftware = () => {
   buscar()
 }
 
-// ligação na rede (portas dos switches, pelo SNMP)
-const conexao = ref<Inv.Conexao>()
-const portasDoSwitch = computed(() => {
-  const porPorta = new Map<
-    string,
-    { porta: string; vlans: number[]; macs: Inv.ConexaoItem[]; vizinhos: Inv.ConexaoItem[] }
-  >()
-  for (const i of conexao.value?.portas || []) {
-    const p = i.porta || '—'
-    if (!porPorta.has(p)) porPorta.set(p, { porta: p, vlans: [], macs: [], vizinhos: [] })
-    const x = porPorta.get(p)!
-    if (i.vlan && !x.vlans.includes(i.vlan)) x.vlans.push(i.vlan)
-    if (i.tipo === 'lldp') x.vizinhos.push(i)
-    else x.macs.push(i)
-  }
-  return [...porPorta.values()]
-})
-
-const abrir = async (id: number) => {
-  conexao.value = undefined
-  Inv.getConexaoAtivo(id)
-    .then((c) => (conexao.value = c))
-    .catch(() => undefined)
-  detalhe.d = await Inv.getAtivo(id)
-  aba.value = 'hardware'
-  filtroSoftware.value = ''
-  hist.pageNo = 1
-  hist.lista = []
-  detalhe.visivel = true
-}
-const trocarAba = (nome: string | number) => {
-  if (nome === 'historico' && !hist.lista.length) carregarHistorico()
-}
-const carregarHistorico = async () => {
-  hist.carregando = true
-  try {
-    const r = await Inv.getHistorico({
-      id: a.value.id,
-      pageNo: hist.pageNo,
-      pageSize: hist.pageSize
-    })
-    hist.lista = r.list
-    hist.total = r.total
-  } finally {
-    hist.carregando = false
-  }
-}
+const abrir = (id: number) => fichaRef.value?.abrir(id)
 
 const carregarListas = async () => {}
 
@@ -1072,13 +657,14 @@ const abrirNovo = async () => {
   form.novo = true
   form.manual = true
   form.deptManual = false
+  form.original = undefined
   form.dados = { nome: '', tipo: 'impressora' }
   form.visivel = true
   await carregarListas()
 }
-const abrirEdicao = async () => {
-  const x = a.value
+const abrirEdicao = async (x: Inv.Ativo) => {
   form.novo = false
+  form.original = x
   form.manual = x.origem === 'manual'
   form.deptManual = !!x.deptManual
   form.dados = {
@@ -1113,7 +699,7 @@ const salvar = async () => {
       for (const k of ['nome', 'tipo', 'fabricante', 'modelo', 'numeroSerie', 'ip', 'mac', 'usuarioId'])
         delete d[k]
     }
-    if (d.deptAutomatico || d.deptId === a.value.deptId) delete d.deptId
+    if (d.deptAutomatico || d.deptId === form.original?.deptId) delete d.deptId
     await Inv.atualizarAtivo(d)
     id = d.id
     message.success('Ativo atualizado')
@@ -1122,8 +708,6 @@ const salvar = async () => {
   await carregar()
   await abrir(id)
 }
-
-const irChamado = (id: number) => router.push({ path: '/servicedesk/chamados', query: { id } })
 
 /** Filtros vindos de outras telas (softwares, agentes); a página fica em cache, então vale também ao voltar */
 const aplicarQuery = async () => {

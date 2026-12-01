@@ -107,7 +107,7 @@
       :data="lista"
       :default-sort="{ prop: 'nome', order: 'ascending' }"
       class="cursor-pointer"
-      @row-click="(r) => abrirFicha(r.id)"
+      @row-click="(r) => fichaRef?.abrir(r.id)"
       @sort-change="ordenar"
     >
       <el-table-column label="Nome" min-width="180" prop="nome" sortable="custom">
@@ -331,6 +331,8 @@
     </template>
   </Dialog>
 
+  <FichaAtivo ref="fichaRef" @editar="abrirEdicao" />
+
   <ImportarPlanilha
     ref="importador"
     :analisar="Inv.analisarImportacaoTelefones"
@@ -346,6 +348,7 @@
 import * as Inv from '@/api/inventario'
 import { SITUACOES_ATIVO, cor, rotulo } from '@/api/inventario'
 import ImportarPlanilha from '@/components/ImportarPlanilha/index.vue'
+import FichaAtivo from '../ativo/FichaAtivo.vue'
 import download from '@/utils/download'
 import { formatDate } from '@/utils/formatTime'
 import { checkPermi } from '@/utils/permission'
@@ -425,7 +428,8 @@ const exportar = async () => {
   }
 }
 
-const abrirFicha = (id: number) => router.push({ path: '/inventario/ativos', query: { id } })
+/** A ficha abre aqui mesmo, por cima da lista (é a mesma da tela Ativos) */
+const fichaRef = ref<InstanceType<typeof FichaAtivo>>()
 
 // cadastro e edição
 const formRef = ref()
@@ -468,8 +472,9 @@ const salvar = async () => {
   await formRef.value.validate()
   salvando.value = true
   try {
+    let id: number
     if (form.novo) {
-      await Inv.criarAtivo(form.dados)
+      id = await Inv.criarAtivo(form.dados)
       message.success('Telefone cadastrado')
     } else {
       const d = { ...form.dados }
@@ -478,10 +483,13 @@ const salvar = async () => {
       }
       if (d.deptId === form.original?.deptId) delete d.deptId
       await Inv.atualizarAtivo(d)
+      id = d.id
       message.success('Telefone atualizado')
     }
     form.visivel = false
     await carregar()
+    // editado pela ficha: ela mostra o que mudou
+    await fichaRef.value?.recarregar(id)
   } finally {
     salvando.value = false
   }
