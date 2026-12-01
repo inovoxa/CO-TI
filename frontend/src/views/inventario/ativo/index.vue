@@ -80,6 +80,18 @@ v-hasRole="['super_admin']"
         >
           <Icon class="mr-5px" icon="ep:download" /> Excel
         </el-button>
+        <el-tooltip
+          content="Relatório de equipamentos da unidade escolhida no filtro, com espaço para a conferência"
+          placement="top"
+        >
+          <el-button
+            v-hasPermi="['inventario:ativo:query']"
+            :loading="gerandoPdf"
+            @click="exportarPdf"
+          >
+            <Icon class="mr-5px" icon="ep:document" /> PDF
+          </el-button>
+        </el-tooltip>
         <el-button v-if="pode" plain type="primary" @click="abrirNovo">
           <Icon class="mr-5px" icon="ep:plus" /> Cadastrar sem agente
         </el-button>
@@ -872,6 +884,19 @@ const exportarExcel = async () => {
     )
   } finally {
     exportando.value = false
+  }
+}
+
+const gerandoPdf = ref(false)
+const exportarPdf = async () => {
+  gerandoPdf.value = true
+  try {
+    download.pdf(
+      await Inv.exportarAtivosPdf(q),
+      `equipamentos-${formatDate(new Date(), 'YYYY-MM-DD')}.pdf`
+    )
+  } finally {
+    gerandoPdf.value = false
   }
 }
 

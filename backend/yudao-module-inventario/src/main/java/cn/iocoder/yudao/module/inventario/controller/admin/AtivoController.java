@@ -9,6 +9,7 @@ import cn.iocoder.yudao.module.inventario.service.AtivoService;
 import cn.iocoder.yudao.module.inventario.service.LicencaInventarioService;
 import cn.iocoder.yudao.module.inventario.service.PainelInventarioService;
 import cn.iocoder.yudao.module.inventario.service.RelatorioInventarioService;
+import cn.iocoder.yudao.framework.excel.core.util.Pdf;
 import cn.iocoder.yudao.framework.excel.core.util.Planilha;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -85,6 +86,13 @@ public class AtivoController {
     @PreAuthorize("@ss.hasPermission('inventario:ativo:exportar')")
     public void exportarExcel(@Valid AtivoVOs.PaginaReq req, HttpServletResponse resposta) throws IOException {
         Planilha.responder(resposta, "inventario.xlsx", relatorioInventarioService.ativos(req, getLoginUserId()));
+    }
+
+    @GetMapping("/exportar-pdf")
+    @Operation(summary = "Relatório de equipamentos em PDF (por unidade), com os filtros da tela e espaço para a conferência")
+    @PreAuthorize("@ss.hasPermission('inventario:ativo:query')")
+    public void exportarPdf(@Valid AtivoVOs.PaginaReq req, HttpServletResponse resposta) throws IOException {
+        Pdf.responder(resposta, "equipamentos.pdf", relatorioInventarioService.pdfEquipamentos(req, getLoginUserId()));
     }
 
     @GetMapping("/opcoes")
