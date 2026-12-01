@@ -76,6 +76,52 @@ public class SnmpCliente implements Closeable {
         return new SnmpLeitura.Dados(valores, tabelas);
     }
 
+    /**
+     * Tabelas grandes (MACs de um switch) com GETBULK (v2c/v3; o v1 vai de GETNEXT). Até {@code limite} linhas por coluna.
+     */
+    public Map<String, Map<String, String>> tabelas(String ip, Credencial c, List<String> colunas, int limite) throws IOException {
+        Target<UdpAddress> alvo = alvo(ip, c);
+        Map<String, Map<String, String>> res = new LinkedHashMap<>();
+        for (String coluna : colunas) {
+            res.put(coluna, "v1".equals(c.versao()) ? coluna(alvo, c, coluna, limite) : colunaBulk(alvo, c, coluna, limite));
+        }
+        return res;
+    }
+
+    private Map<String, String> colunaBulk(Target<UdpAddress> alvo, Credencial c, String colunaOid, int limite) throws IOException {
+        OID raiz = new OID(colunaOid);
+        OID atual = raiz;
+        Map<String, String> m = new LinkedHashMap<>();
+        String prefixo = raiz.toDottedString() + ".";
+        while (m.size() < limite) {
+            PDU p = pdu(c);
+            p.setType(PDU.GETBULK);
+            p.setMaxRepetitions(50);
+            p.setNonRepeaters(0);
+            p.add(new VariableBinding(atual));
+            ResponseEvent<UdpAddress> r = snmp.send(p, alvo);
+            if (r == null || r.getResponse() == null || r.getResponse().getErrorStatus() != PDU.noError || r.getResponse().size() == 0) {
+                break;
+            }
+            boolean fim = false;
+            for (VariableBinding vb : r.getResponse().getVariableBindings()) {
+                if (vb.getVariable().isException() || !vb.getOid().startsWith(raiz) || vb.getOid().compareTo(atual) <= 0) {
+                    fim = true;
+                    break;
+                }
+                m.put(vb.getOid().toDottedString().substring(prefixo.length()), texto(vb.getVariable()));
+                atual = vb.getOid();
+                if (m.size() >= limite) {
+                    break;
+                }
+            }
+            if (fim) {
+                break;
+            }
+        }
+        return m;
+    }
+
     /** Um OID lido com GET; {@code erro} quando o agente respondeu, mas sem o valor. */
     public record Valor(String texto, String erro) {
     }
@@ -198,10 +244,14 @@ public class SnmpCliente implements Closeable {
 
     /** Coluna de tabela com GETNEXT: índice (o que vem depois do OID da coluna) → valor. */
     private Map<String, String> coluna(Target<UdpAddress> alvo, Credencial c, String colunaOid) throws IOException {
+        return coluna(alvo, c, colunaOid, MAXIMO_LINHAS);
+    }
+
+    private Map<String, String> coluna(Target<UdpAddress> alvo, Credencial c, String colunaOid, int limite) throws IOException {
         OID raiz = new OID(colunaOid);
         OID atual = raiz;
         Map<String, String> m = new LinkedHashMap<>();
-        for (int i = 0; i < MAXIMO_LINHAS; i++) {
+        for (int i = 0; i < limite; i++) {
             PDU p = pdu(c);
             p.setType(PDU.GETNEXT);
             p.add(new VariableBinding(atual));

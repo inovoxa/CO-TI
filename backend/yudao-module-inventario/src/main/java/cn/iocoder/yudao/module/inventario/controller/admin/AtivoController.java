@@ -36,6 +36,8 @@ public class AtivoController {
     @Resource
     private AtivoService ativoService;
     @Resource
+    private cn.iocoder.yudao.module.inventario.service.SwitchPortaService switchPortaService;
+    @Resource
     private AlertaInventarioService alertaInventarioService;
     @Resource
     private LicencaInventarioService licencaInventarioService;
@@ -116,6 +118,13 @@ public class AtivoController {
         AtivoVOs.Detalhe d = ativoService.detalhe(id);
         d.setAlertas(alertaInventarioService.doAtivo(id));
         return success(d);
+    }
+
+    @GetMapping("/conexao")
+    @Operation(summary = "Em que porta de switch o ativo está e, se for switch, o que está em cada porta (SNMP)")
+    @PreAuthorize("@ss.hasPermission('inventario:ativo:query')")
+    public CommonResult<AtivoVOs.Conexao> conexao(@RequestParam("id") Long id) {
+        return success(switchPortaService.conexao(id));
     }
 
     @GetMapping("/historico")

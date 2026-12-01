@@ -15,6 +15,8 @@ import cn.iocoder.yudao.module.inventario.dal.mysql.CmdbRedeDispositivoMapper;
 import cn.iocoder.yudao.module.inventario.dal.mysql.CmdbSnmpAlvoMapper;
 import cn.iocoder.yudao.module.inventario.dal.mysql.CmdbSnmpCredencialMapper;
 import cn.iocoder.yudao.module.inventario.dominio.Normalizacao;
+import cn.iocoder.yudao.module.inventario.dominio.Faixas;
+import cn.iocoder.yudao.module.inventario.dominio.PortasSwitch;
 import cn.iocoder.yudao.module.inventario.dominio.SnmpLeitura;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
@@ -27,6 +29,7 @@ import java.util.concurrent.*;
 import java.util.stream.Collectors;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
+import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.invalidParamException;
 import static cn.iocoder.yudao.module.inventario.enums.ErrorCodeConstants.*;
 
 /**
@@ -57,6 +60,16 @@ public class SnmpService {
     private InventarioAgenteService inventarioAgenteService;
     @Resource
     private CifradorSegredos cifradorSegredos;
+    @Resource
+    private SwitchPortaService switchPortaService;
+    @Resource
+    private org.springframework.jdbc.core.JdbcTemplate jdbcTemplate;
+
+    /** Cada faixa extra vai até /22 (1.022 IPs) e todas juntas até isto, para a varredura não virar uma varredura da cidade */
+    static final int MAXIMO_IPS_FAIXAS = 4096;
+    static final int MENOR_PREFIXO = 22;
+    /** Linhas por tabela do switch (a de MACs de um switch central passa de mil) */
+    static final int MAXIMO_LINHAS_SWITCH = 8192;
 
     private volatile boolean varrendo;
 
@@ -173,7 +186,7 @@ public class SnmpService {
             throw exception(SNMP_SEM_CREDENCIAL);
         }
         try (SnmpCliente cliente = new SnmpCliente(inventarioProperties.getSnmpTempoLimiteMs(), 1)) {
-            return consultar(cliente, ip, creds);
+            return consultar(cliente, ip, creds, true);
         } catch (java.io.IOException e) {
             throw exception(SNMP_FALHA, e.getMessage());
         }
@@ -191,6 +204,9 @@ public class SnmpService {
         try {
             List<SnmpCredencialDO> creds = ativas();
             Set<String> alvos = alvos();
+            Set<String> soDaFaixa = new TreeSet<>(ipsDasFaixas(faixasGuardadas()));
+            soDaFaixa.removeAll(alvos);
+            alvos.addAll(soDaFaixa);
             res.setAlvos(alvos.size());
             if (creds.isEmpty() || alvos.isEmpty()) {
                 return res;
@@ -199,7 +215,8 @@ public class SnmpService {
             try (SnmpCliente cliente = new SnmpCliente(inventarioProperties.getSnmpTempoLimiteMs(), 1)) {
                 List<Future<SnmpVOs.Resultado>> fs = new ArrayList<>();
                 for (String ip : alvos) {
-                    fs.add(pool.submit(() -> consultar(cliente, ip, creds)));
+                    boolean registrarSemResposta = !soDaFaixa.contains(ip);
+                    fs.add(pool.submit(() -> consultar(cliente, ip, creds, registrarSemResposta)));
                 }
                 for (Future<SnmpVOs.Resultado> f : fs) {
                     try {
@@ -258,7 +275,8 @@ public class SnmpService {
         return l;
     }
 
-    private SnmpVOs.Resultado consultar(SnmpCliente cliente, String ip, List<SnmpCredencialDO> creds) {
+    /** @param registrarSemResposta false = IP só da faixa extra: sem resposta, não entra na lista de consultados */
+    private SnmpVOs.Resultado consultar(SnmpCliente cliente, String ip, List<SnmpCredencialDO> creds, boolean registrarSemResposta) {
         SnmpVOs.Resultado res = new SnmpVOs.Resultado();
         res.setIp(ip);
         SnmpAlvoDO alvo = cmdbSnmpAlvoMapper.selectOne(SnmpAlvoDO::getIp, ip);
@@ -303,8 +321,15 @@ public class SnmpService {
                 log.warn("[snmp] {} respondeu mas não foi gravado: {}", ip, e.getMessage());
                 erro = "não gravado: " + e.getMessage();
             }
+            if (ativoId != null && "rede".equals(r.resumo().tipo())) {
+                portas(cliente, ip, decifrar(usada), dados, ativoId);
+            }
         } else if (erro == null) {
             erro = "sem resposta (nenhuma credencial funcionou)";
+        }
+        if (dados == null && !registrarSemResposta && alvo == null) {
+            res.setErro(erro);
+            return res;
         }
         SnmpAlvoDO m = SnmpAlvoDO.builder().ip(ip).ultimaTentativa(agora).erro(dados == null || erro != null ? cortar(erro, 255) : null).build();
         if (dados != null) {
@@ -328,6 +353,99 @@ public class SnmpService {
         }
         res.setErro(dados == null ? erro : null);
         return res;
+    }
+
+    /** Switch, roteador ou AP: lê a tabela de MACs e os vizinhos LLDP de cada porta. Falhar aqui não atrapalha o resto. */
+    private void portas(SnmpCliente cliente, String ip, SnmpCliente.Credencial c, SnmpLeitura.Dados dados, Long ativoId) {
+        try {
+            Map<String, Map<String, String>> t = cliente.tabelas(ip, c, PortasSwitch.TABELAS, MAXIMO_LINHAS_SWITCH);
+            PortasSwitch.Resultado p = PortasSwitch.interpretar(t, dados.tabela(SnmpLeitura.IF_DESCR));
+            switchPortaService.gravar(ativoId, p);
+            log.info("[snmp] {}: {} MACs e {} vizinhos LLDP nas portas", ip, p.macs().size(), p.vizinhos().size());
+        } catch (Exception e) {
+            log.warn("[snmp] {}: não foi possível ler as portas: {}", ip, e.getMessage());
+        }
+    }
+
+    // ======================================================================================= faixas extras
+
+    /** As faixas guardadas (uma por linha), para a tela */
+    public SnmpVOs.FaixasExtras faixas() {
+        SnmpVOs.FaixasExtras r = new SnmpVOs.FaixasExtras();
+        List<Map<String, Object>> l = jdbcTemplate.queryForList("SELECT c.faixas, c.alterado_em, u.nickname FROM cmdb.snmp_config c"
+                + " LEFT JOIN system_users u ON u.id = c.alterado_por WHERE c.id = 1");
+        if (!l.isEmpty()) {
+            r.setFaixas((String) l.get(0).get("faixas"));
+            Object em = l.get(0).get("alterado_em");
+            r.setAlteradoEm(em == null ? null : ((java.sql.Timestamp) em).toLocalDateTime());
+            r.setAlteradoPor((String) l.get(0).get("nickname"));
+        }
+        r.setIps(ipsDasFaixas(r.getFaixas()).size());
+        return r;
+    }
+
+    /** Guarda as faixas normalizadas; recusa faixa inválida, maior que /22 ou o total acima do limite. */
+    public SnmpVOs.FaixasExtras salvarFaixas(String texto, Long userId) {
+        List<String> faixas = new ArrayList<>();
+        for (String linha : Objects.toString(texto, "").split("[\\r\\n,;]+")) {
+            String l = linha.replaceAll("#.*", "").strip();
+            if (l.isEmpty()) {
+                continue;
+            }
+            String n = Faixas.normalizar(l);
+            if (n == null) {
+                throw invalidParamException("Faixa inválida: {}", l);
+            }
+            if (Integer.parseInt(n.substring(n.indexOf('/') + 1)) < MENOR_PREFIXO) {
+                throw invalidParamException("A faixa {} é grande demais: use até /{} (1.022 IPs) e divida as maiores", n, MENOR_PREFIXO);
+            }
+            if (!faixas.contains(n)) {
+                faixas.add(n);
+            }
+        }
+        String guardar = faixas.isEmpty() ? null : String.join("\n", faixas);
+        int total = ipsDasFaixas(guardar).size();
+        if (total > MAXIMO_IPS_FAIXAS) {
+            throw invalidParamException("As faixas somam {} IPs; o limite é {}", total, MAXIMO_IPS_FAIXAS);
+        }
+        jdbcTemplate.update("INSERT INTO cmdb.snmp_config (id, faixas, alterado_por, alterado_em) VALUES (1, ?, ?, now())"
+                + " ON CONFLICT (id) DO UPDATE SET faixas = EXCLUDED.faixas, alterado_por = EXCLUDED.alterado_por, alterado_em = now()",
+                guardar, userId);
+        return faixas();
+    }
+
+    private String faixasGuardadas() {
+        List<String> l = jdbcTemplate.queryForList("SELECT faixas FROM cmdb.snmp_config WHERE id = 1", String.class);
+        return l.isEmpty() ? null : l.get(0);
+    }
+
+    /** Os IPs das faixas (sem o endereço de rede e o de broadcast nas faixas até /30) */
+    static List<String> ipsDasFaixas(String texto) {
+        List<String> ips = new ArrayList<>();
+        if (texto == null) {
+            return ips;
+        }
+        for (String linha : texto.split("\\R")) {
+            String n = Faixas.normalizar(linha.strip());
+            if (n == null) {
+                continue;
+            }
+            int barra = n.indexOf('/');
+            int prefixo = Integer.parseInt(n.substring(barra + 1));
+            if (prefixo < MENOR_PREFIXO) {
+                continue;
+            }
+            long rede = 0;
+            for (String o : n.substring(0, barra).split("\\.")) {
+                rede = (rede << 8) | Integer.parseInt(o);
+            }
+            long tamanho = 1L << (32 - prefixo);
+            long ini = prefixo >= 31 ? rede : rede + 1, fim = prefixo >= 31 ? rede + tamanho - 1 : rede + tamanho - 2;
+            for (long x = ini; x <= fim && ips.size() <= MAXIMO_IPS_FAIXAS; x++) {
+                ips.add(((x >> 24) & 255) + "." + ((x >> 16) & 255) + "." + ((x >> 8) & 255) + "." + (x & 255));
+            }
+        }
+        return ips;
     }
 
     /**

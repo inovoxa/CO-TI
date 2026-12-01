@@ -54,7 +54,9 @@ public final class SnmpLeitura {
             Map.entry(25506, "H3C"), Map.entry(25461, "Palo Alto"), Map.entry(30065, "Arista"), Map.entry(41112, "Ubiquiti"),
             Map.entry(47196, "Intelbras"), Map.entry(10418, "Avocent"), Map.entry(318, "APC"), Map.entry(534, "Eaton"),
             Map.entry(2620, "Check Point"), Map.entry(8741, "SonicWall"), Map.entry(6889, "Avaya"), Map.entry(5596, "Tandberg"),
-            Map.entry(1991, "Brocade (Foundry)"), Map.entry(45, "Nortel"), Map.entry(3076, "Alteon"), Map.entry(236, "Samsung"));
+            Map.entry(1991, "Brocade (Foundry)"), Map.entry(45, "Nortel"), Map.entry(3076, "Alteon"), Map.entry(236, "Samsung"),
+            Map.entry(14823, "Aruba"), Map.entry(25053, "Ruckus"), Map.entry(890, "Zyxel"), Map.entry(207, "Allied Telesis"),
+            Map.entry(17713, "Cambium"));
 
     private static final List<Pattern> FIRMWARE_NA_DESCRICAO = List.of(
             Pattern.compile("(?i)\\bfirmware\\s*(?:ver(?:sion)?\\.?)?\\s*[:=]?\\s*v?([0-9][\\w.\\-]*)"),
@@ -144,24 +146,41 @@ public final class SnmpLeitura {
         return null;
     }
 
-    /** Switch/roteador/AP têm várias interfaces; o resto (nobreak, câmera, telefone) fica "outro". */
+    /**
+     * Fabricantes (número de empresa IANA) que só fazem equipamento de rede: o que eles mandam é switch, roteador, AP ou
+     * firewall, mesmo quando a descrição diz só "Linux" (Ubiquiti, TP-Link, Aruba...). HP (11) entra pelos switches
+     * ProCurve/Aruba; impressora HP já foi reconhecida antes pelo contador.
+     */
+    static final Set<Integer> SO_REDE = Set.of(9, 11, 43, 45, 171, 207, 890, 1588, 1916, 1991, 2011, 2620, 2636, 3076, 3375, 4526,
+            8741, 11863, 12356, 14823, 14988, 17713, 25053, 25461, 25506, 30065, 41112);
+
+    /**
+     * Tipo do que não é impressora: telefone pela descrição; switch/roteador/AP pelo fabricante, pela descrição ou por ter
+     * várias interfaces; "servidor" quando diz ser Linux/Windows de outro fabricante; o resto (nobreak, câmera) "outro".
+     */
     static String tipoRede(Dados d, List<Interface> interfaces, String descr) {
         String t = descr == null ? "" : descr.toLowerCase(Locale.ROOT);
-        if (Normalizacao.Termos.contem(t, "linux", "windows") && !Normalizacao.Termos.contem(t, "switch", "router", "routeros", "firewall")) {
-            return "servidor";
-        }
         Long n = numero(d.v(IF_NUMBER));
         int qtd = Math.max(interfaces.size(), n == null ? 0 : n.intValue());
-        if (qtd >= 4 || Normalizacao.Termos.contem(t, "switch", "router", "routeros", "firewall", "access point", "fortigate", "ios ")) {
+        if (qtd < 4 && Normalizacao.Termos.contem(t, "phone", "sip", "voip", "telefone")) {
+            return "telefone";
+        }
+        Integer empresa = empresa(d.v(SYS_OBJECT_ID));
+        if (empresa != null && SO_REDE.contains(empresa)) {
             return "rede";
         }
-        if (Normalizacao.Termos.contem(t, "phone", "sip", "voip", "telefone")) {
-            return "telefone";
+        if (Normalizacao.Termos.contem(t, "linux", "windows") && !Normalizacao.Termos.contem(t, "switch", "router", "routeros", "firewall",
+                "access point")) {
+            return "servidor";
+        }
+        if (qtd >= 4 || Normalizacao.Termos.contem(t, "switch", "router", "routeros", "firewall", "access point", "fortigate", "ios ")) {
+            return "rede";
         }
         return "outro";
     }
 
-    static String fabricante(String sysObjectId) {
+    /** Número de empresa IANA do sysObjectID (1.3.6.1.4.1.N...) */
+    static Integer empresa(String sysObjectId) {
         if (sysObjectId == null) {
             return null;
         }
@@ -169,12 +188,16 @@ public final class SnmpLeitura {
         if (!s.startsWith("1.3.6.1.4.1.")) {
             return null;
         }
-        String[] p = s.substring("1.3.6.1.4.1.".length()).split("\\.");
         try {
-            return EMPRESAS.get(Integer.parseInt(p[0]));
+            return Integer.parseInt(s.substring("1.3.6.1.4.1.".length()).split("\\.")[0]);
         } catch (NumberFormatException e) {
             return null;
         }
+    }
+
+    static String fabricante(String sysObjectId) {
+        Integer e = empresa(sysObjectId);
+        return e == null ? null : EMPRESAS.get(e);
     }
 
     static List<Suprimento> suprimentos(Dados d) {

@@ -89,6 +89,31 @@
     </el-alert>
   </ContentWrap>
 
+  <ContentWrap v-if="pode" title="Faixas extras">
+    <div class="mb-8px text-13px text-[var(--el-text-color-secondary)]">
+      Redes que o servidor consulta direto, sem depender da descoberta dos agentes: a VLAN de
+      gerência dos switches e access points, por exemplo. Uma faixa por linha (10.0.250.0/24), até
+      /22 cada. O que não responder não entra na lista de IPs consultados.
+    </div>
+    <el-input
+      v-model="faixas.texto"
+      :rows="4"
+      class="!w-420px"
+      placeholder="10.0.250.0/24&#10;10.0.251.0/24"
+      type="textarea"
+    />
+    <div class="mt-8px flex items-center gap-12px">
+      <el-button :loading="faixas.salvando" type="primary" @click="salvarFaixas">Salvar</el-button>
+      <span class="text-12px text-[var(--el-text-color-secondary)]">
+        {{ faixas.ips || 0 }} IPs
+        <template v-if="faixas.alteradoEm">
+          · alterado em {{ quando(faixas.alteradoEm) }}
+          <template v-if="faixas.alteradoPor">por {{ faixas.alteradoPor }}</template>
+        </template>
+      </span>
+    </div>
+  </ContentWrap>
+
   <ContentWrap title="IPs consultados">
     <el-table v-loading="loading" :data="alvos" size="small">
       <el-table-column label="IP" prop="ip" width="140" />
@@ -379,6 +404,30 @@ const varrer = async () => {
   }
 }
 
+// faixas extras
+const faixas = reactive({
+  texto: '',
+  ips: 0,
+  alteradoPor: undefined as string | undefined,
+  alteradoEm: undefined as string | undefined,
+  salvando: false
+})
+const mostrarFaixas = (f: Inv.FaixasSnmp) => {
+  faixas.texto = f.faixas || ''
+  faixas.ips = f.ips || 0
+  faixas.alteradoPor = f.alteradoPor
+  faixas.alteradoEm = f.alteradoEm
+}
+const salvarFaixas = async () => {
+  faixas.salvando = true
+  try {
+    mostrarFaixas(await Inv.salvarFaixasSnmp(faixas.texto))
+    message.success('Faixas salvas: entram na próxima varredura')
+  } finally {
+    faixas.salvando = false
+  }
+}
+
 // páginas por mês
 const mesAtual = () => {
   const d = new Date()
@@ -429,7 +478,11 @@ const somarPaginas = ({ columns }: { columns: any[] }) => {
 }
 
 onMounted(async () => {
-  await Promise.all([carregar(), carregarPaginas()])
+  await Promise.all([
+    carregar(),
+    carregarPaginas(),
+    pode ? Inv.getFaixasSnmp().then(mostrarFaixas) : Promise.resolve()
+  ])
   depts.value = handleTree(await DeptApi.getSimpleDeptList())
 })
 </script>

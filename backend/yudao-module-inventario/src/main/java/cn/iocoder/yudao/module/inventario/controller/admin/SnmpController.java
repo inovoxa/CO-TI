@@ -18,6 +18,7 @@ import java.io.IOException;
 import java.util.List;
 
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
+import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils.getLoginUserId;
 
 @Tag(name = "CO-TI - Inventário: SNMP")
 @RestController
@@ -29,6 +30,20 @@ public class SnmpController {
     private SnmpService snmpService;
     @Resource
     private PaginasImpressoraService paginasImpressoraService;
+
+    @GetMapping("/faixas")
+    @Operation(summary = "Faixas extras que o servidor consulta direto (VLAN de gerência)")
+    @PreAuthorize("@ss.hasPermission('inventario:snmp:update')")
+    public CommonResult<SnmpVOs.FaixasExtras> faixas() {
+        return success(snmpService.faixas());
+    }
+
+    @PutMapping("/faixas")
+    @Operation(summary = "Salvar as faixas extras (uma por linha, até /22 cada)")
+    @PreAuthorize("@ss.hasPermission('inventario:snmp:update')")
+    public CommonResult<SnmpVOs.FaixasExtras> salvarFaixas(@Valid @RequestBody SnmpVOs.FaixasExtras req) {
+        return success(snmpService.salvarFaixas(req.getFaixas(), getLoginUserId()));
+    }
 
     @GetMapping("/paginas")
     @Operation(summary = "Páginas impressas por mês, por impressora (leituras do contador pelo SNMP)")

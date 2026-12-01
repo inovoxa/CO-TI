@@ -146,6 +146,41 @@ public final class AtivoVOs {
         private List<AlertaVOs.Resp> alertas = new ArrayList<>();
     }
 
+    /** Ligação na rede pelo SNMP dos switches: em que porta o ativo está e, se for switch, o que está em cada porta. */
+    @Data
+    public static class Conexao {
+        private Porta conectadoEm;
+        private List<Item> portas = new ArrayList<>();
+
+        @Data
+        public static class Porta {
+            private Long switchId;
+            private String switchNome;
+            private String switchIp;
+            private String porta;
+            private Integer vlan;
+            /** Quantos MACs a porta tem: muitos = porta de subida (outro switch no meio) */
+            private Integer macsNaPorta;
+            private Boolean subida;
+            private LocalDateTime vistoEm;
+        }
+
+        @Data
+        public static class Item {
+            private String porta;
+            /** mac | lldp */
+            private String tipo;
+            private String mac;
+            private Integer vlan;
+            private Long ativoId;
+            private String ativoNome;
+            private String ativoTipo;
+            private String vizinho;
+            private String vizinhoPorta;
+            private Integer macsNaPorta;
+        }
+    }
+
     @Data
     public static class Historico {
         private Long id;

@@ -87,6 +87,17 @@ public final class SnmpVOs {
         private String erro;
     }
 
+    /** Faixas que o servidor consulta direto, uma por linha (VLAN de gerência de switches e APs) */
+    @Data
+    public static class FaixasExtras {
+        @Size(max = 4000)
+        private String faixas;
+        /** Quantos IPs as faixas somam */
+        private Integer ips;
+        private String alteradoPor;
+        private LocalDateTime alteradoEm;
+    }
+
     /** Páginas impressas por mês: meses no formato AAAA-MM (padrão: os últimos 6). */
     @Data
     public static class PaginasReq {

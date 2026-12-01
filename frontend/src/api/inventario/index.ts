@@ -202,6 +202,36 @@ export const getContagens = (): Promise<Record<string, number>> =>
   request.get({ url: '/inventario/ativo/contagens' })
 export const getAtivo = (id: number): Promise<Detalhe> =>
   request.get({ url: '/inventario/ativo/get', params: { id } })
+
+/** Ligação na rede pelo SNMP dos switches */
+export interface ConexaoItem {
+  porta?: string
+  /** mac | lldp */
+  tipo: string
+  mac?: string
+  vlan?: number
+  ativoId?: number
+  ativoNome?: string
+  ativoTipo?: string
+  vizinho?: string
+  vizinhoPorta?: string
+  macsNaPorta?: number
+}
+export interface Conexao {
+  conectadoEm?: {
+    switchId: number
+    switchNome: string
+    switchIp?: string
+    porta: string
+    vlan?: number
+    macsNaPorta: number
+    subida: boolean
+    vistoEm?: string
+  }
+  portas: ConexaoItem[]
+}
+export const getConexaoAtivo = (id: number): Promise<Conexao> =>
+  request.get({ url: '/inventario/ativo/conexao', params: { id } })
 export const getHistorico = (params: { id: number; pageNo: number; pageSize: number }) =>
   request.get({ url: '/inventario/ativo/historico', params })
 export const getAtivosDoUsuario = (usuarioId: number): Promise<Ativo[]> =>
@@ -460,6 +490,17 @@ export const consultarSnmp = (ip: string): Promise<ResultadoSnmp> =>
   request.post({ url: '/inventario/snmp/consultar', params: { ip }, timeout: 120000 })
 export const varrerSnmp = (): Promise<{ alvos: number; responderam: number; gravados: number }> =>
   request.post({ url: '/inventario/snmp/varrer', timeout: 600000 })
+
+export interface FaixasSnmp {
+  /** Uma faixa CIDR por linha */
+  faixas?: string
+  ips?: number
+  alteradoPor?: string
+  alteradoEm?: string
+}
+export const getFaixasSnmp = (): Promise<FaixasSnmp> => request.get({ url: '/inventario/snmp/faixas' })
+export const salvarFaixasSnmp = (faixas: string): Promise<FaixasSnmp> =>
+  request.put({ url: '/inventario/snmp/faixas', data: { faixas } })
 
 export interface PaginasLinha {
   ativoId: number

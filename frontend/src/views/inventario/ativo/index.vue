@@ -425,6 +425,28 @@ v-hasRole="['super_admin']"
         <el-descriptions-item label="IP / MAC"
           >{{ a.ip || '—' }}<span v-if="a.mac"> · {{ a.mac }}</span></el-descriptions-item
         >
+        <el-descriptions-item v-if="conexao?.conectadoEm" :span="2" label="Conectado em">
+          <el-link
+            type="primary"
+            @click="abrir(conexao.conectadoEm.switchId)"
+            >{{ conexao.conectadoEm.switchNome }}</el-link
+          >
+          <span v-if="conexao.conectadoEm.switchIp"> ({{ conexao.conectadoEm.switchIp }})</span>
+          · porta <b>{{ conexao.conectadoEm.porta }}</b>
+          <span v-if="conexao.conectadoEm.vlan"> · VLAN {{ conexao.conectadoEm.vlan }}</span>
+          <span class="ml-4px text-12px text-[var(--el-text-color-secondary)]"
+            >visto em {{ quando(conexao.conectadoEm.vistoEm) }}</span
+          >
+          <el-tag
+            v-if="conexao.conectadoEm.subida"
+            class="ml-4px"
+            disable-transitions
+            size="small"
+            type="warning"
+            >porta com {{ conexao.conectadoEm.macsNaPorta }} equipamentos: o switch da ponta não
+            responde SNMP</el-tag
+          >
+        </el-descriptions-item>
         <el-descriptions-item label="Domínio">{{ a.dominio || '—' }}</el-descriptions-item>
         <el-descriptions-item label="Usuário">
           {{ a.usuarioNome || '—' }}
@@ -538,6 +560,46 @@ v-hasRole="['super_admin']"
               <template #default="{ row }">{{ quando(row.abertoEm) }}</template>
             </el-table-column>
           </el-table>
+        </el-tab-pane>
+        <el-tab-pane
+          v-if="conexao?.portas.length"
+          :label="`Portas (${portasDoSwitch.length})`"
+          name="portas"
+        >
+          <el-table :data="portasDoSwitch" max-height="520" size="small">
+            <el-table-column label="Porta" min-width="110" prop="porta" />
+            <el-table-column label="VLAN" width="70">
+              <template #default="{ row }">{{ row.vlans.join(', ') || '—' }}</template>
+            </el-table-column>
+            <el-table-column label="O que está ligado" min-width="300">
+              <template #default="{ row }">
+                <div v-for="v in row.vizinhos" :key="'v' + v.vizinho">
+                  <Icon class="mr-4px align-middle" icon="ep:connection" />
+                  <b>{{ v.vizinho }}</b>
+                  <span v-if="v.vizinhoPorta" class="text-12px text-[var(--el-text-color-secondary)]">
+                    · porta {{ v.vizinhoPorta }}</span
+                  >
+                </div>
+                <template v-if="row.macs.length <= 6">
+                  <div v-for="m in row.macs" :key="m.mac">
+                    <el-link v-if="m.ativoId" type="primary" @click="abrir(m.ativoId)">{{
+                      m.ativoNome
+                    }}</el-link>
+                    <span v-else class="text-[var(--el-text-color-secondary)]">não cadastrado</span>
+                    <span class="ml-4px text-12px text-[var(--el-text-color-secondary)]">{{
+                      m.mac
+                    }}</span>
+                  </div>
+                </template>
+                <div v-else class="text-[var(--el-text-color-secondary)]">
+                  {{ row.macs.length }} equipamentos (porta de subida para outro switch)
+                </div>
+              </template>
+            </el-table-column>
+          </el-table>
+          <div class="mt-4px text-12px text-[var(--el-text-color-secondary)]">
+            Pela tabela de MACs e pelo LLDP do switch, lidos pelo SNMP a cada varredura.
+          </div>
         </el-tab-pane>
         <el-tab-pane label="Histórico" name="historico">
           <el-table v-loading="hist.carregando" :data="hist.lista" size="small">
@@ -919,7 +981,29 @@ const limparSoftware = () => {
   buscar()
 }
 
+// ligação na rede (portas dos switches, pelo SNMP)
+const conexao = ref<Inv.Conexao>()
+const portasDoSwitch = computed(() => {
+  const porPorta = new Map<
+    string,
+    { porta: string; vlans: number[]; macs: Inv.ConexaoItem[]; vizinhos: Inv.ConexaoItem[] }
+  >()
+  for (const i of conexao.value?.portas || []) {
+    const p = i.porta || '—'
+    if (!porPorta.has(p)) porPorta.set(p, { porta: p, vlans: [], macs: [], vizinhos: [] })
+    const x = porPorta.get(p)!
+    if (i.vlan && !x.vlans.includes(i.vlan)) x.vlans.push(i.vlan)
+    if (i.tipo === 'lldp') x.vizinhos.push(i)
+    else x.macs.push(i)
+  }
+  return [...porPorta.values()]
+})
+
 const abrir = async (id: number) => {
+  conexao.value = undefined
+  Inv.getConexaoAtivo(id)
+    .then((c) => (conexao.value = c))
+    .catch(() => undefined)
   detalhe.d = await Inv.getAtivo(id)
   aba.value = 'hardware'
   filtroSoftware.value = ''
