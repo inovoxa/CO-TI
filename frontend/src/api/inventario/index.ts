@@ -209,8 +209,9 @@ export interface Opcoes {
   tags: { valor: string; total: number }[]
 }
 export const getOpcoes = (): Promise<Opcoes> => request.get({ url: '/inventario/ativo/opcoes' })
-export const getContagens = (): Promise<Record<string, number>> =>
-  request.get({ url: '/inventario/ativo/contagens' })
+export const getContagens = (params?: {
+  semTelefones?: boolean
+}): Promise<Record<string, number>> => request.get({ url: '/inventario/ativo/contagens', params })
 export const getAtivo = (id: number): Promise<Detalhe> =>
   request.get({ url: '/inventario/ativo/get', params: { id } })
 

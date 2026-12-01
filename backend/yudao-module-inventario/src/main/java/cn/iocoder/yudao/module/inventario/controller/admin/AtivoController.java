@@ -109,8 +109,8 @@ public class AtivoController {
     @GetMapping("/contagens")
     @Operation(summary = "Totais e alertas (sem suporte, antivírus, sem contato)")
     @PreAuthorize("@ss.hasPermission('inventario:ativo:query')")
-    public CommonResult<Map<String, Long>> contagens() {
-        return success(ativoService.contagens());
+    public CommonResult<Map<String, Long>> contagens(@RequestParam(value = "semTelefones", required = false) Boolean semTelefones) {
+        return success(ativoService.contagens(Boolean.TRUE.equals(semTelefones)));
     }
 
     @GetMapping("/get")

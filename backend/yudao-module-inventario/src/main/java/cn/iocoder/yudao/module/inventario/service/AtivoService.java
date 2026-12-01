@@ -87,6 +87,9 @@ public class AtivoService {
         if ("com_ssd".equals(req.getDiscoTipo())) {
             q.in(AtivoDO::getDiscoTipo, "ssd", "misto");
         }
+        if (Boolean.TRUE.equals(req.getSemTelefones()) && req.getTipo() == null) {
+            q.ne(AtivoDO::getTipo, "telefone");
+        }
         if (req.getDeptId() != null) {
             Set<Long> depts = new HashSet<>(List.of(req.getDeptId()));
             deptApi.getChildDeptList(req.getDeptId()).forEach(d -> depts.add(d.getId()));
@@ -203,12 +206,24 @@ public class AtivoService {
     }
 
     public Map<String, Long> contagens() {
+        return contagens(false);
+    }
+
+    /** @param semTelefones os totais da tela Ativos, que não lista os telefones (eles têm tela própria) */
+    public Map<String, Long> contagens(boolean semTelefones) {
+        java.util.function.Supplier<LambdaQueryWrapperX<AtivoDO>> base = () -> {
+            LambdaQueryWrapperX<AtivoDO> w = new LambdaQueryWrapperX<>();
+            if (semTelefones) {
+                w.ne(AtivoDO::getTipo, "telefone");
+            }
+            return w;
+        };
         Map<String, Long> c = new LinkedHashMap<>();
-        c.put("todos", cmdbAtivoMapper.selectCount());
-        c.put("sem_suporte", cmdbAtivoMapper.selectCount(new LambdaQueryWrapperX<AtivoDO>().eq(AtivoDO::getSoSemSuporte, true)));
-        c.put("antivirus", cmdbAtivoMapper.selectCount(new LambdaQueryWrapperX<AtivoDO>().in(AtivoDO::getAntivirus, "desatualizado", "ausente")
+        c.put("todos", cmdbAtivoMapper.selectCount(base.get()));
+        c.put("sem_suporte", cmdbAtivoMapper.selectCount(base.get().eq(AtivoDO::getSoSemSuporte, true)));
+        c.put("antivirus", cmdbAtivoMapper.selectCount(base.get().in(AtivoDO::getAntivirus, "desatualizado", "ausente")
                 .ne(AtivoDO::getOrigem, "manual")));
-        c.put("sem_contato", cmdbAtivoMapper.selectCount(new LambdaQueryWrapperX<AtivoDO>().ne(AtivoDO::getOrigem, "manual")
+        c.put("sem_contato", cmdbAtivoMapper.selectCount(base.get().ne(AtivoDO::getOrigem, "manual")
                 .lt(AtivoDO::getUltimoContato, limiteContato())));
         return c;
     }

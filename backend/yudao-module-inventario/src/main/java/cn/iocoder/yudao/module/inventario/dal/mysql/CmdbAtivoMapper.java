@@ -34,11 +34,11 @@ public interface CmdbAtivoMapper extends BaseMapperX<AtivoDO> {
     long contarSoftwares(@Param("busca") String busca);
 
     /**
-     * Valores de uma coluna com a quantidade de ativos. {@code coluna} vem só do código (so_nome, fabricante, modelo),
-     * nunca do usuário.
+     * Valores de uma coluna com a quantidade de ativos, para os filtros da tela Ativos (sem os telefones, que têm tela
+     * própria). {@code coluna} vem só do código (so_nome, fabricante, modelo), nunca do usuário.
      */
-    @Select("SELECT ${coluna} AS valor, count(*) AS total FROM cmdb.ativo a WHERE a.deleted = 0 AND ${coluna} IS NOT NULL"
-            + " AND ${coluna} <> '' GROUP BY ${coluna} ORDER BY total DESC, ${coluna} LIMIT 200")
+    @Select("SELECT ${coluna} AS valor, count(*) AS total FROM cmdb.ativo a WHERE a.deleted = 0 AND a.tipo <> 'telefone'"
+            + " AND ${coluna} IS NOT NULL AND ${coluna} <> '' GROUP BY ${coluna} ORDER BY total DESC, ${coluna} LIMIT 200")
     List<Map<String, Object>> valoresDistintos(@Param("coluna") String coluna);
 
     /**

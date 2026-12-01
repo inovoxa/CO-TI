@@ -45,6 +45,8 @@ public final class AtivoVOs {
         private Integer memoriaMinGb;
         private Integer memoriaMaxGb;
         private String tag;
+        /** Tela Ativos: os telefones têm tela própria e ficam fora (só sem filtro de tipo; o PDF por unidade não manda) */
+        private Boolean semTelefones;
         /**
          * Coluna clicada no cabeçalho: nome, tag, sistema, usuario, unidade, ip, contato, situacao, antivirus, memoria, disco,
          * tipo, patrimonio, ramal, mac, fabricante, modelo, serie, visto

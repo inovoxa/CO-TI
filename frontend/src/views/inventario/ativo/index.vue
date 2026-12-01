@@ -952,11 +952,15 @@ const outrosIps = (r: Inv.Ativo) => (r.ips || '').split(',').filter((x) => x && 
 const carregar = async () => {
   loading.value = true
   try {
-    const params: any = { ...q }
+    // os telefones têm tela própria (Inventário → Telefones); o PDF por unidade continua com eles
+    const params: any = { ...q, semTelefones: true }
     for (const k of Object.keys(params)) {
       if (params[k] === '' || params[k] === null || params[k] === undefined) delete params[k]
     }
-    const [r, c] = await Promise.all([Inv.getAtivos(params), Inv.getContagens()])
+    const [r, c] = await Promise.all([
+      Inv.getAtivos(params),
+      Inv.getContagens({ semTelefones: true })
+    ])
     lista.value = r.list
     total.value = r.total
     contagens.value = c
@@ -969,7 +973,7 @@ const exportarExcel = async () => {
   exportando.value = true
   try {
     download.excel(
-      await Inv.exportarAtivos(q),
+      await Inv.exportarAtivos({ ...q, semTelefones: true }),
       `inventario-${formatDate(new Date(), 'YYYY-MM-DD')}.xlsx`
     )
   } finally {
@@ -1123,6 +1127,11 @@ const irChamado = (id: number) => router.push({ path: '/servicedesk/chamados', q
 
 /** Filtros vindos de outras telas (softwares, agentes); a página fica em cache, então vale também ao voltar */
 const aplicarQuery = async () => {
+  if (route.query.tipo === 'telefone' && !route.query.id) {
+    // telefone não aparece aqui: o clique no painel vai para a tela deles
+    router.replace({ path: '/inventario/telefones' })
+    return
+  }
   q.softwareId = route.query.softwareId ? Number(route.query.softwareId) : undefined
   if (route.query.alerta) q.alerta = String(route.query.alerta)
   // filtros vindos do painel (clique num gráfico)
