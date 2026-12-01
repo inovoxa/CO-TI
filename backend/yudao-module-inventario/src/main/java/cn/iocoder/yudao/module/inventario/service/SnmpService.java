@@ -10,6 +10,7 @@ import cn.iocoder.yudao.module.inventario.dal.dataobject.RedeDispositivoDO;
 import cn.iocoder.yudao.module.inventario.dal.dataobject.SnmpAlvoDO;
 import cn.iocoder.yudao.module.inventario.dal.dataobject.SnmpCredencialDO;
 import cn.iocoder.yudao.module.inventario.dal.mysql.CmdbAtivoMapper;
+import cn.iocoder.yudao.module.inventario.dal.mysql.CmdbLeituraPaginasMapper;
 import cn.iocoder.yudao.module.inventario.dal.mysql.CmdbRedeDispositivoMapper;
 import cn.iocoder.yudao.module.inventario.dal.mysql.CmdbSnmpAlvoMapper;
 import cn.iocoder.yudao.module.inventario.dal.mysql.CmdbSnmpCredencialMapper;
@@ -19,6 +20,7 @@ import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.concurrent.*;
@@ -45,6 +47,8 @@ public class SnmpService {
     private CmdbSnmpCredencialMapper cmdbSnmpCredencialMapper;
     @Resource
     private CmdbSnmpAlvoMapper cmdbSnmpAlvoMapper;
+    @Resource
+    private CmdbLeituraPaginasMapper cmdbLeituraPaginasMapper;
     @Resource
     private CmdbAtivoMapper cmdbAtivoMapper;
     @Resource
@@ -381,7 +385,12 @@ public class SnmpService {
         String versao = "SNMP " + Optional.ofNullable(r.sysObjectId()).orElse("");
         Long id = inventarioAgenteService.gravarResultado(n, deviceId, versao.strip(), "snmp");
         AtivoDO gravado = cmdbAtivoMapper.selectById(id);
-        AtivoDO m = AtivoDO.builder().id(id).paginas(r.paginas()).localizacao(InventarioAgenteService.limpar(r.localizacao(), 255)).build();
+        AtivoDO m = AtivoDO.builder().id(id).paginas(r.paginas()).localizacao(InventarioAgenteService.limpar(r.localizacao(), 255))
+                .firmware(InventarioAgenteService.limpar(r.firmware(), 100))
+                .descricaoSnmp(InventarioAgenteService.limpar(r.descricao(), 500)).build();
+        if (r.paginas() != null && r.paginas() >= 0) {
+            cmdbLeituraPaginasMapper.gravar(id, LocalDate.now(), r.paginas());
+        }
         if (gravado.getDeptId() == null && descoberto != null && descoberto.getDeptId() != null) {
             m.setDeptId(descoberto.getDeptId());
         }

@@ -104,6 +104,8 @@ public final class AtivoVOs {
         /** Contador de páginas (impressora pelo SNMP) */
         private Long paginas;
         private String localizacao;
+        private String firmware;
+        private String descricaoSnmp;
     }
 
     @Data

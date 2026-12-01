@@ -54,6 +54,20 @@ class FabricanteMacTest {
     }
 
     @Test
+    void firmwarePeloEntityMibOuPelaDescricao() {
+        Map<String, String> v = new HashMap<>();
+        v.put(SnmpLeitura.ENT_SOFTWARE, "15.2(7)E2");
+        assertEquals("15.2(7)E2", SnmpLeitura.firmware(new SnmpLeitura.Dados(v, Map.of()), "Cisco IOS Software"));
+        SnmpLeitura.Dados vazio = new SnmpLeitura.Dados(Map.of(), Map.of());
+        assertEquals("1.10", SnmpLeitura.firmware(vazio, "Brother NC-8300h, Firmware Ver.1.10  (16.02.26),MID 8C5-F21,FID 2"));
+        assertEquals("JSI24090012", SnmpLeitura.firmware(vazio,
+                "HP ETHERNET MULTI-ENVIRONMENT,ROM none,JETDIRECT,JD153,EEPROM JSI24090012,CIDATE 06/17/2024"));
+        assertEquals("15.2(7)E2", SnmpLeitura.firmware(vazio, "Cisco IOS Software, C2960X Software, Version 15.2(7)E2, RELEASE"));
+        assertNull(SnmpLeitura.firmware(vazio, "EPSON Built-in 11b/g/n Print Server"));
+        assertNull(SnmpLeitura.firmware(vazio, null));
+    }
+
+    @Test
     void prefixosDeTelefoneSaoValidosParaSql() {
         var p = FabricanteMac.prefixosDoTipo("telefone");
         assertTrue(p.contains("00:1B:4F"));

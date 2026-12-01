@@ -41,6 +41,10 @@ export interface Ativo {
   observacao?: string
   paginas?: number
   localizacao?: string
+  /** Versão do firmware (SNMP) */
+  firmware?: string
+  /** O que o aparelho diz que é (sysDescr do SNMP) */
+  descricaoSnmp?: string
   tag?: string
 }
 
@@ -453,6 +457,35 @@ export const consultarSnmp = (ip: string): Promise<ResultadoSnmp> =>
   request.post({ url: '/inventario/snmp/consultar', params: { ip }, timeout: 120000 })
 export const varrerSnmp = (): Promise<{ alvos: number; responderam: number; gravados: number }> =>
   request.post({ url: '/inventario/snmp/varrer', timeout: 600000 })
+
+export interface PaginasLinha {
+  ativoId: number
+  nome: string
+  fabricante?: string
+  modelo?: string
+  numeroSerie?: string
+  unidade?: string
+  ip?: string
+  /** Contador na última leitura */
+  contador?: number
+  ultimaLeitura?: string
+  /** AAAA-MM → páginas; null = sem leitura no mês ou contador zerado */
+  meses: Record<string, number | null>
+  total?: number
+}
+export interface PaginasImpressoras {
+  meses: string[]
+  linhas: PaginasLinha[]
+}
+/** Páginas impressas por mês (de/ate no formato AAAA-MM; padrão: últimos 6 meses) */
+export const getPaginasImpressoras = (params: {
+  de?: string
+  ate?: string
+  deptId?: number
+  ativoId?: number
+}): Promise<PaginasImpressoras> => request.get({ url: '/inventario/snmp/paginas', params })
+export const exportarPaginasImpressoras = (params: any): Promise<Blob> =>
+  request.download({ url: '/inventario/snmp/paginas/exportar', params })
 
 // ========== pacotes (teledeploy) ==========
 

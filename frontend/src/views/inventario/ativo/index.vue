@@ -452,10 +452,21 @@ v-hasRole="['super_admin']"
         <el-descriptions-item v-if="a.localizacao" label="Localização (SNMP)">{{
           a.localizacao
         }}</el-descriptions-item>
+        <el-descriptions-item v-if="a.firmware" label="Firmware">{{
+          a.firmware
+        }}</el-descriptions-item>
+        <el-descriptions-item v-if="a.descricaoSnmp" :span="2" label="Descrição (SNMP)">{{
+          a.descricaoSnmp
+        }}</el-descriptions-item>
         <el-descriptions-item v-if="a.observacao" :span="2" label="Observação">{{
           a.observacao
         }}</el-descriptions-item>
       </el-descriptions>
+
+      <PaginasMes
+        v-if="detalhe.d.ativo.tipo === 'impressora'"
+        :ativo-id="detalhe.d.ativo.id"
+      />
 
       <el-tabs v-model="aba" class="mt-12px" @tab-change="trocarAba">
         <el-tab-pane :label="`Hardware (${contar(HARDWARE)})`" name="hardware">
@@ -653,6 +664,7 @@ v-hasRole="['super_admin']"
 import InconsistenciasInventario from './InconsistenciasInventario.vue'
 import UsuarioSelect from '@/components/UsuarioSelect/index.vue'
 import Pecas from './Pecas.vue'
+import PaginasMes from './PaginasMes.vue'
 import * as Inv from '@/api/inventario'
 import {
   ANTIVIRUS,

@@ -1,6 +1,8 @@
 package cn.iocoder.yudao.module.inventario.dominio;
 
 import java.util.*;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * O que uma consulta SNMP trouxe de um equipamento, e como isso vira ativo do CMDB. Sem dependência de rede: o
@@ -20,6 +22,8 @@ public final class SnmpLeitura {
     public static final String ENT_SERIAL = "1.3.6.1.2.1.47.1.1.1.1.11.1";
     public static final String ENT_MFG = "1.3.6.1.2.1.47.1.1.1.1.12.1";
     public static final String ENT_MODELO = "1.3.6.1.2.1.47.1.1.1.1.13.1";
+    public static final String ENT_FIRMWARE = "1.3.6.1.2.1.47.1.1.1.1.9.1";
+    public static final String ENT_SOFTWARE = "1.3.6.1.2.1.47.1.1.1.1.10.1";
     // HOST-RESOURCES (descrição do primeiro dispositivo: o modelo da impressora)
     public static final String HR_DEVICE_DESCR = "1.3.6.1.2.1.25.3.2.1.3.1";
     // Printer-MIB
@@ -35,7 +39,7 @@ public final class SnmpLeitura {
     public static final String IF_VELOCIDADE = "1.3.6.1.2.1.2.2.1.5";
 
     public static final List<String> CONSULTA_UNICA = List.of(SYS_DESCR, SYS_OBJECT_ID, SYS_UPTIME, SYS_CONTACT, SYS_NAME, SYS_LOCATION,
-            IF_NUMBER, ENT_SERIAL, ENT_MFG, ENT_MODELO, HR_DEVICE_DESCR, PRT_SERIAL, PRT_PAGINAS);
+            IF_NUMBER, ENT_SERIAL, ENT_MFG, ENT_MODELO, ENT_FIRMWARE, ENT_SOFTWARE, HR_DEVICE_DESCR, PRT_SERIAL, PRT_PAGINAS);
     public static final List<String> TABELAS = List.of(PRT_SUPRIMENTO_DESCR, PRT_SUPRIMENTO_MAX, PRT_SUPRIMENTO_NIVEL,
             IF_DESCR, IF_MAC, IF_STATUS, IF_VELOCIDADE);
 
@@ -51,6 +55,12 @@ public final class SnmpLeitura {
             Map.entry(47196, "Intelbras"), Map.entry(10418, "Avocent"), Map.entry(318, "APC"), Map.entry(534, "Eaton"),
             Map.entry(2620, "Check Point"), Map.entry(8741, "SonicWall"), Map.entry(6889, "Avaya"), Map.entry(5596, "Tandberg"),
             Map.entry(1991, "Brocade (Foundry)"), Map.entry(45, "Nortel"), Map.entry(3076, "Alteon"), Map.entry(236, "Samsung"));
+
+    private static final List<Pattern> FIRMWARE_NA_DESCRICAO = List.of(
+            Pattern.compile("(?i)\\bfirmware\\s*(?:ver(?:sion)?\\.?)?\\s*[:=]?\\s*v?([0-9][\\w.\\-]*)"),
+            Pattern.compile("(?i)\\bEEPROM\\s+([A-Z0-9][\\w.\\-]+)"),
+            Pattern.compile("(?i)\\bFW\\s*[:=]?\\s*v?([0-9][\\w.\\-]*)"),
+            Pattern.compile("(?i)\\bver(?:sion)?\\.?\\s*:?\\s*v?([0-9][\\w.\\-()]*)"));
 
     private SnmpLeitura() {
     }
@@ -77,7 +87,7 @@ public final class SnmpLeitura {
 
     /** Resultado pronto para gravar: o resumo (como o dos agentes), os suprimentos e as interfaces. */
     public record Resultado(Normalizacao.Resumo resumo, Long paginas, List<Suprimento> suprimentos, List<Interface> interfaces,
-                            String sysObjectId, String localizacao, String contato, String descricao) {
+                            String sysObjectId, String localizacao, String contato, String descricao, String firmware) {
     }
 
     public static Resultado interpretar(String ip, Dados d) {
@@ -108,7 +118,30 @@ public final class SnmpLeitura {
         String nome = Optional.ofNullable(d.v(SYS_NAME)).orElse(ip);
         Normalizacao.Resumo r = new Normalizacao.Resumo(tipo, nome, fabricante, modelo, serie, null, null, null, null, null, false,
                 null, null, null, null, null, ip, mac, null, null, "desconhecido", null, null, ip);
-        return new Resultado(r, paginas, suprimentos, interfaces, d.v(SYS_OBJECT_ID), d.v(SYS_LOCATION), d.v(SYS_CONTACT), descr);
+        return new Resultado(r, paginas, suprimentos, interfaces, d.v(SYS_OBJECT_ID), d.v(SYS_LOCATION), d.v(SYS_CONTACT), descr,
+                firmware(d, descr));
+    }
+
+    /**
+     * Versão do firmware: a do ENTITY-MIB (firmware, senão software) ou, sem ela, a que aparece na descrição do aparelho
+     * ("Firmware Ver.1.10" da Brother, "EEPROM JSI24090012" do JetDirect da HP, "Version 15.2(7)E2" da Cisco).
+     */
+    static String firmware(Dados d, String descr) {
+        for (String oid : List.of(ENT_FIRMWARE, ENT_SOFTWARE)) {
+            String v = d.v(oid);
+            if (v != null && !Normalizacao.generico(v)) {
+                return v.length() > 100 ? v.substring(0, 100) : v;
+            }
+        }
+        if (descr != null) {
+            for (Pattern p : FIRMWARE_NA_DESCRICAO) {
+                Matcher m = p.matcher(descr);
+                if (m.find() && !Normalizacao.generico(m.group(1))) {
+                    return m.group(1);
+                }
+            }
+        }
+        return null;
     }
 
     /** Switch/roteador/AP têm várias interfaces; o resto (nobreak, câmera, telefone) fica "outro". */

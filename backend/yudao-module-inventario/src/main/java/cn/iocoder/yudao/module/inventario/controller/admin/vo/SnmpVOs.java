@@ -3,6 +3,7 @@ package cn.iocoder.yudao.module.inventario.controller.admin.vo;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
 
@@ -84,6 +85,42 @@ public final class SnmpVOs {
         private LocalDateTime ultimaTentativa;
         private LocalDateTime ultimaResposta;
         private String erro;
+    }
+
+    /** Páginas impressas por mês: meses no formato AAAA-MM (padrão: os últimos 6). */
+    @Data
+    public static class PaginasReq {
+        @Pattern(regexp = "^\\d{4}-\\d{2}$", message = "Mês inicial no formato AAAA-MM")
+        private String de;
+        @Pattern(regexp = "^\\d{4}-\\d{2}$", message = "Mês final no formato AAAA-MM")
+        private String ate;
+        /** Unidade (com as de baixo) */
+        private Long deptId;
+        /** Uma impressora só (ficha do ativo) */
+        private Long ativoId;
+    }
+
+    @Data
+    public static class PaginasLinha {
+        private Long ativoId;
+        private String nome;
+        private String fabricante;
+        private String modelo;
+        private String numeroSerie;
+        private String unidade;
+        private String ip;
+        /** Contador na última leitura */
+        private Long contador;
+        private java.time.LocalDate ultimaLeitura;
+        /** AAAA-MM → páginas no mês; sem valor = sem leitura no mês ou contador zerado */
+        private java.util.Map<String, Long> meses;
+        private Long total;
+    }
+
+    @Data
+    public static class Paginas {
+        private List<String> meses;
+        private List<PaginasLinha> linhas;
     }
 
 }

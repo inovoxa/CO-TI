@@ -119,6 +119,86 @@
     </el-table>
   </ContentWrap>
 
+  <ContentWrap title="Impressoras: páginas por mês">
+    <el-form :inline="true" class="-mb-15px" label-width="0">
+      <el-form-item>
+        <el-date-picker
+          v-model="pag.periodo"
+          :clearable="false"
+          class="!w-240px"
+          end-placeholder="Até"
+          range-separator="a"
+          start-placeholder="De"
+          type="monthrange"
+          value-format="YYYY-MM"
+          @change="carregarPaginas"
+        />
+      </el-form-item>
+      <el-form-item>
+        <el-tree-select
+          v-model="pag.deptId"
+          :data="depts"
+          :props="defaultProps"
+          check-strictly
+          class="!w-220px"
+          clearable
+          node-key="id"
+          placeholder="Unidade"
+          @change="carregarPaginas"
+        />
+      </el-form-item>
+      <el-form-item>
+        <el-button v-hasRole="['super_admin']" plain @click="exportarPaginas">
+          <Icon class="mr-4px" icon="ep:download" /> Exportar
+        </el-button>
+      </el-form-item>
+    </el-form>
+    <el-table
+      v-loading="pag.loading"
+      :data="pag.dados?.linhas || []"
+      class="mt-12px"
+      size="small"
+      show-summary
+      :summary-method="somarPaginas"
+    >
+      <el-table-column fixed label="Impressora" min-width="190">
+        <template #default="{ row }">
+          <el-link
+            type="primary"
+            @click="router.push({ path: '/inventario/ativos', query: { id: row.ativoId } })"
+            >{{ row.nome }}</el-link
+          >
+          <div class="text-12px text-[var(--el-text-color-secondary)]">
+            {{ [row.modelo, row.ip].filter(Boolean).join(' · ') }}
+          </div>
+        </template>
+      </el-table-column>
+      <el-table-column label="Unidade" min-width="150" prop="unidade" show-overflow-tooltip />
+      <el-table-column
+        v-for="m in pag.dados?.meses || []"
+        :key="m"
+        :label="rotuloMes(m)"
+        align="right"
+        min-width="80"
+      >
+        <template #default="{ row }">{{ numero(row.meses[m]) }}</template>
+      </el-table-column>
+      <el-table-column align="right" label="Total" min-width="90">
+        <template #default="{ row }"
+          ><span class="font-medium">{{ numero(row.total) }}</span></template
+        >
+      </el-table-column>
+      <el-table-column align="right" label="Contador" min-width="100">
+        <template #default="{ row }">{{ numero(row.contador) }}</template>
+      </el-table-column>
+    </el-table>
+    <div class="mt-6px text-12px text-[var(--el-text-color-secondary)]">
+      O contador de cada impressora é lido pelo SNMP e guardado uma vez por dia; o mês é a última
+      leitura dele menos a do mês anterior. "—" = sem leitura no mês, uma leitura só ou contador
+      zerado (troca de placa).
+    </div>
+  </ContentWrap>
+
   <Dialog
     v-model="form.visivel"
     :title="form.dados.id ? 'Editar credencial' : 'Nova credencial'"
@@ -216,6 +296,9 @@
 import * as Inv from '@/api/inventario'
 import { TIPOS_ATIVO, rotulo } from '@/api/inventario'
 import { checkPermi } from '@/utils/permission'
+import * as DeptApi from '@/api/system/dept'
+import { defaultProps, handleTree } from '@/utils/tree'
+import download from '@/utils/download'
 
 defineOptions({ name: 'InventarioSnmp' })
 const message = useMessage()
@@ -296,5 +379,57 @@ const varrer = async () => {
   }
 }
 
-onMounted(carregar)
+// páginas por mês
+const mesAtual = () => {
+  const d = new Date()
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
+}
+const seisMesesAtras = () => {
+  const d = new Date()
+  d.setDate(1)
+  d.setMonth(d.getMonth() - 5)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
+}
+const depts = ref<any[]>([])
+const pag = reactive({
+  periodo: [seisMesesAtras(), mesAtual()] as string[],
+  deptId: undefined as number | undefined,
+  loading: false,
+  dados: undefined as Inv.PaginasImpressoras | undefined
+})
+const NOMES_MES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']
+const rotuloMes = (m: string) => `${NOMES_MES[Number(m.slice(5, 7)) - 1]}/${m.slice(2, 4)}`
+const numero = (n?: number | null) => (n == null ? '—' : n.toLocaleString('pt-BR'))
+const filtroPaginas = () => ({ de: pag.periodo[0], ate: pag.periodo[1], deptId: pag.deptId })
+const carregarPaginas = async () => {
+  pag.loading = true
+  try {
+    pag.dados = await Inv.getPaginasImpressoras(filtroPaginas())
+  } finally {
+    pag.loading = false
+  }
+}
+const exportarPaginas = async () =>
+  download.excel(await Inv.exportarPaginasImpressoras(filtroPaginas()), 'paginas-impressoras.xlsx')
+const somarPaginas = ({ columns }: { columns: any[] }) => {
+  const meses = pag.dados?.meses || []
+  const linhas = pag.dados?.linhas || []
+  const soma = (f: (l: Inv.PaginasLinha) => number | null | undefined) => {
+    const v = linhas.map(f).filter((x): x is number => x != null)
+    return v.length ? numero(v.reduce((a, b) => a + b, 0)) : '—'
+  }
+  return columns.map((_c, i) => {
+    if (i === 0) return 'Total'
+    if (i === 1) return ''
+    const m = meses[i - 2]
+    if (m) return soma((l) => l.meses[m])
+    if (i === meses.length + 2) return soma((l) => l.total)
+    return ''
+  })
+}
+
+onMounted(async () => {
+  await Promise.all([carregar(), carregarPaginas()])
+  depts.value = handleTree(await DeptApi.getSimpleDeptList())
+})
 </script>

@@ -63,6 +63,10 @@ public class AtivoDO extends BaseDO {
     private Long paginas;
     /** sysLocation do SNMP */
     private String localizacao;
+    /** Versão do firmware (SNMP) */
+    private String firmware;
+    /** sysDescr do SNMP: o que o aparelho diz que é */
+    private String descricaoSnmp;
     /** TAG do agente (OCS /TAG=, GLPI Agent tag) */
     private String tag;
     /** Juntado em outro ativo pela limpeza (o registro fica removido) */

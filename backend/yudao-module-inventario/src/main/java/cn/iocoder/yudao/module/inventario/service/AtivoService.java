@@ -576,6 +576,8 @@ public class AtivoService {
             r.setObservacao(a.getObservacao());
             r.setPaginas(a.getPaginas());
             r.setLocalizacao(a.getLocalizacao());
+            r.setFirmware(a.getFirmware());
+            r.setDescricaoSnmp(a.getDescricaoSnmp());
             res.add(r);
         }
         return res;
