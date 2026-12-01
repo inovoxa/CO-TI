@@ -22,13 +22,13 @@ public final class AtivoVOs {
     @Data
     @EqualsAndHashCode(callSuper = true)
     public static class PaginaReq extends PageParam {
-        /** Nome, patrimônio, série, IP, usuário */
+        /** Nome, patrimônio, série, IP, MAC, ramal, usuário */
         private String busca;
         private String tipo;
         private String situacao;
         private Long deptId;
         private Long usuarioId;
-        /** sem_suporte | antivirus | sem_contato */
+        /** sem_suporte | antivirus | sem_contato | sem_ramal | sem_sinal (não visto na rede nem pelo SNMP) */
         private String alerta;
         private Long softwareId;
         /** Nome do sistema operacional (igual) */
@@ -45,7 +45,10 @@ public final class AtivoVOs {
         private Integer memoriaMinGb;
         private Integer memoriaMaxGb;
         private String tag;
-        /** Coluna clicada no cabeçalho: nome, tag, sistema, usuario, unidade, ip, contato, situacao, antivirus, memoria, tipo, patrimonio */
+        /**
+         * Coluna clicada no cabeçalho: nome, tag, sistema, usuario, unidade, ip, contato, situacao, antivirus, memoria, disco,
+         * tipo, patrimonio, ramal, mac, fabricante, modelo, serie, visto
+         */
         private String ordem;
         /** asc | desc */
         private String direcao;
@@ -106,6 +109,17 @@ public final class AtivoVOs {
         private String localizacao;
         private String firmware;
         private String descricaoSnmp;
+        private String ramal;
+        // só na lista de telefones
+        /** Última vez que a descoberta de rede viu o MAC */
+        private LocalDateTime vistoNaRede;
+        /** Switch e porta em que o MAC aparece (SNMP dos switches) */
+        private String switchNome;
+        private String switchPorta;
+        /** Sem sinal (nem descoberta de rede nem SNMP) há mais dias que o configurado */
+        private Boolean semSinal;
+        /** Quem é o ramal na lista "Ramais e telefones" (nome e setor) */
+        private String ramalNome;
     }
 
     @Data
@@ -210,6 +224,11 @@ public final class AtivoVOs {
         private String modelo;
         @Size(max = 64)
         private String ip;
+        /** Aceita 00:1B:4F:12:34:56, 00-1b-4f-12-34-56 ou 001B4F123456 */
+        @Size(max = 32)
+        private String mac;
+        @Size(max = 20)
+        private String ramal;
         private Long deptId;
         private Long usuarioId;
         private String observacao;
@@ -228,6 +247,9 @@ public final class AtivoVOs {
         private Boolean deptAutomatico;
         private Long usuarioId;
         private String observacao;
+        /** Vazio apaga */
+        @Size(max = 20)
+        private String ramal;
         // só para ativo manual
         @Size(max = 255)
         private String nome;
@@ -240,6 +262,8 @@ public final class AtivoVOs {
         private String modelo;
         @Size(max = 64)
         private String ip;
+        @Size(max = 32)
+        private String mac;
     }
 
     @Data

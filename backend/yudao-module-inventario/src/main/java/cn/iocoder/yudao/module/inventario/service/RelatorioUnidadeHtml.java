@@ -170,6 +170,7 @@ final class RelatorioUnidadeHtml {
                         col("Último contato", a -> data(a.getUltimoContato()))));
                 case "Telefones" -> tabela(h, l, List.of(
                         col("Nome", a -> texto(a.getNome())),
+                        col("Ramal", a -> texto(a.getRamal())),
                         col("Patrimônio / Série", a -> texto(a.getPatrimonio()) + sub(a.getNumeroSerie())),
                         col("Modelo", a -> texto(a.getModelo()) + sub(a.getFabricante())),
                         col("IP", a -> texto(a.getIp())),

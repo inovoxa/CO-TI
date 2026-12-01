@@ -69,6 +69,8 @@ public class AtivoDO extends BaseDO {
     private String descricaoSnmp;
     /** TAG do agente (OCS /TAG=, GLPI Agent tag) */
     private String tag;
+    /** Ramal do telefone (preenchido pela equipe ou pela planilha) */
+    private String ramal;
     /** Juntado em outro ativo pela limpeza (o registro fica removido) */
     private Long mescladoEm;
 

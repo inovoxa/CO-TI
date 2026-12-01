@@ -27,16 +27,11 @@
           v-model="q.busca"
           class="!w-280px"
           clearable
-          placeholder="Nome, patrimônio, série, IP ou usuário"
+          placeholder="Nome, patrimônio, série, IP, MAC ou usuário"
           @keyup.enter="buscar"
         >
           <template #prefix><Icon icon="ep:search" /></template>
         </el-input>
-      </el-form-item>
-      <el-form-item>
-        <el-select v-model="q.tipo" class="!w-170px" clearable placeholder="Tipo" @change="buscar">
-          <el-option v-for="t in TIPOS_ATIVO" :key="t.valor" :label="t.rotulo" :value="t.valor" />
-        </el-select>
       </el-form-item>
       <el-form-item>
         <el-select
@@ -68,12 +63,8 @@
       </el-form-item>
       <el-form-item>
         <el-button @click="buscar"><Icon class="mr-5px" icon="ep:search" /> Buscar</el-button>
-        <el-button link type="primary" @click="maisFiltros = !maisFiltros">
-          <Icon :icon="maisFiltros ? 'ep:arrow-up' : 'ep:arrow-down'" class="mr-4px" />
-          Mais filtros<template v-if="filtrosExtras"> ({{ filtrosExtras }})</template>
-        </el-button>
         <el-button
-v-hasRole="['super_admin']"
+          v-hasRole="['super_admin']"
           v-hasPermi="['inventario:ativo:exportar']"
           :loading="exportando"
           @click="exportarExcel"
@@ -97,7 +88,7 @@ v-hasRole="['super_admin']"
         </el-button>
       </el-form-item>
     </el-form>
-    <el-form v-show="maisFiltros" :inline="true" class="mt-10px -mb-15px" label-width="0">
+    <el-form :inline="true" class="mt-10px -mb-15px" label-width="0">
       <el-form-item>
         <el-select
           v-model="q.sistema"
@@ -220,11 +211,16 @@ v-hasRole="['super_admin']"
         />
       </el-form-item>
       <el-form-item>
-        <el-button v-if="filtrosExtras" link @click="limparExtras">Limpar</el-button>
+        <el-button v-if="filtrosExtras" link type="primary" @click="limparExtras">
+          <Icon class="mr-4px" icon="ep:close" /> Limpar filtros ({{ filtrosExtras }})
+        </el-button>
       </el-form-item>
     </el-form>
-    <div v-if="q.softwareId" class="mt-10px">
-      <el-tag closable disable-transitions @close="limparSoftware"
+    <div v-if="q.softwareId || q.tipo" class="mt-10px flex flex-wrap gap-6px">
+      <el-tag v-if="q.tipo" closable disable-transitions @close="limparTipo"
+        >Só {{ rotulo(TIPOS_ATIVO, q.tipo) }}</el-tag
+      >
+      <el-tag v-if="q.softwareId" closable disable-transitions @close="limparSoftware"
         >Com o software: {{ route.query.software || '#' + q.softwareId }}</el-tag
       >
     </div>
@@ -248,14 +244,21 @@ v-hasRole="['super_admin']"
           </div>
         </template>
       </el-table-column>
-      <el-table-column
-        label="TAG"
-        min-width="110"
-        prop="tag"
-        show-overflow-tooltip
-        sortable="custom"
-      >
-        <template #default="{ row }">{{ row.tag || '—' }}</template>
+      <el-table-column label="Disco" min-width="135" prop="disco" sortable="custom">
+        <template #default="{ row }">
+          <template v-if="row.discoTotalMb || row.discoTipo">
+            <el-tag
+              v-if="row.discoTipo"
+              :type="cor(DISCOS, row.discoTipo)"
+              class="mr-4px"
+              disable-transitions
+              size="small"
+              >{{ rotulo(DISCOS, row.discoTipo) }}</el-tag
+            >
+            <span v-if="row.discoTotalMb">{{ gb(row.discoTotalMb) }}</span>
+          </template>
+          <span v-else>—</span>
+        </template>
       </el-table-column>
       <el-table-column
         label="Sistema"
@@ -399,16 +402,18 @@ v-hasRole="['super_admin']"
         }}</el-descriptions-item>
         <el-descriptions-item label="Fabricante">{{ a.fabricante || '—' }}</el-descriptions-item>
         <el-descriptions-item label="Modelo">{{ a.modelo || '—' }}</el-descriptions-item>
-        <el-descriptions-item label="Sistema">
+        <el-descriptions-item v-if="computador || a.soNome" label="Sistema">
           {{ a.soNome || '—' }}
           <span v-if="a.soVersao" class="text-12px"> ({{ a.soVersao }})</span>
           <span v-if="a.soArquitetura" class="text-12px"> · {{ a.soArquitetura }}</span>
         </el-descriptions-item>
-        <el-descriptions-item label="Processador">
+        <el-descriptions-item v-if="computador || a.cpu" label="Processador">
           {{ a.cpu || '—' }}<span v-if="a.cpuNucleos"> · {{ a.cpuNucleos }} núcleos</span>
         </el-descriptions-item>
-        <el-descriptions-item label="Memória">{{ gb(a.memoriaMb) }}</el-descriptions-item>
-        <el-descriptions-item label="Disco">
+        <el-descriptions-item v-if="computador || a.memoriaMb" label="Memória">{{
+          gb(a.memoriaMb)
+        }}</el-descriptions-item>
+        <el-descriptions-item v-if="computador || a.discoTotalMb || a.discoTipo" label="Disco">
           {{ gb(a.discoTotalMb) }}
           <span v-if="a.discoLivreMb !== undefined && a.discoLivreMb !== null">
             · {{ gb(a.discoLivreMb) }} livres</span
@@ -425,6 +430,9 @@ v-hasRole="['super_admin']"
         <el-descriptions-item label="IP / MAC"
           >{{ a.ip || '—' }}<span v-if="a.mac"> · {{ a.mac }}</span></el-descriptions-item
         >
+        <el-descriptions-item v-if="a.tipo === 'telefone' || a.ramal" label="Ramal">{{
+          a.ramal || '—'
+        }}</el-descriptions-item>
         <el-descriptions-item v-if="conexao?.conectadoEm" :span="2" label="Conectado em">
           <el-link
             type="primary"
@@ -447,7 +455,9 @@ v-hasRole="['super_admin']"
             responde SNMP</el-tag
           >
         </el-descriptions-item>
-        <el-descriptions-item label="Domínio">{{ a.dominio || '—' }}</el-descriptions-item>
+        <el-descriptions-item v-if="computador || a.dominio" label="Domínio">{{
+          a.dominio || '—'
+        }}</el-descriptions-item>
         <el-descriptions-item label="Usuário">
           {{ a.usuarioNome || '—' }}
           <span v-if="a.usuarioLogin" class="text-12px text-[var(--el-text-color-secondary)]">
@@ -677,6 +687,11 @@ v-hasRole="['super_admin']"
             /></el-form-item>
           </el-col>
           <el-col :span="12">
+            <el-form-item label="MAC"
+              ><el-input v-model="form.dados.mac" maxlength="17" placeholder="00:1B:4F:12:34:56"
+            /></el-form-item>
+          </el-col>
+          <el-col :span="12">
             <el-form-item label="Usuário">
               <UsuarioSelect v-model="form.dados.usuarioId" class="w-full" clearable filterable />
             </el-form-item>
@@ -685,6 +700,11 @@ v-hasRole="['super_admin']"
         <el-col :span="12">
           <el-form-item label="Patrimônio"
             ><el-input v-model="form.dados.patrimonio" maxlength="100"
+          /></el-form-item>
+        </el-col>
+        <el-col v-if="form.dados.tipo === 'telefone' || form.dados.ramal" :span="12">
+          <el-form-item label="Ramal"
+            ><el-input v-model="form.dados.ramal" maxlength="20"
           /></el-form-item>
         </el-col>
         <el-col v-if="!form.novo" :span="12">
@@ -801,9 +821,11 @@ const q = reactive({
   ordem: 'nome',
   direcao: 'asc'
 })
-const maisFiltros = ref(false)
 const opcoes = ref<Inv.Opcoes>({ sistemas: [], fabricantes: [], modelos: [], tags: [] })
 const EXTRAS = [
+  'busca',
+  'situacao',
+  'deptId',
   'sistema',
   'fabricante',
   'modelo',
@@ -819,10 +841,15 @@ const filtrosExtras = computed(
 )
 const limparExtras = () => {
   for (const k of EXTRAS) (q as any)[k] = undefined
+  q.busca = ''
   buscar()
 }
 const detalhe = reactive({ visivel: false, d: undefined as Inv.Detalhe | undefined })
 const a = computed(() => detalhe.d!.ativo)
+/** Sistema, processador, memória, disco e domínio só fazem sentido em computador (nos outros, só se vierem preenchidos) */
+const computador = computed(() =>
+  ['desktop', 'notebook', 'servidor', 'virtual'].includes(detalhe.d?.ativo.tipo ?? '')
+)
 const aba = ref('hardware')
 const HARDWARE = [
   'bios',
@@ -885,6 +912,7 @@ const CAMPOS: Record<string, string> = {
   memoria_mb: 'Memória (MB)',
   disco_total_mb: 'Disco (MB)',
   mac: 'MAC',
+  ramal: 'Ramal',
   ip: 'IP',
   dominio: 'Domínio',
   usuario_login: 'Usuário logado',
@@ -975,6 +1003,11 @@ const alertar = (v: string) => {
   q.alerta = v
   buscar()
 }
+const limparTipo = () => {
+  q.tipo = undefined
+  if (route.query.tipo) router.replace({ query: { ...route.query, tipo: undefined } })
+  buscar()
+}
 const limparSoftware = () => {
   q.softwareId = undefined
   router.replace({ query: {} })
@@ -1052,6 +1085,8 @@ const abrirEdicao = async () => {
     modelo: x.modelo,
     numeroSerie: x.numeroSerie,
     ip: x.ip,
+    mac: x.mac ?? '',
+    ramal: x.ramal ?? '',
     usuarioId: x.usuarioId,
     patrimonio: x.patrimonio ?? '',
     situacao: x.situacao,
@@ -1071,7 +1106,7 @@ const salvar = async () => {
   } else {
     const d = { ...form.dados }
     if (!form.manual) {
-      for (const k of ['nome', 'tipo', 'fabricante', 'modelo', 'numeroSerie', 'ip', 'usuarioId'])
+      for (const k of ['nome', 'tipo', 'fabricante', 'modelo', 'numeroSerie', 'ip', 'mac', 'usuarioId'])
         delete d[k]
     }
     if (d.deptAutomatico || d.deptId === a.value.deptId) delete d.deptId
@@ -1104,15 +1139,6 @@ const aplicarQuery = async () => {
   ] as const
   if (filtros.some((k) => route.query[k])) {
     for (const k of filtros) (q as any)[k] = route.query[k] ? String(route.query[k]) : undefined
-    maisFiltros.value = [
-      'sistema',
-      'fabricante',
-      'modelo',
-      'antivirus',
-      'discoTipo',
-      'tag',
-      'origem'
-    ].some((k) => route.query[k])
   }
   q.pageNo = 1
   await carregar()

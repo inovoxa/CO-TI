@@ -10,6 +10,7 @@ import cn.iocoder.yudao.module.inventario.controller.admin.vo.AtivoVOs;
 import cn.iocoder.yudao.module.inventario.dal.dataobject.*;
 import cn.iocoder.yudao.module.inventario.dal.mysql.*;
 import cn.iocoder.yudao.module.inventario.dominio.Normalizacao;
+import cn.iocoder.yudao.module.inventario.dominio.SnmpLeitura;
 import cn.iocoder.yudao.module.itsm.dal.dataobject.ChamadoDO;
 import cn.iocoder.yudao.module.itsm.dal.mysql.ChamadoMapper;
 import cn.iocoder.yudao.module.itsm.service.ChamadoService;
@@ -93,15 +94,25 @@ public class AtivoService {
         }
         if (req.getBusca() != null && !req.getBusca().isBlank()) {
             String b = "%" + req.getBusca().trim().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
-            q.and(w -> w.apply("nome ILIKE {0}", b).or().apply("patrimonio ILIKE {0}", b).or().apply("numero_serie ILIKE {0}", b)
-                    .or().apply("ip ILIKE {0}", b).or().apply("ips ILIKE {0}", b).or().apply("usuario_login ILIKE {0}", b).or().apply("modelo ILIKE {0}", b)
-                    .or().apply("tag ILIKE {0}", b));
+            // MAC digitado de qualquer jeito (00:1B:4F, 00-1b-4f, 001b4f): compara só os dígitos hexadecimais
+            String hex = pedacoDeMac(req.getBusca());
+            q.and(w -> {
+                w.apply("nome ILIKE {0}", b).or().apply("patrimonio ILIKE {0}", b).or().apply("numero_serie ILIKE {0}", b)
+                        .or().apply("ip ILIKE {0}", b).or().apply("ips ILIKE {0}", b).or().apply("usuario_login ILIKE {0}", b)
+                        .or().apply("modelo ILIKE {0}", b).or().apply("tag ILIKE {0}", b).or().apply("ramal ILIKE {0}", b)
+                        .or().apply("mac ILIKE {0}", b);
+                if (hex != null) {
+                    w.or().apply("regexp_replace(lower(mac), '[^0-9a-f]', '', 'g') LIKE {0}", "%" + hex + "%");
+                }
+            });
         }
         if (req.getAlerta() != null) {
             switch (req.getAlerta()) {
                 case "sem_suporte" -> q.eq(AtivoDO::getSoSemSuporte, true);
                 case "antivirus" -> q.in(AtivoDO::getAntivirus, "desatualizado", "ausente").ne(AtivoDO::getOrigem, "manual");
                 case "sem_contato" -> q.ne(AtivoDO::getOrigem, "manual").lt(AtivoDO::getUltimoContato, limiteContato());
+                case "sem_ramal" -> q.ne(AtivoDO::getSituacao, "baixado").and(w -> w.isNull(AtivoDO::getRamal).or().eq(AtivoDO::getRamal, ""));
+                case "sem_sinal" -> q.ne(AtivoDO::getSituacao, "baixado").apply(ULTIMO_SINAL + " < {0}", limiteContato());
                 default -> {
                 }
             }
@@ -125,6 +136,13 @@ public class AtivoService {
         return o;
     }
 
+    /**
+     * Último sinal de vida do equipamento sem agente: a descoberta de rede viu o MAC ou o SNMP respondeu. Quem nunca foi
+     * visto conta a partir do cadastro, para o recém-cadastrado não aparecer como sumido.
+     */
+    static final String ULTIMO_SINAL = "coalesce(greatest((SELECT max(r.ultima_vez) FROM cmdb.rede_dispositivo r"
+            + " WHERE r.ativo_id = ativo.id AND r.deleted = 0), ultimo_contato), create_time)";
+
     /** Colunas que a tela pode ordenar (só expressões daqui vão para o SQL, nunca o texto do usuário). */
     static final Map<String, String> ORDENS = Map.ofEntries(
             Map.entry("nome", "lower(nome)"), Map.entry("tag", "lower(tag)"), Map.entry("sistema", "lower(so_nome)"),
@@ -132,7 +150,10 @@ public class AtivoService {
             Map.entry("unidade", "lower((SELECT d.name FROM system_dept d WHERE d.id = ativo.dept_id))"),
             Map.entry("ip", "(CASE WHEN ip ~ '^[0-9]{1,3}(\\.[0-9]{1,3}){3}$' THEN ip::inet END)"),
             Map.entry("contato", "ultimo_contato"), Map.entry("situacao", "situacao"), Map.entry("antivirus", "antivirus"),
-            Map.entry("memoria", "memoria_mb"), Map.entry("tipo", "tipo"), Map.entry("patrimonio", "lower(patrimonio)"));
+            Map.entry("memoria", "memoria_mb"), Map.entry("tipo", "tipo"), Map.entry("patrimonio", "lower(patrimonio)"),
+            Map.entry("disco", "disco_total_mb"), Map.entry("ramal", "nullif(ramal, '')"), Map.entry("mac", "upper(mac)"),
+            Map.entry("fabricante", "lower(fabricante)"), Map.entry("modelo", "lower(modelo)"), Map.entry("serie", "lower(numero_serie)"),
+            Map.entry("visto", "(SELECT max(r.ultima_vez) FROM cmdb.rede_dispositivo r WHERE r.ativo_id = ativo.id AND r.deleted = 0)"));
 
     static String ordenacao(String ordem, String direcao) {
         String expr = ORDENS.getOrDefault(ordem == null ? "nome" : ordem, ORDENS.get("nome"));
@@ -142,6 +163,43 @@ public class AtivoService {
 
     private static String vazio(String s) {
         return s == null || s.isBlank() ? null : s.trim();
+    }
+
+    /**
+     * "00:1B:4F", "00-1b-4f" ou "001b4f" → "001b4f", para achar o MAC em qualquer formato. null quando o texto não
+     * parece pedaço de MAC: menos de 4 dígitos, ou só algarismos sem separador (é mais provável ser ramal ou patrimônio).
+     */
+    static String pedacoDeMac(String busca) {
+        String t = busca == null ? "" : busca.trim().toLowerCase(Locale.ROOT);
+        String h = t.replaceAll("[^0-9a-f]", "");
+        boolean separado = t.matches("[0-9a-f]{1,2}([:-][0-9a-f]{1,2}){1,5}")          // 00:1b:4f, 00-1B-4F
+                || t.matches("[0-9a-f]{4}\\.[0-9a-f]{1,4}(\\.[0-9a-f]{1,4})?");          // 001b.4f12 (Cisco)
+        boolean corrido = t.matches("[0-9a-f]{4,12}") && h.chars().anyMatch(Character::isLetter);
+        return h.length() >= 4 && (separado || corrido) ? h : null;
+    }
+
+    /** MAC no formato da casa (00:1B:4F:12:34:56); vazio = null */
+    static String mac(String bruto) {
+        if (bruto == null || bruto.isBlank()) {
+            return null;
+        }
+        String m = SnmpLeitura.mac(bruto);
+        if (m == null || !bruto.strip().matches("[0-9A-Fa-f]{2}([:.\\-]?[0-9A-Fa-f]{2}){5}|[0-9A-Fa-f]{4}\\.[0-9A-Fa-f]{4}\\.[0-9A-Fa-f]{4}")) {
+            throw exception(ATIVO_MAC_INVALIDO);
+        }
+        return m;
+    }
+
+    /** Outro ativo (fora o {@code ignorar}) com o MAC, em qualquer unidade: o mesmo telefone não entra duas vezes */
+    void macLivre(String mac, Long ignorar) {
+        if (mac == null) {
+            return;
+        }
+        List<Map<String, Object>> l = jdbcTemplate.queryForList("SELECT nome FROM cmdb.ativo WHERE deleted = 0 AND upper(mac) = ?"
+                + " AND id <> ? ORDER BY id LIMIT 1", mac.toUpperCase(Locale.ROOT), ignorar == null ? -1L : ignorar);
+        if (!l.isEmpty()) {
+            throw exception(ATIVO_MAC_EM_USO, mac, l.get(0).get("nome"));
+        }
     }
 
     public Map<String, Long> contagens() {
@@ -289,12 +347,14 @@ public class AtivoService {
         if (!TIPOS.contains(req.getTipo())) {
             throw exception(ATIVO_TIPO_INVALIDO);
         }
+        String mac = mac(req.getMac());
+        macLivre(mac, null);
         AtivoDO a = AtivoDO.builder().nome(req.getNome().trim()).tipo(req.getTipo()).situacao("em_uso")
                 .patrimonio(InventarioAgenteService.limpar(req.getPatrimonio(), 100)).numeroSerie(InventarioAgenteService.limpar(req.getNumeroSerie(), 100))
                 .fabricante(InventarioAgenteService.limpar(req.getFabricante(), 255)).modelo(InventarioAgenteService.limpar(req.getModelo(), 255))
                 .ip(InventarioAgenteService.limpar(req.getIp(), 64)).usuarioId(req.getUsuarioId()).deptId(req.getDeptId())
                 .deptManual(req.getDeptId() != null).observacao(req.getObservacao()).origem("manual").antivirus("desconhecido")
-                .soSemSuporte(false).build();
+                .soSemSuporte(false).mac(mac).ramal(InventarioAgenteService.limpar(req.getRamal(), 20)).build();
         if (a.getDeptId() == null && a.getUsuarioId() != null) {
             AdminUserDO u = adminUserMapper.selectById(a.getUsuarioId());
             a.setDeptId(u == null ? null : u.getDeptId());
@@ -323,6 +383,24 @@ public class AtivoService {
         }
         if (req.getObservacao() != null && !req.getObservacao().equals(a.getObservacao())) {
             m.setObservacao(req.getObservacao());
+        }
+        if (req.getRamal() != null) {
+            String ramal = InventarioAgenteService.limpar(req.getRamal(), 20);
+            if (!Objects.equals(ramal, vazio(a.getRamal()))) {
+                m.setRamal(ramal == null ? "" : ramal);   // vazio apaga (o updateById não grava null)
+                historico(a.getId(), userId, "manual", "ramal", vazio(a.getRamal()), ramal);
+            }
+        }
+        if (req.getMac() != null && !req.getMac().isBlank()) {
+            String novo = mac(req.getMac());
+            if (!novo.equalsIgnoreCase(Objects.toString(a.getMac(), ""))) {
+                if (!manual) {
+                    throw exception(ATIVO_DO_AGENTE);
+                }
+                macLivre(novo, a.getId());
+                m.setMac(novo);
+                historico(a.getId(), userId, "manual", "mac", a.getMac(), novo);
+            }
         }
         boolean semUnidade = false;
         if (Boolean.TRUE.equals(req.getDeptAutomatico())) {
@@ -486,7 +564,7 @@ public class AtivoService {
         return a;
     }
 
-    private LocalDateTime limiteContato() {
+    LocalDateTime limiteContato() {
         return LocalDateTime.now().minusDays(inventarioProperties.getSemContatoDias());
     }
 
@@ -578,6 +656,7 @@ public class AtivoService {
             r.setLocalizacao(a.getLocalizacao());
             r.setFirmware(a.getFirmware());
             r.setDescricaoSnmp(a.getDescricaoSnmp());
+            r.setRamal(vazio(a.getRamal()));
             res.add(r);
         }
         return res;

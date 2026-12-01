@@ -170,6 +170,11 @@ public class RedeService {
                 nome = null;
             }
             AtivoDO conhecido = cmdbAtivoMapper.selectPorMac(mac);
+            if (conhecido != null && "telefone".equals(conhecido.getTipo()) && "manual".equals(conhecido.getOrigem())
+                    && !ip.equals(conhecido.getIp())) {
+                // telefone pega IP por DHCP: a ficha acompanha (o SNMP e os agentes cuidam do IP dos seus ativos)
+                cmdbAtivoMapper.updateById(AtivoDO.builder().id(conhecido.getId()).ip(ip).build());
+            }
             RedeDispositivoDO atual = cmdbRedeDispositivoMapper.selectOne(RedeDispositivoDO::getMac, mac);
             Long deptId = varredor == null ? null : varredor.getDeptId();
             if (atual == null) {

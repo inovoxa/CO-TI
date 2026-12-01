@@ -229,7 +229,7 @@ public final class SnmpLeitura {
     }
 
     /** MAC como o SNMP4J entrega (aa:bb:..) ou em hexadecimal corrido; zerado = sem MAC. */
-    static String mac(String bruto) {
+    public static String mac(String bruto) {
         if (bruto == null) {
             return null;
         }

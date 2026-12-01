@@ -358,11 +358,32 @@ const carregarSubredes = async () => {
   subredes.value = await Inv.getSubredes()
 }
 
-onMounted(async () => {
+/** Vindo de outra tela: busca (todas as situações) ou só os telefones ainda sem cadastro */
+const aplicarQuery = () => {
   if (route.query.busca) {
     q.busca = String(route.query.busca)
     q.situacao = 'todos'
   }
+  if (route.query.tipoSugerido) {
+    q.tipoSugerido = String(route.query.tipoSugerido)
+    q.situacao = 'desconhecidos'
+  }
+}
+
+// a página fica em cache: o link de outra tela vale também quando ela já está aberta
+watch(
+  () => route.fullPath,
+  () => {
+    if (route.name === 'InventarioRede' && Object.keys(route.query).length) {
+      aplicarQuery()
+      q.pageNo = 1
+      carregar()
+    }
+  }
+)
+
+onMounted(async () => {
+  aplicarQuery()
   await Promise.all([carregarSubredes(), carregar()])
 })
 </script>

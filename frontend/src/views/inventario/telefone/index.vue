@@ -1,0 +1,494 @@
+<template>
+  <ContentWrap>
+    <div class="mb-12px flex flex-wrap items-center gap-8px">
+      <el-check-tag :checked="!q.alerta" @change="alertar('')"
+        >Todos ({{ contagens.todos ?? 0 }})</el-check-tag
+      >
+      <el-check-tag :checked="q.alerta === 'sem_ramal'" @change="alertar('sem_ramal')">
+        Sem ramal ({{ contagens.sem_ramal ?? 0 }})
+      </el-check-tag>
+      <el-tooltip
+        :content="`Nem a descoberta de rede nem o SNMP viram o telefone nos últimos ${contagens.dias ?? 30} dias: desligado, trocado ou com o MAC errado`"
+        placement="top"
+      >
+        <el-check-tag :checked="q.alerta === 'sem_sinal'" @change="alertar('sem_sinal')">
+          Sem sinal na rede ({{ contagens.sem_sinal ?? 0 }})
+        </el-check-tag>
+      </el-tooltip>
+    </div>
+    <el-alert
+      v-if="contagens.nao_cadastrados"
+      :closable="false"
+      class="mb-12px"
+      show-icon
+      type="warning"
+    >
+      <template #title>
+        {{ contagens.nao_cadastrados }}
+        {{ contagens.nao_cadastrados === 1 ? 'telefone visto' : 'telefones vistos' }} na rede ainda
+        {{ contagens.nao_cadastrados === 1 ? 'não está cadastrado' : 'não estão cadastrados' }}
+        (pelo fabricante do MAC).
+        <el-link class="ml-4px align-baseline" type="primary" @click="verNaRede"
+          >Ver e cadastrar na tela Rede</el-link
+        >
+      </template>
+    </el-alert>
+    <el-form :inline="true" class="-mb-15px" label-width="0">
+      <el-form-item>
+        <el-input
+          v-model="q.busca"
+          class="!w-300px"
+          clearable
+          placeholder="Nome, ramal, IP, MAC, série ou patrimônio"
+          @keyup.enter="buscar"
+        >
+          <template #prefix><Icon icon="ep:search" /></template>
+        </el-input>
+      </el-form-item>
+      <el-form-item>
+        <el-select
+          v-model="q.deptId"
+          class="!w-220px"
+          clearable
+          filterable
+          placeholder="Unidade"
+          @change="buscar"
+        >
+          <el-option v-for="u in unidades" :key="u.id" :label="u.nome" :value="u.deptId" />
+        </el-select>
+      </el-form-item>
+      <el-form-item>
+        <el-select
+          v-model="q.situacao"
+          class="!w-150px"
+          clearable
+          placeholder="Situação"
+          @change="buscar"
+        >
+          <el-option
+            v-for="s in SITUACOES_ATIVO"
+            :key="s.valor"
+            :label="s.rotulo"
+            :value="s.valor"
+          />
+        </el-select>
+      </el-form-item>
+      <el-form-item>
+        <el-button @click="buscar"><Icon class="mr-5px" icon="ep:search" /> Buscar</el-button>
+        <el-button :loading="loading" @click="carregar">
+          <Icon class="mr-5px" icon="ep:refresh" /> Atualizar
+        </el-button>
+        <el-button
+          v-hasRole="['super_admin']"
+          v-hasPermi="['inventario:ativo:query']"
+          :loading="exportando"
+          @click="exportar"
+        >
+          <Icon class="mr-5px" icon="ep:download" /> Excel
+        </el-button>
+        <el-tooltip
+          content="A planilha exportada daqui (dica: exporte só os Sem ramal) ou a da central, com as colunas MAC e Ramal: atualiza pelo ID ou pelo MAC e cadastra os MACs novos"
+          placement="top"
+        >
+          <el-button v-if="pode" v-hasRole="['super_admin']" plain @click="importador?.abrir()">
+            <Icon class="mr-5px" icon="ep:upload" /> Importar
+          </el-button>
+        </el-tooltip>
+        <el-button v-if="pode" plain type="primary" @click="abrirNovo">
+          <Icon class="mr-5px" icon="ep:plus" /> Cadastrar telefone
+        </el-button>
+      </el-form-item>
+    </el-form>
+  </ContentWrap>
+
+  <ContentWrap>
+    <el-table
+      v-loading="loading"
+      :data="lista"
+      :default-sort="{ prop: 'nome', order: 'ascending' }"
+      class="cursor-pointer"
+      @row-click="(r) => abrirFicha(r.id)"
+      @sort-change="ordenar"
+    >
+      <el-table-column label="Nome" min-width="180" prop="nome" sortable="custom">
+        <template #default="{ row }">
+          <Icon class="mr-6px align-middle" icon="ep:phone" />
+          <span class="font-medium">{{ row.nome }}</span>
+          <div v-if="row.patrimonio" class="text-12px text-[var(--el-text-color-secondary)]">
+            Patrimônio {{ row.patrimonio }}
+          </div>
+        </template>
+      </el-table-column>
+      <el-table-column label="Ramal" min-width="130" prop="ramal" sortable="custom">
+        <template #default="{ row }">
+          <template v-if="row.ramal">
+            <b>{{ row.ramal }}</b>
+            <el-tooltip
+              v-if="row.ramalNome"
+              content="Na lista Ramais e telefones"
+              placement="top"
+            >
+              <div class="truncate text-12px text-[var(--el-text-color-secondary)]">
+                {{ row.ramalNome }}
+              </div>
+            </el-tooltip>
+          </template>
+          <span v-else class="text-[var(--el-text-color-placeholder)]">—</span>
+        </template>
+      </el-table-column>
+      <el-table-column label="MAC" prop="mac" sortable="custom" width="160">
+        <template #default="{ row }"
+          ><span class="font-mono text-12px">{{ row.mac || '—' }}</span></template
+        >
+      </el-table-column>
+      <el-table-column
+        label="Fabricante"
+        min-width="120"
+        prop="fabricante"
+        show-overflow-tooltip
+        sortable="custom"
+      >
+        <template #default="{ row }">{{ row.fabricante || '—' }}</template>
+      </el-table-column>
+      <el-table-column
+        label="Modelo"
+        min-width="120"
+        prop="modelo"
+        show-overflow-tooltip
+        sortable="custom"
+      >
+        <template #default="{ row }">{{ row.modelo || '—' }}</template>
+      </el-table-column>
+      <el-table-column
+        label="Nº de série"
+        min-width="130"
+        prop="serie"
+        show-overflow-tooltip
+        sortable="custom"
+      >
+        <template #default="{ row }">{{ row.numeroSerie || '—' }}</template>
+      </el-table-column>
+      <el-table-column label="IP" prop="ip" sortable="custom" width="125">
+        <template #default="{ row }">{{ row.ip || '—' }}</template>
+      </el-table-column>
+      <el-table-column
+        label="Unidade"
+        min-width="150"
+        prop="unidade"
+        show-overflow-tooltip
+        sortable="custom"
+      >
+        <template #default="{ row }">{{ row.deptNome || '—' }}</template>
+      </el-table-column>
+      <el-table-column label="Switch / porta" min-width="150" show-overflow-tooltip>
+        <template #default="{ row }">
+          <template v-if="row.switchNome"
+            >{{ row.switchNome }}
+            <span class="text-12px text-[var(--el-text-color-secondary)]"
+              >· {{ row.switchPorta }}</span
+            ></template
+          >
+          <span v-else class="text-[var(--el-text-color-placeholder)]">—</span>
+        </template>
+      </el-table-column>
+      <el-table-column label="Visto na rede" prop="visto" sortable="custom" width="150">
+        <template #default="{ row }">
+          <el-tooltip
+            :content="
+              row.semSinal
+                ? `Sem sinal há mais de ${contagens.dias ?? 30} dias (descoberta de rede e SNMP)`
+                : 'Última vez que a descoberta de rede viu o MAC'
+            "
+            placement="top"
+          >
+            <span :class="row.semSinal ? 'text-[var(--el-color-warning)]' : ''">
+              <Icon v-if="row.semSinal" class="mr-2px align-middle" icon="ep:warning" />{{
+                row.vistoNaRede ? quando(row.vistoNaRede) : 'nunca'
+              }}
+            </span>
+          </el-tooltip>
+        </template>
+      </el-table-column>
+      <el-table-column label="Situação" prop="situacao" sortable="custom" width="125">
+        <template #default="{ row }">
+          <el-tag :type="cor(SITUACOES_ATIVO, row.situacao)" disable-transitions size="small">{{
+            rotulo(SITUACOES_ATIVO, row.situacao)
+          }}</el-tag>
+        </template>
+      </el-table-column>
+      <el-table-column v-if="pode" align="center" fixed="right" width="60">
+        <template #default="{ row }">
+          <el-tooltip content="Editar ramal, patrimônio, unidade..." placement="top">
+            <el-button link type="primary" @click.stop="abrirEdicao(row)">
+              <Icon icon="ep:edit" />
+            </el-button>
+          </el-tooltip>
+        </template>
+      </el-table-column>
+    </el-table>
+    <Pagination
+      v-model:limit="q.pageSize"
+      v-model:page="q.pageNo"
+      :total="total"
+      @pagination="carregar"
+    />
+    <div class="mt-6px text-12px text-[var(--el-text-color-secondary)]">
+      Os telefones entram sozinhos pela descoberta de rede (pelo fabricante do MAC) e pelo SNMP. O
+      ramal o telefone não informa: preencha aqui ou importe a planilha da central. Clique na linha
+      para ver a ficha completa.
+    </div>
+  </ContentWrap>
+
+  <Dialog v-model="form.visivel" :title="form.novo ? 'Cadastrar telefone' : 'Editar telefone'" width="680px">
+    <el-alert
+      v-if="!form.novo && !form.manual"
+      :closable="false"
+      class="mb-12px"
+      show-icon
+      title="Nome, fabricante, modelo, série, IP e MAC vêm do SNMP e são atualizados por ele."
+      type="info"
+    />
+    <el-form ref="formRef" :model="form.dados" :rules="regras" label-width="100px">
+      <el-row :gutter="12">
+        <!-- Ramal primeiro: é o que a equipe mais preenche; nome, MAC e o resto só no telefone sem SNMP -->
+        <el-col v-if="form.novo || form.manual" :span="12">
+          <el-form-item label="Nome" prop="nome"
+            ><el-input v-model="form.dados.nome" maxlength="255" placeholder="Ex.: Recepção UBS"
+          /></el-form-item>
+        </el-col>
+        <el-col :span="12">
+          <el-form-item label="Ramal"
+            ><el-input v-model="form.dados.ramal" maxlength="20" placeholder="Ex.: 2031"
+          /></el-form-item>
+        </el-col>
+        <el-col v-if="form.novo || form.manual" :span="12">
+          <el-form-item label="MAC" prop="mac"
+            ><el-input v-model="form.dados.mac" maxlength="17" placeholder="00:1B:4F:12:34:56"
+          /></el-form-item>
+        </el-col>
+        <el-col :span="12">
+          <el-form-item label="Patrimônio"
+            ><el-input v-model="form.dados.patrimonio" maxlength="100"
+          /></el-form-item>
+        </el-col>
+        <template v-if="form.novo || form.manual">
+          <el-col :span="12">
+            <el-form-item label="Fabricante"
+              ><el-input v-model="form.dados.fabricante" maxlength="255"
+            /></el-form-item>
+          </el-col>
+          <el-col :span="12">
+            <el-form-item label="Modelo"
+              ><el-input v-model="form.dados.modelo" maxlength="255"
+            /></el-form-item>
+          </el-col>
+          <el-col :span="12">
+            <el-form-item label="Nº de série"
+              ><el-input v-model="form.dados.numeroSerie" maxlength="100"
+            /></el-form-item>
+          </el-col>
+          <el-col :span="12">
+            <el-form-item label="IP"
+              ><el-input v-model="form.dados.ip" maxlength="64"
+            /></el-form-item>
+          </el-col>
+        </template>
+        <el-col v-if="!form.novo" :span="12">
+          <el-form-item label="Situação">
+            <el-select v-model="form.dados.situacao" class="w-full">
+              <el-option
+                v-for="s in SITUACOES_ATIVO"
+                :key="s.valor"
+                :label="s.rotulo"
+                :value="s.valor"
+              />
+            </el-select>
+          </el-form-item>
+        </el-col>
+        <el-col :span="12">
+          <el-form-item label="Unidade">
+            <el-select
+              v-model="form.dados.deptId"
+              class="w-full"
+              clearable
+              filterable
+              placeholder="A da faixa de IP"
+            >
+              <el-option v-for="u in unidades" :key="u.id" :label="u.nome" :value="u.deptId" />
+            </el-select>
+          </el-form-item>
+        </el-col>
+        <el-col :span="24">
+          <el-form-item label="Observação"
+            ><el-input v-model="form.dados.observacao" :rows="2" type="textarea"
+          /></el-form-item>
+        </el-col>
+      </el-row>
+    </el-form>
+    <template #footer>
+      <el-button :loading="salvando" type="primary" @click="salvar">Salvar</el-button>
+      <el-button @click="form.visivel = false">Cancelar</el-button>
+    </template>
+  </Dialog>
+
+  <ImportarPlanilha
+    ref="importador"
+    :analisar="Inv.analisarImportacaoTelefones"
+    :aplicar="Inv.importarTelefones"
+    desativar
+    nome-plural="telefones"
+    nome-singular="telefone"
+    @importado="carregar"
+  />
+</template>
+
+<script lang="ts" setup>
+import * as Inv from '@/api/inventario'
+import { SITUACOES_ATIVO, cor, rotulo } from '@/api/inventario'
+import ImportarPlanilha from '@/components/ImportarPlanilha/index.vue'
+import download from '@/utils/download'
+import { formatDate } from '@/utils/formatTime'
+import { checkPermi } from '@/utils/permission'
+
+defineOptions({ name: 'InventarioTelefone' })
+const message = useMessage()
+const router = useRouter()
+const pode = checkPermi(['inventario:ativo:update'])
+const regras = {
+  nome: [{ required: true, message: 'Informe o nome', trigger: 'blur' }]
+}
+
+const loading = ref(true)
+const lista = ref<Inv.Ativo[]>([])
+const total = ref(0)
+const unidades = ref<Inv.UnidadeAtivo[]>([])
+const importador = ref<InstanceType<typeof ImportarPlanilha>>()
+const q = reactive({
+  pageNo: 1,
+  pageSize: 20,
+  busca: '',
+  situacao: undefined as string | undefined,
+  deptId: undefined as number | undefined,
+  /** sem_ramal | sem_sinal */
+  alerta: '',
+  ordem: 'nome',
+  direcao: 'asc'
+})
+const contagens = ref<Partial<Inv.ContagensTelefones>>({})
+
+const quando = (d?: string) =>
+  d ? new Date(d).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '—'
+const alertar = (v: string) => {
+  q.alerta = v
+  buscar()
+}
+const verNaRede = () => router.push({ path: '/inventario/rede', query: { tipoSugerido: 'telefone' } })
+
+const filtros = () => {
+  const p: any = { ...q }
+  for (const k of Object.keys(p)) {
+    if (p[k] === '' || p[k] === null || p[k] === undefined) delete p[k]
+  }
+  return p
+}
+const carregar = async () => {
+  loading.value = true
+  try {
+    const [r, c] = await Promise.all([Inv.getTelefones(filtros()), Inv.getContagensTelefones()])
+    lista.value = r.list
+    total.value = r.total
+    contagens.value = c
+  } finally {
+    loading.value = false
+  }
+}
+const buscar = () => {
+  q.pageNo = 1
+  carregar()
+}
+const ordenar = ({ prop, order }: { prop: string; order: 'ascending' | 'descending' | null }) => {
+  q.ordem = order ? prop : 'nome'
+  q.direcao = order === 'descending' ? 'desc' : 'asc'
+  buscar()
+}
+
+const exportando = ref(false)
+const exportar = async () => {
+  exportando.value = true
+  try {
+    download.excel(
+      await Inv.exportarTelefones(filtros()),
+      `telefones-${formatDate(new Date(), 'YYYY-MM-DD')}.xlsx`
+    )
+  } finally {
+    exportando.value = false
+  }
+}
+
+const abrirFicha = (id: number) => router.push({ path: '/inventario/ativos', query: { id } })
+
+// cadastro e edição
+const formRef = ref()
+const salvando = ref(false)
+const form = reactive({
+  visivel: false,
+  novo: false,
+  manual: false,
+  original: undefined as Inv.Ativo | undefined,
+  dados: {} as any
+})
+const abrirNovo = () => {
+  form.novo = true
+  form.manual = true
+  form.original = undefined
+  form.dados = { nome: '', tipo: 'telefone', mac: '', ramal: '' }
+  form.visivel = true
+}
+const abrirEdicao = (x: Inv.Ativo) => {
+  form.novo = false
+  form.manual = x.origem === 'manual'
+  form.original = x
+  form.dados = {
+    id: x.id,
+    nome: x.nome,
+    fabricante: x.fabricante,
+    modelo: x.modelo,
+    numeroSerie: x.numeroSerie,
+    ip: x.ip,
+    mac: x.mac ?? '',
+    ramal: x.ramal ?? '',
+    patrimonio: x.patrimonio ?? '',
+    situacao: x.situacao,
+    deptId: x.deptId,
+    observacao: x.observacao ?? ''
+  }
+  form.visivel = true
+}
+const salvar = async () => {
+  await formRef.value.validate()
+  salvando.value = true
+  try {
+    if (form.novo) {
+      await Inv.criarAtivo(form.dados)
+      message.success('Telefone cadastrado')
+    } else {
+      const d = { ...form.dados }
+      if (!form.manual) {
+        for (const k of ['nome', 'fabricante', 'modelo', 'numeroSerie', 'ip', 'mac']) delete d[k]
+      }
+      if (d.deptId === form.original?.deptId) delete d.deptId
+      await Inv.atualizarAtivo(d)
+      message.success('Telefone atualizado')
+    }
+    form.visivel = false
+    await carregar()
+  } finally {
+    salvando.value = false
+  }
+}
+
+onMounted(async () => {
+  Inv.getUnidadesAtivo().then((u) => (unidades.value = u))
+  await carregar()
+})
+</script>

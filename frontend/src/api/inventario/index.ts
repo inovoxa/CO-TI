@@ -46,6 +46,17 @@ export interface Ativo {
   /** O que o aparelho diz que é (sysDescr do SNMP) */
   descricaoSnmp?: string
   tag?: string
+  /** Ramal do telefone (preenchido pela equipe ou pela planilha) */
+  ramal?: string
+  /** Só na lista de telefones: última vez que a descoberta de rede viu o MAC */
+  vistoNaRede?: string
+  /** Só na lista de telefones: switch e porta em que o MAC aparece */
+  switchNome?: string
+  switchPorta?: string
+  /** Só na lista de telefones: sem sinal (rede nem SNMP) há mais dias que o configurado */
+  semSinal?: boolean
+  /** Só na lista de telefones: quem é o ramal na lista "Ramais e telefones" */
+  ramalNome?: string
 }
 
 export interface Componente {
@@ -629,6 +640,29 @@ export const analisarImportacaoFaixas = (arquivo: File) =>
   enviarPlanilha<ImportacaoPrevia>('/inventario/unidade-rede/importar/analisar', { arquivo })
 export const importarFaixas = (arquivo: File, removerIds: number[]) =>
   enviarPlanilha<ImportacaoResultado>('/inventario/unidade-rede/importar', {
+    arquivo,
+    removerIds: removerIds.join(',')
+  })
+
+// ---------- telefones ----------
+export const getTelefones = (params: any) => request.get({ url: '/inventario/telefone/page', params })
+export interface ContagensTelefones {
+  todos: number
+  sem_ramal: number
+  sem_sinal: number
+  /** Vistos pela descoberta de rede (MAC de telefone) e ainda não cadastrados */
+  nao_cadastrados: number
+  /** Dias sem sinal para contar como sumido (o mesmo "sem contato" dos agentes) */
+  dias: number
+}
+export const getContagensTelefones = (): Promise<ContagensTelefones> =>
+  request.get({ url: '/inventario/telefone/contagens' })
+export const exportarTelefones = (params: any): Promise<Blob> =>
+  request.download({ url: '/inventario/telefone/exportar', params })
+export const analisarImportacaoTelefones = (arquivo: File) =>
+  enviarPlanilha<ImportacaoPrevia>('/inventario/telefone/importar/analisar', { arquivo })
+export const importarTelefones = (arquivo: File, removerIds: number[]) =>
+  enviarPlanilha<ImportacaoResultado>('/inventario/telefone/importar', {
     arquivo,
     removerIds: removerIds.join(',')
   })

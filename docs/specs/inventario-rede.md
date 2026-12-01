@@ -39,6 +39,33 @@ instalar nada novo. Referência: `Apache/Ocsinventory/Server/Capacities/Ipdiscov
 - **Ignorar:** marca como conhecido sem cadastro (ex.: celular de visitante), com um motivo; dá para desfazer.
 - **Permissões:** consulta com `inventario:ativo:query`; cadastrar e ignorar com `inventario:ativo:update`.
 
+## Tela (Inventário → Telefones)
+
+Os ativos do tipo telefone, com as mesmas permissões de Ativos.
+
+- **Colunas:**
+  - ramal, com o nome e o setor da lista "Ramais e telefones" quando o ramal está lá (a da mesma unidade primeiro);
+  - MAC, fabricante, modelo, série, IP e unidade;
+  - switch e porta (SNMP dos switches);
+  - última vez visto pela descoberta de rede.
+- **Busca:** nome, ramal, IP, série, patrimônio e MAC, este em qualquer formato (`00:1B:4F`, `00-1b-4f`, `001b4f`,
+  `001b.4f12`).
+- **Atalhos:**
+  - "Sem ramal".
+  - "Sem sinal na rede": nem a descoberta nem o SNMP viram o telefone nos últimos `CO_TI_INVENTARIO_SEM_CONTATO_DIAS`
+    dias. Quem nunca foi visto conta a partir do cadastro.
+- **Aviso:** quantos telefones a descoberta achou (pelo fabricante do MAC) e ainda não estão cadastrados, com link para
+  a tela Rede já filtrada.
+- **O ramal:** o telefone não informa o ramal pela rede. A equipe preenche na tela ou importa a planilha.
+- **Planilha (só Administrador):**
+  - Exporta com os filtros da tela. A importação aceita o mesmo arquivo ou o da central telefônica, desde que tenha
+    MAC e Ramal; títulos como Extensão, Extension, MAC Address e Endereço MAC também valem.
+  - Atualiza pelo ID ou pelo MAC e cadastra os MACs novos.
+  - Célula vazia apaga ramal, patrimônio e observação. Coluna ausente não mexe em nada.
+  - Nome, fabricante, modelo, série e IP de telefone lido pelo SNMP não mudam pela planilha.
+  - Telefone ausente do arquivo só vira Baixado se marcado na prévia.
+- **IP por DHCP:** o telefone cadastrado à mão ou pela descoberta acompanha o IP que a descoberta vê.
+
 ## Alerta
 
 A regra `rede_desconhecido` alerta para equipamentos desconhecidos e não ignorados vistos nos últimos N dias (limite
