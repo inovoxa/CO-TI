@@ -90,7 +90,9 @@ public class AtivoController {
         Planilha.responder(resposta, "inventario.xlsx", relatorioInventarioService.ativos(req, getLoginUserId()));
     }
 
-    @GetMapping("/exportar-pdf")
+    // "relatorio" e não "exportar": exportar e importar planilhas é só do Administrador (PlanilhasSoAdministrador); o
+    // relatório em PDF é de quem vê os ativos
+    @GetMapping("/relatorio-pdf")
     @Operation(summary = "Relatório de equipamentos em PDF (por unidade), com os filtros da tela e espaço para a conferência")
     @PreAuthorize("@ss.hasPermission('inventario:ativo:query')")
     public void exportarPdf(@Valid AtivoVOs.PaginaReq req, HttpServletResponse resposta) throws IOException {

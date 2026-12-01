@@ -190,7 +190,7 @@ export const exportarAtivos = (params: any): Promise<Blob> =>
   request.download({ url: '/inventario/ativo/exportar-excel', params })
 /** Relatório de equipamentos em PDF (por unidade), com os filtros da tela */
 export const exportarAtivosPdf = (params: any): Promise<Blob> =>
-  request.download({ url: '/inventario/ativo/exportar-pdf', params, timeout: 120000 })
+  request.download({ url: '/inventario/ativo/relatorio-pdf', params, timeout: 120000 })
 export interface Opcoes {
   sistemas: { valor: string; total: number }[]
   fabricantes: { valor: string; total: number }[]

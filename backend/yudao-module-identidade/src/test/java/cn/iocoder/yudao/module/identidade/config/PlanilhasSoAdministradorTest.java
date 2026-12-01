@@ -15,7 +15,8 @@ class PlanilhasSoAdministradorTest {
             assertTrue(PlanilhasSoAdministrador.ehPlanilha(s), s);
         }
         for (String s : new String[]{"/admin-api/itsm/importacao/iniciar", "/admin-api/inventario/ativo/page",
-                "/admin-api/system/user/importante", "/admin-api/inventario/ativo/inconsistencias", null}) {
+                "/admin-api/system/user/importante", "/admin-api/inventario/ativo/inconsistencias",
+                "/admin-api/inventario/ativo/relatorio-pdf", null}) {
             assertFalse(PlanilhasSoAdministrador.ehPlanilha(s), String.valueOf(s));
         }
     }
