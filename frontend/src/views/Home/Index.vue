@@ -9,6 +9,9 @@
         <div class="bv__texto">
           <h2>{{ saudacao }}, {{ username }}</h2>
           <p>{{ hoje }} · Centro de Operações de TI</p>
+          <el-tooltip v-if="versao" :disabled="!versao.commit" :content="`commit ${versao.commit}`" placement="bottom">
+            <p class="bv__versao">CO-TI {{ rotuloVersao }}</p>
+          </el-tooltip>
         </div>
         <div class="bv__acoes">
           <el-button v-if="tem('AssistenteInterno')" @click="ir('AssistenteInterno')">
@@ -158,6 +161,7 @@ import Kpi from '@/views/monitor/components/Kpi.vue'
 import * as Itsm from '@/api/itsm'
 import * as Monitoramento from '@/api/monitoramento'
 import * as Inventario from '@/api/inventario'
+import * as Infra from '@/api/infra/infraestrutura'
 
 defineOptions({ name: 'Index' })
 
@@ -174,6 +178,19 @@ const agora = new Date()
 const h = agora.getHours()
 const saudacao = h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite'
 const hoje = agora.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })
+
+/** Versão instalada (ajuda a saber o que está no ar ao pedir suporte) */
+const versao = ref<{ versao: string; commit: string }>()
+const rotuloVersao = computed(() => {
+  const v = versao.value
+  if (!v) return ''
+  if (v.versao === 'main') return `em desenvolvimento${v.commit ? ` (${v.commit})` : ''}`
+  if (v.versao === 'local') return 'compilado no servidor'
+  return v.versao
+})
+Infra.getVersao()
+  .then((v) => (versao.value = v))
+  .catch(() => undefined)
 
 /** os menus vêm do perfil: só existe rota para o que o usuário pode abrir */
 const tem = (rota: string) => router.hasRoute(rota)
@@ -381,6 +398,12 @@ carregar()
     font-size: 13px;
     color: var(--el-text-color-secondary);
   }
+}
+
+.bv__versao {
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--el-text-color-placeholder);
 }
 
 .bv__texto {

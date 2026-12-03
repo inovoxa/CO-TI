@@ -70,6 +70,10 @@ export interface Backup {
 }
 export const getBackup = (): Promise<Backup> => request.get({ url: '/infraestrutura/backup' })
 
+/** Versão instalada: a tag da imagem (ex.: 1.4.0), "main" (imagem do main) ou "local" (build no servidor) */
+export const getVersao = (): Promise<{ versao: string; commit: string }> =>
+  request.get({ url: '/infraestrutura/versao' })
+
 // ------------------------------------------------------------------ Diretório LDAP (AD)
 
 export interface DadosAd {

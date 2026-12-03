@@ -11,6 +11,11 @@ RUN groupadd --system coti && useradd --system --gid coti --home /app coti \
     && mkdir -p /app/logs /app/arquivos && chown -R coti:coti /app
 WORKDIR /app
 COPY --from=build /src/yudao-server/target/yudao-server.jar app.jar
+# versão do sistema (a tela inicial mostra): o workflow Imagens passa a tag e o commit; no build local fica "local" (depois do jar: muda a cada commit, não estraga o cache das camadas de cima)
+ARG CO_TI_VERSAO_SISTEMA=local
+ARG CO_TI_COMMIT=
+ENV CO_TI_VERSAO_SISTEMA=${CO_TI_VERSAO_SISTEMA}
+ENV CO_TI_COMMIT=${CO_TI_COMMIT}
 USER coti
 ENV SPRING_PROFILES_ACTIVE=coti \
     CO_TI_LOG_DIR=/app/logs \

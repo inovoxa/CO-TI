@@ -12,6 +12,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
 import jakarta.validation.Valid;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
@@ -47,6 +48,20 @@ public class InfraestruturaController {
     @PreAuthorize("@ss.hasPermission('infra:capacidade:query')")
     public CommonResult<InfraVOs.Capacidade> capacidade() {
         return success(capacidadeService.obter());
+    }
+
+    @Value("${CO_TI_VERSAO_SISTEMA:local}")
+    private String versaoSistema;
+    @Value("${CO_TI_COMMIT:}")
+    private String commit;
+
+    @GetMapping("/versao")
+    @Operation(summary = "Versão do CO-TI instalada (tela inicial): a tag da imagem ou \"main\", e o commit")
+    public CommonResult<Map<String, String>> versao() {
+        // qualquer pessoa logada: sem dado sensível, ajuda a saber o que está instalado ao pedir suporte
+        String v = versaoSistema == null || versaoSistema.isBlank() ? "local" : versaoSistema.replaceFirst("^v", "");
+        String c = commit == null ? "" : commit.length() > 8 ? commit.substring(0, 8) : commit;
+        return success(Map.of("versao", v, "commit", c));
     }
 
     @GetMapping("/backup")
