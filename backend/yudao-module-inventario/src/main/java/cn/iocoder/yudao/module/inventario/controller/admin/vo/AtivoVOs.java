@@ -24,7 +24,9 @@ public final class AtivoVOs {
     public static class PaginaReq extends PageParam {
         /** Nome, patrimônio, série, IP, MAC, ramal, usuário */
         private String busca;
+        /** desktop, notebook...; "computador" = desktop ou notebook */
         private String tipo;
+        /** em_uso, estoque...; "nao_baixado" = todos menos os baixados */
         private String situacao;
         private Long deptId;
         private Long usuarioId;

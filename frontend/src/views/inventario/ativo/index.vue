@@ -297,7 +297,11 @@
       >
         <template #default="{ row }">
           <template v-if="row.deptNome">{{ row.deptNome }}</template>
-          <el-tooltip v-else content="Nenhum IP da máquina cai numa faixa de unidade" placement="top">
+          <el-tooltip
+            v-else
+            :content="row.deptId ? 'O setor do ativo não é uma unidade' : 'Nenhum IP da máquina cai numa faixa de unidade'"
+            placement="top"
+          >
             <span class="text-[var(--el-text-color-placeholder)]">—</span>
           </el-tooltip>
         </template>
@@ -515,7 +519,7 @@ const unidades = ref<Inv.UnidadeAtivo[]>([])
 const opcoesUnidade = computed(() => {
   const d = form.dados.deptId
   if (!d || unidades.value.some((u) => u.deptId === d)) return unidades.value
-  return [{ id: 0, deptId: d, nome: `${form.original?.deptNome ?? '#' + d} (setor, não é uma unidade)`, ativa: true }, ...unidades.value]
+  return [{ id: 0, deptId: d, nome: 'Setor atual (não é uma unidade)', ativa: true }, ...unidades.value]
 })
 const q = reactive({
   pageNo: 1,

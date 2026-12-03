@@ -72,8 +72,8 @@ public class AtivoService {
 
     public PageResult<AtivoVOs.Resp> pagina(AtivoVOs.PaginaReq req) {
         LambdaQueryWrapperX<AtivoDO> q = new LambdaQueryWrapperX<AtivoDO>()
-                .eqIfPresent(AtivoDO::getTipo, req.getTipo())
-                .eqIfPresent(AtivoDO::getSituacao, req.getSituacao())
+                .eqIfPresent(AtivoDO::getTipo, "computador".equals(req.getTipo()) ? null : req.getTipo())
+                .eqIfPresent(AtivoDO::getSituacao, "nao_baixado".equals(req.getSituacao()) ? null : req.getSituacao())
                 .eqIfPresent(AtivoDO::getUsuarioId, req.getUsuarioId())
                 .eqIfPresent(AtivoDO::getSoNome, vazio(req.getSistema()))
                 .eqIfPresent(AtivoDO::getFabricante, vazio(req.getFabricante()))
@@ -86,6 +86,12 @@ public class AtivoService {
                 .leIfPresent(AtivoDO::getMemoriaMb, req.getMemoriaMaxGb() == null ? null : req.getMemoriaMaxGb() * 1024 + 512);
         if ("com_ssd".equals(req.getDiscoTipo())) {
             q.in(AtivoDO::getDiscoTipo, "ssd", "misto");
+        }
+        if ("computador".equals(req.getTipo())) {
+            q.in(AtivoDO::getTipo, "desktop", "notebook");
+        }
+        if ("nao_baixado".equals(req.getSituacao())) {
+            q.ne(AtivoDO::getSituacao, "baixado");
         }
         if (Boolean.TRUE.equals(req.getSemTelefones()) && req.getTipo() == null) {
             q.ne(AtivoDO::getTipo, "telefone");
@@ -150,7 +156,8 @@ public class AtivoService {
     static final Map<String, String> ORDENS = Map.ofEntries(
             Map.entry("nome", "lower(nome)"), Map.entry("tag", "lower(tag)"), Map.entry("sistema", "lower(so_nome)"),
             Map.entry("usuario", "lower(coalesce((SELECT u.nickname FROM system_users u WHERE u.id = ativo.usuario_id), usuario_login))"),
-            Map.entry("unidade", "lower((SELECT d.name FROM system_dept d WHERE d.id = ativo.dept_id))"),
+            Map.entry("unidade", "lower((SELECT u.name FROM monitor_unit u WHERE u.dept_id = ativo.dept_id AND u.deleted = 0"
+                    + " ORDER BY u.status, u.name LIMIT 1))"),
             Map.entry("ip", "(CASE WHEN ip ~ '^[0-9]{1,3}(\\.[0-9]{1,3}){3}$' THEN ip::inet END)"),
             Map.entry("contato", "ultimo_contato"), Map.entry("situacao", "situacao"), Map.entry("antivirus", "antivirus"),
             Map.entry("memoria", "memoria_mb"), Map.entry("tipo", "tipo"), Map.entry("patrimonio", "lower(patrimonio)"),
@@ -616,13 +623,38 @@ public class AtivoService {
         }
     }
 
+    /** Todas as unidades (Unidades e endereços): departamento → nome, a ativa primeiro quando o departamento tem mais de uma */
+    public Map<Long, String> unidadesPorDept() {
+        Map<Long, String> res = new LinkedHashMap<>();
+        jdbcTemplate.query("SELECT u.dept_id, u.name FROM monitor_unit u JOIN system_dept d ON d.id = u.dept_id AND d.deleted = 0"
+                + " WHERE u.deleted = 0 ORDER BY u.status, u.name", rs -> {
+                    res.putIfAbsent(rs.getLong("dept_id"), rs.getString("name"));
+                });
+        return res;
+    }
+
+    /** Nome da unidade (Unidades e endereços) de cada departamento; havendo mais de uma, a ativa e depois a primeira pelo nome */
+    public Map<Long, String> nomesUnidade(Collection<Long> depts) {
+        Map<Long, String> res = new HashMap<>();
+        if (depts.isEmpty()) {
+            return res;
+        }
+        String marcas = depts.stream().map(d -> "?").collect(Collectors.joining(","));
+        jdbcTemplate.query("SELECT dept_id, name FROM monitor_unit WHERE deleted = 0 AND dept_id IN (" + marcas + ")"
+                        + " ORDER BY status, name",
+                rs -> {
+                    res.putIfAbsent(rs.getLong("dept_id"), rs.getString("name"));
+                }, depts.toArray());
+        return res;
+    }
+
     List<AtivoVOs.Resp> converter(List<AtivoDO> lista) {
         if (lista.isEmpty()) {
             return new ArrayList<>();
         }
         Set<Long> depts = lista.stream().map(AtivoDO::getDeptId).filter(Objects::nonNull).collect(Collectors.toSet());
-        Map<Long, String> nomesDept = depts.isEmpty() ? Map.of() : deptApi.getDeptList(depts).stream()
-                .collect(Collectors.toMap(DeptRespDTO::getId, DeptRespDTO::getName));
+        // a coluna diz "Unidade": só o nome em Unidades e endereços; setor que não é unidade fica sem nome ("—")
+        Map<Long, String> nomesDept = nomesUnidade(depts);
         Set<Long> usuarios = lista.stream().map(AtivoDO::getUsuarioId).filter(Objects::nonNull).collect(Collectors.toSet());
         Map<Long, String> nomesUsuario = usuarios.isEmpty() ? Map.of() : adminUserMapper.selectByIds(usuarios).stream()
                 .collect(Collectors.toMap(AdminUserDO::getId, AdminUserDO::getNickname));

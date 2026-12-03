@@ -157,14 +157,15 @@ public class FerramentasInternas {
         registrar("buscar_ativos", "Procura computadores e outros ativos do inventário (CMDB). Use os filtros que a pergunta"
                         + " indicar; todos são opcionais. Devolve o total e os primeiros resultados.",
                 props(p("busca", "string", "Parte do nome, patrimônio, série, IP ou login do usuário"),
-                        p("tipo", "string", "desktop | notebook | servidor | virtual | impressora | monitor | rede | telefone | outro"),
+                        p("tipo", "string", "computador (desktop + notebook; use para \"computadores\" ou \"máquinas\") | desktop | notebook"
+                                + " | servidor | virtual | impressora | monitor | rede | telefone | outro"),
                         p("sistema", "string", "Nome do sistema operacional, ou parte dele (ex.: Windows 10)"),
                         p("fabricante", "string", "Fabricante (ex.: Dell)"), p("modelo", "string", "Modelo (ex.: OptiPlex 7090)"),
                         p("antivirus", "string", "ativo | desatualizado | ausente | desconhecido"),
                         p("disco", "string", "Tipo de disco: com_ssd (só SSD ou SSD + HD) | ssd (só SSD) | hdd (só HD) | misto | desconhecido"),
                         p("alerta", "string", "sem_suporte | antivirus | sem_contato"),
-                        p("situacao", "string", "em_uso | estoque | manutencao | baixado"),
-                        p("unidade", "string", "Nome (ou parte) da unidade/departamento"),
+                        p("situacao", "string", "em_uso | estoque | manutencao | baixado (padrão: todos menos os baixados)"),
+                        p("unidade", "string", "Nome (ou parte) da unidade, como em Unidades e endereços"),
                         p("pessoa", "string", "Nome ou login da pessoa que usa a máquina"),
                         p("software", "string", "Nome de um software instalado"),
                         p("memoria_min_gb", "integer", "Memória mínima em GB"), p("memoria_max_gb", "integer", "Memória máxima em GB"),
@@ -362,7 +363,8 @@ public class FerramentasInternas {
         req.setAntivirus(c.texto("antivirus"));
         req.setDiscoTipo(c.texto("disco"));
         req.setAlerta(c.texto("alerta"));
-        req.setSituacao(c.texto("situacao"));
+        // máquina baixada não "tem" mais na unidade: só entra na conta se a pergunta pedir os baixados
+        req.setSituacao(Optional.ofNullable(c.texto("situacao")).orElse("nao_baixado"));
         req.setMemoriaMinGb(c.inteiro("memoria_min_gb"));
         req.setMemoriaMaxGb(c.inteiro("memoria_max_gb"));
         Map<String, Object> obs = new LinkedHashMap<>();
@@ -382,12 +384,21 @@ public class FerramentasInternas {
         }
         String unidade = c.texto("unidade");
         if (unidade != null) {
-            List<DeptDO> d = deptMapper.selectList(new LambdaQueryWrapperX<DeptDO>().likeIfPresent(DeptDO::getName, unidade));
-            if (d.isEmpty()) {
+            // procura só pelo nome em Unidades e endereços (o que a coluna Unidade mostra), sem diferença de acento e caixa
+            String q = semAcento(unidade);
+            List<Map.Entry<Long, String>> achadas = ativoService.unidadesPorDept().entrySet().stream()
+                    .filter(e -> semAcento(e.getValue()).contains(q)).toList();
+            if (achadas.isEmpty()) {
                 return Map.of("total", 0, "observacao", "nenhuma unidade com '" + unidade + "'");
             }
-            req.setDeptId(d.get(0).getId());
-            obs.put("unidade", d.get(0).getName() + (d.size() > 1 ? " (havia " + d.size() + " unidades parecidas; usei a primeira)" : ""));
+            Map.Entry<Long, String> escolhida = achadas.stream().filter(e -> semAcento(e.getValue()).equals(q)).findFirst()
+                    .orElse(achadas.get(0));
+            if (achadas.size() > 1 && !semAcento(escolhida.getValue()).equals(q)) {
+                return Map.of("total", 0, "observacao", "várias unidades têm esse nome: peça para a pessoa escolher",
+                        "unidades", achadas.stream().map(Map.Entry::getValue).limit(20).toList());
+            }
+            req.setDeptId(escolhida.getKey());
+            obs.put("unidade", escolhida.getValue());
         }
         String pessoa = c.texto("pessoa");
         if (pessoa != null) {
@@ -529,13 +540,14 @@ public class FerramentasInternas {
         Map<String, String> nomesDept = new HashMap<>();
         if ("unidade".equals(campo)) {
             Set<Long> ids = grupos.keySet().stream().filter(k -> k instanceof Long).map(k -> (Long) k).collect(Collectors.toSet());
-            if (!ids.isEmpty()) {
-                deptMapper.selectByIds(ids).forEach(d -> nomesDept.put(String.valueOf(d.getId()), d.getName()));
-            }
+            // só o nome da unidade (Unidades e endereços); setor que não é unidade conta como "(sem unidade)"
+            Map<Long, String> nomesUn = ativoService.nomesUnidade(ids);
+            ids.forEach(id -> nomesDept.put(String.valueOf(id), nomesUn.getOrDefault(id, "(sem unidade)")));
+            nomesDept.put("(sem informação)", "(sem unidade)");
         }
         Map<String, Long> ordenado = new LinkedHashMap<>();
         grupos.entrySet().stream().sorted(Map.Entry.<Object, Long>comparingByValue().reversed()).limit(60)
-                .forEach(e -> ordenado.put(nomesDept.getOrDefault(String.valueOf(e.getKey()), String.valueOf(e.getKey())), e.getValue()));
+                .forEach(e -> ordenado.merge(nomesDept.getOrDefault(String.valueOf(e.getKey()), String.valueOf(e.getKey())), e.getValue(), Long::sum));
         Map<String, Object> r = new LinkedHashMap<>();
         r.put("total_nao_baixados", ativos.size());
         r.put("agrupado_por", campo);

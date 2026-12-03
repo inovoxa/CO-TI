@@ -26,7 +26,18 @@
 
     <el-table v-loading="carregando" :data="faixas" size="small">
       <el-table-column label="Faixa" prop="cidr" width="170" />
-      <el-table-column label="Unidade" min-width="200" prop="deptNome" show-overflow-tooltip />
+      <el-table-column label="Unidade" min-width="200" prop="deptNome" show-overflow-tooltip>
+        <template #default="{ row }">
+          <template v-if="row.deptNome">{{ row.deptNome }}</template>
+          <el-tooltip
+            v-else
+            content="A faixa está ligada a um setor que não é uma unidade: edite e escolha a unidade"
+            placement="top"
+          >
+            <span class="text-[var(--el-color-warning)]">— (sem unidade)</span>
+          </el-tooltip>
+        </template>
+      </el-table-column>
       <el-table-column align="right" label="Máquinas" prop="maquinas" width="100" />
       <el-table-column label="Observação" min-width="180" prop="observacao" show-overflow-tooltip />
       <el-table-column v-if="pode" align="right" label="" width="130">
@@ -54,16 +65,15 @@
         <div class="ajuda">Sem a barra, "172.19.21.0" vale como /24.</div>
       </el-form-item>
       <el-form-item label="Unidade" prop="deptId">
-        <el-tree-select
+        <el-select
           v-model="form.dados.deptId"
-          :data="depts"
-          :props="defaultProps"
-          check-strictly
           class="!w-full"
           filterable
-          node-key="id"
           placeholder="Escolha a unidade"
-        />
+        >
+          <el-option v-for="u in unidades" :key="u.id" :label="u.nome" :value="u.deptId" />
+        </el-select>
+        <div class="ajuda">As unidades vêm de Unidades de Monitoramento → Unidades e endereços.</div>
       </el-form-item>
       <el-form-item label="Observação">
         <el-input v-model="form.dados.observacao" maxlength="255" />
@@ -122,11 +132,9 @@
 
 <script lang="ts" setup>
 import * as Inv from '@/api/inventario'
-import * as DeptApi from '@/api/system/dept'
 import ImportarPlanilha from '@/components/ImportarPlanilha/index.vue'
 import download from '@/utils/download'
 import { checkPermi } from '@/utils/permission'
-import { defaultProps, handleTree } from '@/utils/tree'
 
 defineOptions({ name: 'InventarioFaixasUnidade' })
 const emit = defineEmits<{ mudou: [] }>()
@@ -142,7 +150,8 @@ const carregando = ref(true)
 const salvando = ref(false)
 const aplicando = ref(false)
 const sugerindo = ref(false)
-const depts = ref<any[]>([])
+/** Unidades e endereços; o valor é o departamento da unidade (é o que a faixa grava) */
+const unidades = ref<Inv.UnidadeAtivo[]>([])
 const formRef = ref()
 const importador = ref<InstanceType<typeof ImportarPlanilha>>()
 const form = reactive({
@@ -163,14 +172,16 @@ const carregar = async () => {
     carregando.value = false
   }
 }
-const garantirDepts = async () => {
-  if (!depts.value.length) depts.value = handleTree(await DeptApi.getSimpleDeptList())
+const garantirUnidades = async () => {
+  if (!unidades.value.length) unidades.value = await Inv.getUnidadesAtivo()
 }
 
 const abrir = async (f?: Inv.FaixaUnidade) => {
-  await garantirDepts()
+  await garantirUnidades()
+  // faixa ligada a um setor que não é unidade abre sem unidade: obriga a escolher uma
+  const deptId = f && unidades.value.some((u) => u.deptId === f.deptId) ? f.deptId : undefined
   form.dados = f
-    ? { id: f.id, cidr: f.cidr, deptId: f.deptId, observacao: f.observacao }
+    ? { id: f.id, cidr: f.cidr, deptId, observacao: f.observacao }
     : { cidr: '', deptId: undefined, observacao: '' }
   form.visivel = true
   nextTick(() => formRef.value?.clearValidate())

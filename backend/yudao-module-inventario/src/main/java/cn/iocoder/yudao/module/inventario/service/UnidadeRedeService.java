@@ -81,15 +81,16 @@ public class UnidadeRedeService {
     }
 
     public List<UnidadeRedeVOs.Faixa> listar() {
+        // a coluna Unidade mostra só o nome em Unidades e endereços; faixa ligada a setor que não é unidade fica sem nome
+        Map<Long, String> unidades = nomesUnidade();
         List<UnidadeRedeVOs.Faixa> l = jdbcTemplate.query("""
-                SELECT f.id, f.cidr, f.dept_id, d.name AS dept_nome, f.observacao FROM cmdb.unidade_rede f
-                LEFT JOIN system_dept d ON d.id = f.dept_id ORDER BY f.cidr
+                SELECT f.id, f.cidr, f.dept_id, f.observacao FROM cmdb.unidade_rede f ORDER BY f.cidr
                 """, (rs, i) -> {
             UnidadeRedeVOs.Faixa f = new UnidadeRedeVOs.Faixa();
             f.setId(rs.getLong("id"));
             f.setCidr(rs.getString("cidr"));
             f.setDeptId(rs.getLong("dept_id"));
-            f.setDeptNome(rs.getString("dept_nome"));
+            f.setDeptNome(unidades.get(f.getDeptId()));
             f.setObservacao(rs.getString("observacao"));
             f.setMaquinas(0L);
             return f;
@@ -123,7 +124,8 @@ public class UnidadeRedeService {
                         porRede.computeIfAbsent(rede, k -> new HashMap<>()).merge(d, 1L, Long::sum);
                     }
                 });
-        Map<Long, String> nomes = nomesDept();
+        // só sugere para unidades (Unidades e endereços)
+        Map<Long, String> nomes = nomesUnidade();
         List<UnidadeRedeVOs.Sugestao> l = new ArrayList<>();
         porRede.forEach((rede, depts) -> {
             long total = totais.get(rede);
@@ -149,8 +151,8 @@ public class UnidadeRedeService {
         if (cidr == null) {
             throw exception(FAIXA_INVALIDA, "use o formato 172.19.21.0/24 (prefixo de 8 a 32)");
         }
-        if (!nomesDept().containsKey(req.getDeptId())) {
-            throw exception(FAIXA_INVALIDA, "a unidade escolhida não existe");
+        if (!nomesUnidade().containsKey(req.getDeptId())) {
+            throw exception(FAIXA_INVALIDA, "escolha uma unidade cadastrada em Unidades e endereços");
         }
         String obs = req.getObservacao() == null || req.getObservacao().isBlank() ? null : req.getObservacao().trim();
         Long id = req.getId();
@@ -322,7 +324,8 @@ public class UnidadeRedeService {
         if (linhas.isEmpty() || linhas.size() > MAX_LINHAS) {
             throw exception(FAIXA_INVALIDA, linhas.isEmpty() ? "o arquivo não tem nenhuma linha preenchida" : "o limite é de " + MAX_LINHAS + " linhas");
         }
-        Map<Long, String> nomes = nomesDept();
+        // a coluna Unidade do arquivo é o nome em Unidades e endereços (o mesmo que a exportação escreve)
+        Map<Long, String> nomes = nomesUnidade();
         Map<String, List<Long>> deptPorNome = new HashMap<>();
         nomes.forEach((id, nome) -> deptPorNome.computeIfAbsent(chave(nome), k -> new ArrayList<>()).add(id));
         Map<String, Long> ids = new HashMap<>();
@@ -346,7 +349,7 @@ public class UnidadeRedeService {
                 String unidade = l.campos().get("unidade");
                 List<Long> achadas = unidade == null ? List.of() : deptPorNome.getOrDefault(chave(unidade), List.of());
                 if (achadas.size() != 1) {
-                    throw new IllegalArgumentException(achadas.isEmpty() ? "a unidade \"" + unidade + "\" não existe (confira o nome em Sistema → Departamentos)"
+                    throw new IllegalArgumentException(achadas.isEmpty() ? "a unidade \"" + unidade + "\" não existe (confira o nome em Unidades de Monitoramento → Unidades e endereços)"
                             : "há mais de uma unidade chamada \"" + unidade + "\"");
                 }
                 if (plano.gravar().stream().anyMatch(x -> x.cidr().equals(cidr))) {
@@ -402,10 +405,21 @@ public class UnidadeRedeService {
         return s == null ? "" : s.trim().replaceAll("\\s+", " ").toLowerCase(Locale.ROOT);
     }
 
+    /** Nome para mostrar de cada departamento: o da unidade (Unidades e endereços) quando é uma; senão, o do setor. */
     Map<Long, String> nomesDept() {
         Map<Long, String> m = new HashMap<>();
         jdbcTemplate.query("SELECT id, name FROM system_dept WHERE deleted = 0",
                 (RowCallbackHandler) rs -> m.put(rs.getLong("id"), rs.getString("name")));
+        m.putAll(nomesUnidade());
+        return m;
+    }
+
+    /** Só as unidades (Unidades e endereços): departamento → nome; havendo mais de uma, a ativa e depois a primeira pelo nome. */
+    Map<Long, String> nomesUnidade() {
+        Map<Long, String> m = new HashMap<>();
+        jdbcTemplate.query("SELECT u.dept_id, u.name FROM monitor_unit u JOIN system_dept d ON d.id = u.dept_id AND d.deleted = 0"
+                        + " WHERE u.deleted = 0 ORDER BY u.status, u.name",
+                (RowCallbackHandler) rs -> m.putIfAbsent(rs.getLong("dept_id"), rs.getString("name")));
         return m;
     }
 

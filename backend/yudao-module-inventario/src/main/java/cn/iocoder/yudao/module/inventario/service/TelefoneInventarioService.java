@@ -65,8 +65,6 @@ public class TelefoneInventarioService {
     @Resource
     private AtivoService ativoService;
     @Resource
-    private UnidadeRedeService unidadeRedeService;
-    @Resource
     private CmdbAtivoMapper cmdbAtivoMapper;
     @Resource
     private CmdbRedeDispositivoMapper cmdbRedeDispositivoMapper;
@@ -265,7 +263,8 @@ public class TelefoneInventarioService {
         Map<String, AtivoDO> porMac = new HashMap<>();
         telefones.stream().filter(a -> a.getMac() != null && !a.getMac().isBlank())
                 .forEach(a -> porMac.putIfAbsent(a.getMac().toUpperCase(Locale.ROOT), a));
-        Map<Long, String> nomes = unidadeRedeService.nomesDept();
+        // a coluna Unidade (na tela e no arquivo exportado) traz o nome em Unidades e endereços
+        Map<Long, String> nomes = ativoService.unidadesPorDept();
         Map<String, List<Long>> deptPorNome = new HashMap<>();
         nomes.forEach((id, nome) -> deptPorNome.computeIfAbsent(chave(nome), k -> new ArrayList<>()).add(id));
 
@@ -431,7 +430,7 @@ public class TelefoneInventarioService {
         }
         List<Long> l = deptPorNome.getOrDefault(chave(v), List.of());
         if (l.size() != 1) {
-            throw new IllegalArgumentException(l.isEmpty() ? "a unidade \"" + v.strip() + "\" não existe (confira o nome em Sistema → Departamentos)"
+            throw new IllegalArgumentException(l.isEmpty() ? "a unidade \"" + v.strip() + "\" não existe (confira o nome em Unidades de Monitoramento → Unidades e endereços)"
                     : "há mais de uma unidade chamada \"" + v.strip() + "\"");
         }
         return l.get(0);

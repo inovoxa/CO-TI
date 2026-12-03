@@ -120,7 +120,7 @@
             (escolhida à mão)</span
           >
           <span v-else class="text-12px text-[var(--el-text-color-secondary)]">
-            {{ a.deptNome ? '(pela faixa de IP)' : '(nenhum IP numa faixa)' }}</span
+            {{ a.deptNome ? '(pela faixa de IP)' : a.deptId ? '(o setor não é uma unidade)' : '(nenhum IP numa faixa)' }}</span
           >
         </el-descriptions-item>
         <el-descriptions-item v-if="a.ips" label="IPs">{{
