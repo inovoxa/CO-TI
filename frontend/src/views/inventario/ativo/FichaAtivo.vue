@@ -222,6 +222,43 @@
           </el-table>
         </el-tab-pane>
         <el-tab-pane
+          v-if="detalhe.d.estoque?.length"
+          :label="`Do estoque (${detalhe.d.estoque.length})`"
+          name="estoque"
+        >
+          <el-table :data="detalhe.d.estoque" size="small">
+            <el-table-column label="Quando" width="140">
+              <template #default="{ row }">{{ quando(row.quando) }}</template>
+            </el-table-column>
+            <el-table-column label="" width="100">
+              <template #default="{ row }">
+                <el-tag
+                  :type="row.movimento === 'retirada' ? 'success' : 'info'"
+                  disable-transitions
+                  size="small"
+                  >{{ row.movimento === 'retirada' ? 'Instalada' : 'Saiu' }}</el-tag
+                >
+              </template>
+            </el-table-column>
+            <el-table-column label="Peça" min-width="200" show-overflow-tooltip>
+              <template #default="{ row }"
+                >{{ row.quantidade > 1 ? `${row.quantidade} × ` : '' }}{{ row.item
+                }}<span v-if="row.identificador" class="text-[var(--el-text-color-secondary)]">
+                  · {{ row.identificador }}</span
+                ></template
+              >
+            </el-table-column>
+            <el-table-column label="Pessoa" min-width="120" prop="pessoa" show-overflow-tooltip />
+            <el-table-column label="Chamado" width="90">
+              <template #default="{ row }">
+                <el-link v-if="row.chamadoId" type="primary" @click="irChamado(row.chamadoId)"
+                  >#{{ row.chamadoId }}</el-link
+                >
+              </template>
+            </el-table-column>
+          </el-table>
+        </el-tab-pane>
+        <el-tab-pane
           v-if="conexao?.portas.length"
           :label="`Portas (${portasDoSwitch.length})`"
           name="portas"

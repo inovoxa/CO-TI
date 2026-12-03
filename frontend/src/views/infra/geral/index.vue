@@ -47,6 +47,42 @@
       </p>
     </ContentWrap>
 
+    <ContentWrap v-if="b" title="Backup">
+      <el-alert
+        :closable="false"
+        :title="b.mensagem"
+        :type="b.situacao === 'ok' ? 'success' : b.situacao === 'sem_pasta' ? 'info' : 'error'"
+        class="mb-12px"
+        show-icon
+      />
+      <div v-if="b.situacao !== 'sem_pasta'" class="numeros">
+        <div>
+          <div class="rotulo">Último backup</div>
+          <div class="valor">{{ b.ultimo ? dataHora(b.ultimo) : '—' }}</div>
+          <div class="ajuda">
+            {{ b.bytesBanco != null ? `banco ${tamanho(b.bytesBanco)}` : '' }}
+            {{ b.bytesAnexos != null ? ` · anexos ${tamanho(b.bytesAnexos)}` : '' }}
+          </div>
+        </div>
+        <div>
+          <div class="rotulo">Guardados</div>
+          <div class="valor">{{ b.arquivos }}</div>
+          <div class="ajuda">
+            {{ tamanho(b.totalBytes) }} no total{{ b.maisAntigo ? ` · desde ${dataHora(b.maisAntigo)}` : '' }}
+          </div>
+        </div>
+        <div>
+          <div class="rotulo">Agenda</div>
+          <div class="valor">{{ b.hora ? `Todo dia às ${b.hora}` : '—' }}</div>
+          <div class="ajuda">{{ b.dias ? `guarda ${b.dias} dias` : 'o container de backup ainda não informou' }}</div>
+        </div>
+      </div>
+      <p class="ajuda mt-8px mb-0">
+        O backup fica no próprio servidor (pasta ./backups). Copie essa pasta para fora com frequência: um backup no
+        mesmo disco não protege de perder o disco. Os administradores são avisados no sino se o backup falhar ou atrasar.
+      </p>
+    </ContentWrap>
+
     <ContentWrap v-if="c" title="O que ocupa espaço">
       <el-table :data="areasOrdenadas" :stripe="true">
         <el-table-column label="Área" min-width="200" prop="rotulo" />
@@ -114,6 +150,9 @@ defineOptions({ name: 'InfraGeral' })
 const message = useMessage()
 const carregando = ref(false)
 const c = ref<Infra.Capacidade>()
+const b = ref<Infra.Backup>()
+const dataHora = (d: string) =>
+  new Date(d).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
 const itens = ref<Infra.ItemRetencao[]>([])
 const edicao = reactive<Record<string, number>>({})
 const podeAlterar = checkPermi(['infra:retencao:update'])
@@ -144,8 +183,13 @@ const tamanho = (bytes: number) => {
 const carregar = async () => {
   carregando.value = true
   try {
-    const [capacidade, retencao] = await Promise.all([Infra.getCapacidade(), Infra.getRetencao()])
+    const [capacidade, retencao, backup] = await Promise.all([
+      Infra.getCapacidade(),
+      Infra.getRetencao(),
+      Infra.getBackup().catch(() => undefined)
+    ])
     c.value = capacidade
+    b.value = backup
     itens.value = retencao
     retencao.forEach((i) => (edicao[i.chave] = i.valor))
   } finally {

@@ -32,6 +32,8 @@ public class EstoqueMovimentoDO extends BaseDO {
     private String motivo;
     /** Chamado que originou o movimento */
     private Long chamadoId;
+    /** Máquina do inventário em que a peça foi instalada (retirada) ou de que saiu (devolução) */
+    private Long ativoId;
     /** Quem registrou */
     private Long userId;
     private LocalDateTime quando;

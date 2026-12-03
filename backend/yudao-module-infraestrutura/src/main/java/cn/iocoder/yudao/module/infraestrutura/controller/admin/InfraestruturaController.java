@@ -4,6 +4,7 @@ import cn.iocoder.yudao.framework.common.exception.ErrorCode;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.module.identidade.service.AuditoriaService;
 import cn.iocoder.yudao.module.infraestrutura.controller.admin.vo.InfraVOs;
+import cn.iocoder.yudao.module.infraestrutura.service.BackupService;
 import cn.iocoder.yudao.module.infraestrutura.service.CapacidadeService;
 import cn.iocoder.yudao.module.infraestrutura.service.RotinaRegistro;
 import cn.iocoder.yudao.module.system.service.retencao.RetencaoService;
@@ -37,6 +38,8 @@ public class InfraestruturaController {
     @Resource
     private RotinaRegistro rotinaRegistro;
     @Resource
+    private BackupService backupService;
+    @Resource
     private AuditoriaService auditoria;
 
     @GetMapping("/capacidade")
@@ -44,6 +47,13 @@ public class InfraestruturaController {
     @PreAuthorize("@ss.hasPermission('infra:capacidade:query')")
     public CommonResult<InfraVOs.Capacidade> capacidade() {
         return success(capacidadeService.obter());
+    }
+
+    @GetMapping("/backup")
+    @Operation(summary = "Situação do backup: último bom, última falha e arquivos guardados")
+    @PreAuthorize("@ss.hasPermission('infra:capacidade:query')")
+    public CommonResult<InfraVOs.Backup> backup() {
+        return success(backupService.situacao());
     }
 
     @GetMapping("/retencao")

@@ -34,7 +34,28 @@ fazer_backup() {
     printf '{"quando":"%s","banco":"%s","bytesBanco":%s,"anexos":"%s","bytesAnexos":%s}\n' \
         "$(date -Iseconds)" "$(basename "$banco")" "$(stat -c %s "$banco")" \
         "$(basename "$anexos")" "$(stat -c %s "$anexos")" > "$DESTINO/ultimo.json"
+    rm -f "$DESTINO/ultimo-erro.json"
     log "ok: banco $(du -h "$banco" | cut -f1), anexos $(du -h "$anexos" | cut -f1)"
+}
+
+# a falha fica num arquivo que o CO-TI lê (Infraestrutura → Visão geral) e avisa no sino; some no próximo backup bom
+registrar_falha() {
+    local motivo
+    motivo=$(tail -n 5 "$DESTINO/.saida" 2>/dev/null | tr '\n"\\' '  /' | cut -c1-400)
+    printf '{"quando":"%s","erro":"%s"}\n' "$(date -Iseconds)" "${motivo:-falha sem mensagem}" > "$DESTINO/ultimo-erro.json"
+}
+
+# Roda o backup num processo à parte, guardando a saída (o motivo de uma falha) e mostrando-a no log do container.
+# Processo à parte porque o bash desliga o "set -e" dentro de uma função chamada com "||" ou "if": um pg_dump que
+# falhasse no meio seguiria em frente e o arquivo incompleto viraria "backup bom".
+backup_registrado() {
+    local rc=0
+    bash "$0" executar > >(tee "$DESTINO/.saida") 2>&1 || rc=$?
+    sleep 1   # deixa o tee terminar de escrever
+    if [ "$rc" -ne 0 ]; then
+        registrar_falha
+        return 1
+    fi
 }
 
 segundos_ate() {
@@ -50,14 +71,26 @@ if [ "${1:-}" = "restaurar" ]; then
     shift
     exec bash "$(dirname "$0")/restaurar.sh" "$@"
 fi
-if [ "${1:-}" = "agora" ]; then
+if [ "${1:-}" = "executar" ]; then
+    # uso interno (backup_registrado): aqui o "set -e" vale e qualquer erro para o backup
     fazer_backup
     exit 0
 fi
+if [ "${1:-}" = "agora" ]; then
+    backup_registrado
+    exit $?
+fi
 
 log "backup diário às $HORA, guardando $DIAS dias"
+# a agenda, para o CO-TI saber quando esperar o próximo
+printf '{"hora":"%s","dias":%s}\n' "$HORA" "$DIAS" > "$DESTINO/agenda.json"
+# servidor que estava desligado no horário (ou container recriado): se o último backup bom tem mais de 24 h, faz já
+if [ -z "$(find "$DESTINO" -maxdepth 1 -name ultimo.json -mmin -1440 2>/dev/null)" ]; then
+    log "último backup com mais de 24 h (ou nenhum): fazendo um agora"
+    backup_registrado || log "ERRO: backup falhou (veja acima)"
+fi
 while true; do
     sleep "$(segundos_ate "$HORA")"
     # uma falha não para a agenda: registra e tenta de novo no dia seguinte
-    fazer_backup || log "ERRO: backup falhou (veja acima)"
+    backup_registrado || log "ERRO: backup falhou (veja acima)"
 done

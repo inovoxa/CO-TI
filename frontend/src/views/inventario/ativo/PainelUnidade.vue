@@ -1,6 +1,6 @@
 <!-- Painel de uma unidade: o que o inventário sabe dela numa página só. Os números levam à lista já filtrada. -->
 <template>
-  <el-drawer v-model="visivel" size="640px" title="Painel da unidade">
+  <el-drawer v-model="visivel" :size="largura" title="Painel da unidade">
     <el-select
       v-model="deptId"
       class="mb-12px !w-full"
@@ -27,6 +27,57 @@
             <div class="rotulo">alertas abertos</div>
           </div>
         </div>
+
+        <!-- operação: links, chamados e contatos (cada bloco só para quem tem a permissão dele) -->
+        <template v-if="op.links || op.chamados || unidadeMonitorId">
+          <div v-if="op.links" class="mb-12px">
+            <div class="titulo">Links e serviços monitorados</div>
+            <div v-for="l in op.links" :key="l.id" class="linha flex items-center gap-6px">
+              <el-tag
+                :type="l.estado === 'up' ? 'success' : l.estado === 'lento' ? 'warning' : 'danger'"
+                disable-transitions
+                size="small"
+                >{{ l.estado === 'up' ? 'No ar' : l.estado === 'lento' ? 'Lento' : 'Fora' }}</el-tag
+              >
+              <span class="truncate">{{ l.nome }}</span>
+              <span class="dica ml-auto shrink-0"
+                >{{ l.uptime24h?.toFixed(1).replace('.', ',') }}% em 24 h<template
+                  v-if="l.estado !== 'up' && l.desde"
+                >
+                  · desde {{ dataHora(l.desde) }}</template
+                ></span
+              >
+            </div>
+            <span v-if="!op.links.length" class="dica">Nenhum link monitorado nesta unidade.</span>
+          </div>
+          <div v-if="op.chamados" class="mb-12px">
+            <div class="titulo">
+              Chamados abertos da unidade: {{ op.chamados.abertos }}
+              <el-tag v-if="op.chamados.sla" class="ml-4px" disable-transitions size="small" type="danger"
+                >{{ op.chamados.sla }} com SLA vencido</el-tag
+              >
+            </div>
+            <div v-for="c in op.chamados.lista" :key="c.id" class="linha">
+              <el-link
+                type="primary"
+                @click="router.push({ path: '/servicedesk/chamados', query: { id: c.id } })"
+                >#{{ c.id }}</el-link
+              >
+              {{ c.titulo }}
+              <span class="dica">
+                · {{ c.status }}<template v-if="c.prazo && c.prazo < Date.now()">
+                  · <b class="text-[var(--el-color-danger)]">SLA vencido</b></template
+                ></span
+              >
+            </div>
+          </div>
+          <ContatosUnidade
+            v-if="unidadeMonitorId"
+            :link-fora="linkFora"
+            :unidade-id="unidadeMonitorId"
+            class="mb-12px"
+          />
+        </template>
 
         <div class="titulo">Problemas nos computadores em uso</div>
         <div class="mb-12px flex flex-wrap gap-6px">
@@ -96,7 +147,7 @@
           >
         </div>
 
-        <div class="titulo">Chamados abertos ligados aos equipamentos</div>
+        <div class="titulo">Chamados abertos ligados a equipamentos da unidade</div>
         <div class="mb-12px">
           <div v-for="c in p.chamados" :key="c.id" class="linha">
             <el-link
@@ -117,6 +168,14 @@
           <el-button @click="emit('renovacao', p.deptId)">
             <Icon class="mr-4px" icon="ep:refresh-right" /> Plano de renovação
           </el-button>
+          <el-tooltip
+            content="O resumo do mês passado que o responsável da unidade recebe no dia 1 (Configurações de e-mail → Relatório mensal da unidade)"
+            placement="top"
+          >
+            <el-button :loading="testando" @click="testarRelatorio">
+              <Icon class="mr-4px" icon="ep:message" /> Mandar o relatório do mês para mim
+            </el-button>
+          </el-tooltip>
         </div>
       </template>
     </div>
@@ -126,6 +185,9 @@
 <script lang="ts" setup>
 import * as Inv from '@/api/inventario'
 import { rotulo } from '@/api/inventario'
+import * as MonitorApi from '@/api/monitor'
+import { checkPermi } from '@/utils/permission'
+import ContatosUnidade from '@/views/itsm/telefone/ContatosUnidade.vue'
 
 const emit = defineEmits<{
   /** Filtra a lista de ativos nesta unidade, com os filtros dados */
@@ -144,18 +206,80 @@ const DISCOS: Record<string, string> = {
 /** Classe da cor de cada fatia: SSD, SSD + HD e só HD têm cor própria; o resto fica cinza */
 const classe = (d: string) => (['ssd', 'misto', 'hdd'].includes(d) ? d : 'outro')
 const visivel = ref(false)
+/** No celular, a tela toda */
+const largura = computed(() => (window.innerWidth < 700 ? "100%" : "640px"))
 const carregando = ref(false)
 const deptId = ref<number>()
 const unidades = ref<Inv.UnidadeAtivo[]>([])
 const p = ref<Inv.PainelUnidade>()
+/** Operação da unidade, dos outros módulos (Centro de Operações); vazio = sem permissão ou sem dado */
+const op = reactive<{
+  links?: MonitorApi.Link[]
+  chamados?: { abertos: number; sla: number; lista: MonitorApi.Chamado[] }
+}>({})
+/** A unidade em Unidades e endereços (o Centro de Operações e os contatos usam o id dela, não o do departamento) */
+const unidadeMonitorId = computed(() => unidades.value.find((u) => u.deptId === deptId.value)?.id)
+/** Link principal fora: os contatos avisam que o ramal pode não funcionar */
+const linkFora = computed(() => !!op.links?.some((l) => l.papel === 'principal' && l.estado === 'down'))
+const dataHora = (d: number | string) =>
+  new Date(d).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
+
+const carregarOperacao = async () => {
+  op.links = undefined
+  op.chamados = undefined
+  const id = unidadeMonitorId.value
+  if (!id) return
+  // cada bloco é independente: uma falha (ou falta de permissão) não esconde os outros
+  const pedidos: Promise<unknown>[] = []
+  if (checkPermi(['system:monitor-links:query'])) {
+    pedidos.push(
+      MonitorApi.listarLinks({ unidadeId: id })
+        .then((r) => (op.links = r.lista))
+        .catch(() => undefined)
+    )
+  }
+  if (checkPermi(['system:monitor-chamados:query'])) {
+    pedidos.push(
+      MonitorApi.listarChamados({ unidadeId: id, status: 'abertos' })
+        .then(
+          (r) =>
+            (op.chamados = {
+              abertos: r.contagens.abertos ?? r.lista.length,
+              sla: r.contagens.sla ?? 0,
+              lista: r.lista.slice(0, 8)
+            })
+        )
+        .catch(() => undefined)
+    )
+  }
+  await Promise.all(pedidos)
+}
 
 const carregar = async () => {
   if (!deptId.value) return
   carregando.value = true
   try {
-    p.value = await Inv.getPainelUnidade(deptId.value)
+    const [painel] = await Promise.all([Inv.getPainelUnidade(deptId.value), carregarOperacao()])
+    p.value = painel
   } finally {
     carregando.value = false
+  }
+}
+
+const message = useMessage()
+const testando = ref(false)
+const testarRelatorio = async () => {
+  if (!p.value) return
+  testando.value = true
+  try {
+    const n = await Inv.testarRelatorioMensal(p.value.deptId)
+    if (n) message.success('Relatório na fila de e-mail: chega em instantes')
+    else
+      message.warning(
+        'Nada enviado: confira se o e-mail do CO-TI está configurado e ligado e se você tem e-mail cadastrado.'
+      )
+  } finally {
+    testando.value = false
   }
 }
 

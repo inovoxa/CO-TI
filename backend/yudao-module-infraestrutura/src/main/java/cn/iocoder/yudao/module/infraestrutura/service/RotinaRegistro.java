@@ -30,6 +30,7 @@ public class RotinaRegistro {
             Map.entry("AtendimentoJob.limparWebhooks", "Atendimento: limpar webhooks antigos"),
             Map.entry("AlertaInventarioJob.executar", "Inventário: avaliar alertas"),
             Map.entry("SnmpJob.executar", "Inventário: varredura SNMP"),
+            Map.entry("RelatorioMensalJob.enviar", "Inventário: relatório mensal das unidades por e-mail"),
             Map.entry("AutomacaoSlaJob.escalonar", "Chamados: escalonar por SLA"),
             Map.entry("AutomacaoSlaJob.fecharSolucionados", "Chamados: fechar solucionados"),
             Map.entry("SlaAvisoJob.executar", "Chamados: aviso de SLA perto de vencer"),

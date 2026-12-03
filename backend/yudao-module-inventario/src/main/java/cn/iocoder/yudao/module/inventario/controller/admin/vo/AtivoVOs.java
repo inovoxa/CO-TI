@@ -162,6 +162,21 @@ public final class AtivoVOs {
         private List<SoftwareInstalado> softwares = new ArrayList<>();
         private List<ChamadoVinculado> chamados = new ArrayList<>();
         private List<AlertaVOs.Resp> alertas = new ArrayList<>();
+        /** Peças do estoque da GTI instaladas nesta máquina (ou que saíram dela) */
+        private List<PecaEstoque> estoque = new ArrayList<>();
+    }
+
+    @Data
+    public static class PecaEstoque {
+        private LocalDateTime quando;
+        /** retirada (instalada nesta máquina) | devolucao (saiu dela) */
+        private String movimento;
+        private Integer quantidade;
+        private String item;
+        private String tipoItem;
+        private String identificador;
+        private String pessoa;
+        private Long chamadoId;
     }
 
     /** Ligação na rede pelo SNMP dos switches: em que porta o ativo está e, se for switch, o que está em cada porta. */

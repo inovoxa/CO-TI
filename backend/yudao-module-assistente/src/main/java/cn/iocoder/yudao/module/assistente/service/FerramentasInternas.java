@@ -607,6 +607,8 @@ public class FerramentasInternas {
         r.put("substituir", p.getSubstituir());
         r.put("melhorar", Map.of("total", p.getMelhorar(), "trocar_hd_por_ssd", p.getSsd(), "aumentar_memoria", p.getMemoria(),
                 "atualizar_sistema", p.getSistema()));
+        r.put("no_estoque_da_gti", Map.of("computadores", p.getEstoqueComputadores(), "ssd", p.getEstoqueSsd(),
+                "memorias", p.getEstoqueMemoria()));
         r.put("regras", "substituir: até 4 GB de memória, ou sistema sem suporte com menos de 8 GB; melhorar: só HD, menos de 8 GB,"
                 + " sistema sem suporte. Só dados do agente (não considera a idade da máquina).");
         if (deptId == null) {

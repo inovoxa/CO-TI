@@ -34,6 +34,19 @@
             >{{ r.sistema }} atualizar sistema</el-tag
           >
         </div>
+        <div class="mb-10px flex flex-wrap items-center gap-8px text-13px">
+          <span>No estoque da GTI:</span>
+          <el-tag disable-transitions :type="r.estoqueComputadores >= r.substituir ? 'success' : 'info'"
+            >{{ r.estoqueComputadores }} computador(es)</el-tag
+          >
+          <el-tag disable-transitions :type="r.estoqueSsd >= r.ssd ? 'success' : 'info'"
+            >{{ r.estoqueSsd }} SSD(s)</el-tag
+          >
+          <el-tag disable-transitions :type="r.estoqueMemoria >= r.memoria ? 'success' : 'info'"
+            >{{ r.estoqueMemoria }} memória(s)</el-tag
+          >
+          <span v-if="faltam" class="dica">· faltam {{ faltam }}</span>
+        </div>
         <div class="dica mb-8px">
           <b>Substituir</b>: até 4 GB de memória, ou sistema sem suporte com menos de 8 GB (não
           aguenta atualizar). <b>Melhorar</b>: só HD → SSD; menos de 8 GB → mais memória; sistema
@@ -116,6 +129,18 @@ const r = ref<Inv.Renovacao>()
 const unidadeAberta = ref<string>()
 const acao = ref('')
 
+/** O que falta comprar, além do que já está no estoque */
+const faltam = computed(() => {
+  if (!r.value) return ''
+  const f: string[] = []
+  const c = r.value.substituir - r.value.estoqueComputadores
+  const s = r.value.ssd - r.value.estoqueSsd
+  const m = r.value.memoria - r.value.estoqueMemoria
+  if (c > 0) f.push(`${c} computador(es)`)
+  if (s > 0) f.push(`${s} SSD(s)`)
+  if (m > 0) f.push(`${m} memória(s)`)
+  return f.join(', ')
+})
 const maquinas = computed(() =>
   (r.value?.maquinas ?? []).filter(
     (m) => (!unidadeAberta.value || m.unidade === unidadeAberta.value) && (!acao.value || m.acao === acao.value)

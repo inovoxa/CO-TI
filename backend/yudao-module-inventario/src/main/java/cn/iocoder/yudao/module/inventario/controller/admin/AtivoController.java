@@ -56,6 +56,8 @@ public class AtivoController {
     private RenovacaoInventarioService renovacaoInventarioService;
     @Resource
     private PainelUnidadeService painelUnidadeService;
+    @Resource
+    private cn.iocoder.yudao.module.inventario.service.RelatorioMensalUnidadeService relatorioMensalUnidadeService;
 
     @Resource
     private org.springframework.jdbc.core.JdbcTemplate jdbcTemplate;
@@ -113,6 +115,13 @@ public class AtivoController {
     @PreAuthorize("@ss.hasPermission('inventario:ativo:query')")
     public CommonResult<PainelUnidadeService.Painel> painelUnidade(@RequestParam Long deptId) {
         return success(painelUnidadeService.painel(deptId));
+    }
+
+    @PostMapping("/relatorio-mensal/testar")
+    @Operation(summary = "Manda para quem pediu o relatório mensal de uma unidade (o mês anterior), para conferir o e-mail")
+    @PreAuthorize("@ss.hasPermission('inventario:ativo:query')")
+    public CommonResult<Integer> testarRelatorioMensal(@RequestParam Long deptId) {
+        return success(relatorioMensalUnidadeService.testar(deptId, getLoginUserId()));
     }
 
     @GetMapping("/inconsistencias")

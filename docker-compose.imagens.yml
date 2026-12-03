@@ -121,6 +121,8 @@ services:
       - arquivos:/app/arquivos
       - segredos:/run/segredos:ro
       - importacao:/importacao:ro
+      # só leitura: a tela de Infraestrutura mostra o último backup e avisa se ele falhar ou atrasar
+      - backups:/backups:ro
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }

@@ -31,6 +31,8 @@ public class RenovacaoInventarioService {
     private UnidadeRedeService unidadeRedeService;
     @Resource
     private AuditoriaService auditoriaService;
+    @Resource
+    private org.springframework.jdbc.core.JdbcTemplate jdbcTemplate;
 
     /** substituir | melhorar | ok, e o que fazer */
     public record Avaliacao(String acao, List<String> motivos, boolean ssd, boolean memoria, boolean sistema) {
@@ -70,6 +72,10 @@ public class RenovacaoInventarioService {
         private List<Unidade> porUnidade = new ArrayList<>();
         private List<Maquina> maquinas = new ArrayList<>();
         private boolean cortado;
+        /** No estoque da GTI, prontos para usar: SSDs, memórias (peças) e computadores */
+        private long estoqueSsd;
+        private long estoqueMemoria;
+        private long estoqueComputadores;
     }
 
     /**
@@ -171,7 +177,30 @@ public class RenovacaoInventarioService {
                 .thenComparing(Maquina::getUnidade).thenComparing(m -> m.getNome().toLowerCase(Locale.ROOT)));
         r.setCortado(maquinas.size() > LIMITE_MAQUINAS);
         r.getMaquinas().addAll(maquinas.stream().limit(LIMITE_MAQUINAS).toList());
+        estoque(r);
         return r;
+    }
+
+    /**
+     * O que o estoque da GTI tem para a renovação, pelos tipos padrão (HD/SSD, Memória, Computador): SSD é o item de
+     * HD/SSD com "SSD" na descrição; memória conta o saldo (controle por quantidade).
+     */
+    void estoque(Resultado r) {
+        try {
+            jdbcTemplate.query("""
+                    SELECT count(*) FILTER (WHERE lower(t.nome) LIKE 'hd%' AND i.descricao ILIKE '%ssd%' AND i.situacao = 'disponivel') AS ssd,
+                           coalesce(sum(i.quantidade) FILTER (WHERE lower(t.nome) LIKE 'mem%' AND i.situacao <> 'baixado'), 0) AS memoria,
+                           count(*) FILTER (WHERE lower(t.nome) LIKE 'computador%' AND i.situacao = 'disponivel') AS computadores
+                    FROM itsm.estoque_item i JOIN itsm.estoque_tipo t ON t.id = i.tipo_id AND t.deleted = 0
+                    WHERE i.deleted = 0
+                    """, (org.springframework.jdbc.core.RowCallbackHandler) rs -> {
+                r.setEstoqueSsd(rs.getLong("ssd"));
+                r.setEstoqueMemoria(rs.getLong("memoria"));
+                r.setEstoqueComputadores(rs.getLong("computadores"));
+            });
+        } catch (RuntimeException e) {
+            // sem o estoque (ou sem acesso a ele) o plano continua valendo
+        }
     }
 
     static final Map<String, String> DISCOS = Map.of("ssd", "SSD", "hdd", "HD", "misto", "SSD + HD", "desconhecido", "Não identificado");

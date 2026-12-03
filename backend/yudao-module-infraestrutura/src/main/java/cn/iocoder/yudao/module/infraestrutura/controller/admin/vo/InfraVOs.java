@@ -27,6 +27,17 @@ public final class InfraVOs {
                          long execucoes, long falhas, LocalDateTime ultimaFalha) {
     }
 
+    /**
+     * Situação do backup (lida da pasta que o container de backup grava).
+     *
+     * @param situacao ok | atrasado | falhou | sem_pasta
+     * @param arquivos quantos backups do banco estão guardados
+     */
+    public record Backup(String situacao, String mensagem, LocalDateTime ultimo, Long bytesBanco, Long bytesAnexos,
+                         LocalDateTime falhaEm, String erro, int arquivos, long totalBytes, LocalDateTime maisAntigo,
+                         String hora, Integer dias) {
+    }
+
     /** @param senha vazia mantém a senha salva da conta de serviço */
     @Data
     public static class SalvarAd {

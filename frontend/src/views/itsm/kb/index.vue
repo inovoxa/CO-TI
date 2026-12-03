@@ -20,6 +20,9 @@
         <el-button type="primary" @click="editar()"
           ><Icon class="mr-4px" icon="ep:plus" /> Novo artigo</el-button
         >
+        <el-button @click="sugestoesRef?.abrir()"
+          ><Icon class="mr-4px" icon="ep:magic-stick" /> Sugestões dos chamados</el-button
+        >
       </template>
     </div>
   </ContentWrap>
@@ -273,6 +276,12 @@
       <el-button @click="cat.visivel = false">Cancelar</el-button>
     </template>
   </Dialog>
+  <SugestoesDosChamados
+    v-if="escreve"
+    ref="sugestoesRef"
+    @abrir="abrir"
+    @gerado="abrirRascunho"
+  />
 </template>
 
 <script lang="ts" setup>
@@ -280,6 +289,7 @@ import { formatDate } from '@/utils/formatTime'
 import { handleTree } from '@/utils/tree'
 import { checkPermi } from '@/utils/permission'
 import * as ItsmApi from '@/api/itsm'
+import SugestoesDosChamados from './SugestoesDosChamados.vue'
 
 defineOptions({ name: 'ItsmKb' })
 const message = useMessage()
@@ -342,6 +352,14 @@ const leitura = reactive({ visivel: false, artigo: undefined as ItsmApi.KbArtigo
 const abrir = async (id: number) => {
   leitura.artigo = await ItsmApi.lerKb(id)
   leitura.visivel = true
+}
+// ---------- sugestões dos chamados (rascunho escrito pela IA) ----------
+const sugestoesRef = ref<InstanceType<typeof SugestoesDosChamados>>()
+/** O rascunho gerado abre direto na edição, para revisar e publicar */
+const abrirRascunho = async (id: number) => {
+  filtro.value = 'rascunhos'
+  await buscar()
+  editar(await ItsmApi.lerKb(id, false))
 }
 const votar = async (util: boolean) => {
   await ItsmApi.votarKb(leitura.artigo!.id!, util)

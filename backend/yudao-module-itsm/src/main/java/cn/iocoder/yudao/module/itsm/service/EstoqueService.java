@@ -46,6 +46,8 @@ public class EstoqueService {
     private ChamadoMapper chamadoMapper;
     @Resource
     private PessoasDoContato pessoas;
+    @Resource
+    private org.springframework.jdbc.core.JdbcTemplate jdbcTemplate;
 
     // ------------------------------------------------------------------ tipos
 
@@ -187,6 +189,9 @@ public class EstoqueService {
         if (req.getChamadoId() != null && chamadoMapper.selectById(req.getChamadoId()) == null) {
             throw exception(ESTOQUE_INVALIDO, "Chamado não encontrado");
         }
+        if (req.getAtivoId() != null && nomesAtivos(List.of(req.getAtivoId())).isEmpty()) {
+            throw exception(ESTOQUE_INVALIDO, "Máquina não encontrada no inventário");
+        }
         String controle = obterTipo(i.getTipoId()).getControle();
         String pessoa = vazioNulo(req.getPessoa());
         Long pessoaId = req.getPessoaId();
@@ -222,7 +227,7 @@ public class EstoqueService {
         }
         itemMapper.update(null, u);
         registrar(i.getId(), movimento, req.getQuantidade(), quem, quemId, vazioNulo(req.getDestino()), vazioNulo(req.getMotivo()),
-                userId, req.getChamadoId());
+                userId, req.getChamadoId(), req.getAtivoId());
     }
 
     /** Itens em uso com cada um destes usuários (só quem tem algum), para a ficha e o aviso ao desativar. */
@@ -273,11 +278,14 @@ public class EstoqueService {
         Map<Long, EstoqueTipoDO> tipos = mapaTipos();
         Map<Long, AdminUserRespDTO> pessoas = adminUserApi.getUserMap(l.stream().map(EstoqueMovimentoDO::getUserId)
                 .filter(Objects::nonNull).collect(Collectors.toSet()));
+        Map<Long, String> ativos = nomesAtivos(l.stream().map(EstoqueMovimentoDO::getAtivoId).filter(Objects::nonNull).collect(Collectors.toSet()));
         return l.stream().map(m -> {
             EstoqueVOs.MovimentoResp r = new EstoqueVOs.MovimentoResp();
             r.setId(m.getId());
             r.setItemId(m.getItemId());
             r.setChamadoId(m.getChamadoId());
+            r.setAtivoId(m.getAtivoId());
+            r.setAtivoNome(m.getAtivoId() == null ? null : ativos.getOrDefault(m.getAtivoId(), "#" + m.getAtivoId()));
             EstoqueItemDO i = itens.get(m.getItemId());
             if (i != null) {
                 r.setItem(i.getDescricao());
@@ -332,8 +340,28 @@ public class EstoqueService {
 
     private void registrar(Long itemId, String tipo, int quantidade, String pessoa, Long pessoaId, String destino, String motivo,
                            Long userId, Long chamadoId) {
+        registrar(itemId, tipo, quantidade, pessoa, pessoaId, destino, motivo, userId, chamadoId, null);
+    }
+
+    private void registrar(Long itemId, String tipo, int quantidade, String pessoa, Long pessoaId, String destino, String motivo,
+                           Long userId, Long chamadoId, Long ativoId) {
         movimentoMapper.insert(EstoqueMovimentoDO.builder().itemId(itemId).tipo(tipo).quantidade(quantidade).pessoa(pessoa).pessoaId(pessoaId)
-                .destino(destino).motivo(motivo).chamadoId(chamadoId).userId(userId).quando(LocalDateTime.now()).build());
+                .destino(destino).motivo(motivo).chamadoId(chamadoId).ativoId(ativoId).userId(userId).quando(LocalDateTime.now()).build());
+    }
+
+    /**
+     * Nome das máquinas do inventário (cmdb.ativo). O Service Desk não depende do módulo do inventário (é o inventário que
+     * depende dele): a consulta vai direto à tabela.
+     */
+    private Map<Long, String> nomesAtivos(Collection<Long> ids) {
+        Map<Long, String> m = new HashMap<>();
+        if (ids.isEmpty()) {
+            return m;
+        }
+        jdbcTemplate.query("SELECT id, nome FROM cmdb.ativo WHERE deleted = 0 AND id = ANY (?)",
+                ps -> ps.setArray(1, ps.getConnection().createArrayOf("bigint", ids.toArray())),
+                (org.springframework.jdbc.core.RowCallbackHandler) rs -> m.put(rs.getLong("id"), rs.getString("nome")));
+        return m;
     }
 
     private EstoqueTipoDO obterTipo(Long id) {

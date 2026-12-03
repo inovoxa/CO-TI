@@ -39,7 +39,8 @@ import static cn.iocoder.yudao.module.atendimento.enums.ErrorCodeConstants.*;
 public class IaService {
 
     private static final Duration LIMITE = Duration.ofSeconds(90);
-    private static final Set<String> COPILOTO = Set.of("sugerir", "resumir", "reescrever");
+    /** Usos do técnico (provedor do copiloto); "artigo" = rascunho da base de conhecimento a partir de chamados resolvidos */
+    private static final Set<String> COPILOTO = Set.of("sugerir", "resumir", "reescrever", "artigo");
     public static final String INTERNO = "interno";
 
     @Resource

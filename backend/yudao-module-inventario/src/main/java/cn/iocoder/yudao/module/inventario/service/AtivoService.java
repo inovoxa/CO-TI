@@ -314,7 +314,30 @@ public class AtivoService {
         }
         d.getSoftwares().sort(Comparator.comparing(s -> s.getNome().toLowerCase(Locale.ROOT)));
         d.setChamados(chamadosDoAtivo(id));
+        d.setEstoque(pecasDoEstoque(id));
         return d;
+    }
+
+    /** Movimentos do estoque da GTI ligados a esta máquina (peça instalada ou retirada dela). */
+    List<AtivoVOs.PecaEstoque> pecasDoEstoque(Long ativoId) {
+        return jdbcTemplate.query("""
+                SELECT m.quando, m.tipo, m.quantidade, i.descricao, t.nome AS tipo_item, i.identificador, m.pessoa, m.chamado_id
+                FROM itsm.estoque_movimento m JOIN itsm.estoque_item i ON i.id = m.item_id
+                LEFT JOIN itsm.estoque_tipo t ON t.id = i.tipo_id
+                WHERE m.deleted = 0 AND m.ativo_id = ? ORDER BY m.quando DESC LIMIT 50
+                """, (rs, n) -> {
+            AtivoVOs.PecaEstoque p = new AtivoVOs.PecaEstoque();
+            p.setQuando(rs.getTimestamp("quando").toLocalDateTime());
+            p.setMovimento(rs.getString("tipo"));
+            p.setQuantidade(rs.getInt("quantidade"));
+            p.setItem(rs.getString("descricao"));
+            p.setTipoItem(rs.getString("tipo_item"));
+            p.setIdentificador(rs.getString("identificador"));
+            p.setPessoa(rs.getString("pessoa"));
+            long c = rs.getLong("chamado_id");
+            p.setChamadoId(rs.wasNull() ? null : c);
+            return p;
+        }, ativoId);
     }
 
     public PageResult<AtivoVOs.Historico> historico(Long id, PageParam pagina) {

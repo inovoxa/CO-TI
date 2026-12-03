@@ -130,6 +130,8 @@ public final class EstoqueVOs {
         @Size(max = 500)
         private String motivo;
         private Long chamadoId;
+        /** Máquina do inventário em que a peça foi instalada (ou de que saiu) */
+        private Long ativoId;
     }
 
     @Data
@@ -143,6 +145,9 @@ public final class EstoqueVOs {
         private String patrimonio;
         private String tipoItem;
         private Long chamadoId;
+        /** Máquina do inventário (instalada nela ou saiu dela) */
+        private Long ativoId;
+        private String ativoNome;
         private String tipo;
         private Integer quantidade;
         private String pessoa;

@@ -305,6 +305,27 @@
       <el-form-item label="Número do chamado (opcional)">
         <el-input-number v-model="mov.chamadoId" :controls="false" :min="1" class="!w-160px" />
       </el-form-item>
+      <el-form-item
+        v-if="veInventario && (mov.tipo === 'retirada' || mov.tipo === 'devolucao')"
+        :label="mov.tipo === 'retirada' ? 'Instalado na máquina (opcional)' : 'Saiu da máquina (opcional)'"
+      >
+        <el-select
+          v-model="mov.ativoId"
+          :loading="maquinas.carregando"
+          :remote-method="buscarMaquinas"
+          class="!w-full"
+          clearable
+          filterable
+          placeholder="Nome, patrimônio ou série"
+          remote
+        >
+          <el-option v-for="a in maquinas.lista" :key="a.id" :label="rotuloMaquina(a)" :value="a.id" />
+        </el-select>
+        <div class="text-12px text-[var(--el-text-color-secondary)]">
+          Memória ou disco: com a máquina informada, a troca aparece na ficha do ativo e não vira alerta de peça
+          retirada.
+        </div>
+      </el-form-item>
     </el-form>
     <template #footer>
       <el-button :loading="salvando" type="primary" @click="confirmarMovimento"
@@ -332,6 +353,7 @@
       <el-table-column label="Chamado" width="95">
         <template #default="{ row }">{{ row.chamadoId ? `#${row.chamadoId}` : '' }}</template>
       </el-table-column>
+      <el-table-column label="Máquina" min-width="130" prop="ativoNome" show-overflow-tooltip />
       <el-table-column label="Registrado por" prop="registradoPor" width="130" />
       <el-table-column fixed="right" label="" width="70">
         <template #default="{ row }">
@@ -377,6 +399,8 @@ import UsuarioSelect from '@/components/UsuarioSelect/index.vue'
 import { garantirUsuarios } from '@/hooks/web/useUsuarios'
 import { imprimirHtml, termoHtml, relatorioHtml } from './impressao'
 import CampoPessoa from './CampoPessoa.vue'
+import * as Inv from '@/api/inventario'
+import { checkPermi } from '@/utils/permission'
 
 /** Estoque da GTI: situação e saldo só mudam por movimento, que fica no histórico do item. */
 defineOptions({ name: 'ItsmEstoque' })
@@ -500,6 +524,8 @@ const mov = reactive<{
   destino: string
   motivo: string
   chamadoId?: number
+  /** Máquina do inventário (instalada nela ou saiu dela) */
+  ativoId?: number
   /** De onde veio o nome já preenchido */
   sugestao?: string
 }>({ visivel: false, tipo: 'retirada', quantidade: 1, pessoa: '', destino: '', motivo: '' })
@@ -519,8 +545,10 @@ const abrirMovimento = (i: Api.Item, tipoMov: string) => {
     destino: '',
     motivo: '',
     chamadoId: undefined,
+    ativoId: undefined,
     sugestao: undefined
   })
+  maquinas.lista = []
   // devolução de item por quantidade: já sugere quem fez a última retirada
   if (tipoMov === 'devolucao' && i.controle === 'quantidade') sugerirQuemRetirou(i)
 }
@@ -534,6 +562,31 @@ const sugerirQuemRetirou = async (i: Api.Item) => {
     sugestao: `Sugerido: quem fez a última retirada (${dataHora(r.quando)}). Troque se for outra pessoa.`
   })
 }
+// máquina do inventário em que a peça foi instalada: só para quem vê o inventário
+const veInventario = checkPermi(['inventario:ativo:query'])
+const maquinas = reactive<{ carregando: boolean; lista: Inv.Ativo[] }>({ carregando: false, lista: [] })
+const rotuloMaquina = (a: Inv.Ativo) =>
+  [a.nome, a.patrimonio && `patrimônio ${a.patrimonio}`, a.usuarioNome || a.usuarioLogin].filter(Boolean).join(' · ')
+const buscarMaquinas = async (busca: string) => {
+  if (!busca?.trim()) return
+  maquinas.carregando = true
+  try {
+    const r = await Inv.getAtivos({ busca: busca.trim(), pageNo: 1, pageSize: 20, situacao: 'nao_baixado' })
+    maquinas.lista = r.list
+  } finally {
+    maquinas.carregando = false
+  }
+}
+// escolhida a pessoa, já oferece as máquinas dela (e marca, se for uma só)
+watch(
+  () => mov.pessoaId,
+  async (id) => {
+    if (!veInventario || !id || !mov.visivel || mov.tipo !== 'retirada') return
+    const l = await Inv.getAtivosDoUsuario(id).catch(() => [] as Inv.Ativo[])
+    maquinas.lista = l
+    if (l.length === 1 && !mov.ativoId) mov.ativoId = l[0].id
+  }
+)
 const confirmarMovimento = async () => {
   salvando.value = true
   try {
@@ -545,7 +598,8 @@ const confirmarMovimento = async () => {
       pessoaId: mov.pessoaId,
       destino: mov.destino,
       motivo: mov.motivo,
-      chamadoId: mov.chamadoId
+      chamadoId: mov.chamadoId,
+      ativoId: mov.ativoId
     })
     mov.visivel = false
     message.success('Movimento registrado')

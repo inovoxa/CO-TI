@@ -17,6 +17,8 @@ public class CapacidadeJob {
     private CapacidadeService capacidadeService;
     @Resource
     private ExecucaoUnica execucaoUnica;
+    @Resource
+    private BackupService backupService;
 
     @Scheduled(cron = "${coti.infra.capacidade-cron:0 13 * * * *}")
     public void medir() {
@@ -26,6 +28,11 @@ public class CapacidadeJob {
                 capacidadeService.conferirDisco();
             } catch (RuntimeException e) {
                 log.error("[medir][falha ao medir a capacidade]", e);
+            }
+            try {
+                backupService.conferir();
+            } catch (RuntimeException e) {
+                log.error("[medir][falha ao conferir o backup]", e);
             }
         });
     }

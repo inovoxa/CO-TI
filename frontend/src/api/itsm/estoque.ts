@@ -49,6 +49,9 @@ export interface Movimento {
   patrimonio?: string
   tipoItem?: string
   chamadoId?: number
+  /** Máquina do inventário em que a peça foi instalada (ou de que saiu) */
+  ativoId?: number
+  ativoNome?: string
   registradoPor?: string
   quando: string
 }
@@ -97,6 +100,7 @@ export const movimentar = (data: {
   destino?: string
   motivo?: string
   chamadoId?: number
+  ativoId?: number
 }) => request.post({ url: '/itsm/estoque/movimentar', data })
 export const getDoChamado = (chamadoId: number): Promise<Movimento[]> =>
   request.get({ url: '/itsm/estoque/do-chamado', params: { chamadoId } })

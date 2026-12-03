@@ -89,6 +89,17 @@ export interface Detalhe {
   componentes: Componente[]
   softwares: SoftwareInstalado[]
   chamados: ChamadoVinculado[]
+  /** Peças do estoque da GTI instaladas nesta máquina (ou que saíram dela) */
+  estoque?: {
+    quando: string
+    movimento: string
+    quantidade: number
+    item: string
+    tipoItem?: string
+    identificador?: string
+    pessoa?: string
+    chamadoId?: number
+  }[]
   alertas: Alerta[]
 }
 
@@ -732,6 +743,9 @@ export interface PainelUnidade {
   renovacaoMelhorar: number
   movimentacoes30Dias: number
 }
+/** Manda para quem pediu o relatório mensal da unidade (o mês anterior); devolve quantos e-mails entraram na fila */
+export const testarRelatorioMensal = (deptId: number): Promise<number> =>
+  request.post({ url: '/inventario/ativo/relatorio-mensal/testar', params: { deptId } })
 export const getPainelUnidade = (deptId: number): Promise<PainelUnidade> =>
   request.get({ url: '/inventario/ativo/painel-unidade', params: { deptId } })
 
@@ -767,6 +781,10 @@ export interface Renovacao {
   porUnidade: RenovacaoUnidade[]
   maquinas: RenovacaoMaquina[]
   cortado: boolean
+  /** No estoque da GTI, prontos para usar */
+  estoqueSsd: number
+  estoqueMemoria: number
+  estoqueComputadores: number
 }
 export const getRenovacao = (deptId?: number): Promise<Renovacao> =>
   request.get({ url: '/inventario/ativo/renovacao', params: { deptId } })

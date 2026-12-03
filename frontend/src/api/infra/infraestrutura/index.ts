@@ -53,6 +53,23 @@ export const salvarRetencao = (chave: string, valor: number) =>
   request.put({ url: '/infraestrutura/retencao', data: { chave, valor } })
 export const getRotinas = (): Promise<Rotina[]> => request.get({ url: '/infraestrutura/rotinas' })
 
+/** Situação do backup: ok | atrasado | falhou | sem_pasta */
+export interface Backup {
+  situacao: string
+  mensagem: string
+  ultimo?: string
+  bytesBanco?: number
+  bytesAnexos?: number
+  falhaEm?: string
+  erro?: string
+  arquivos: number
+  totalBytes: number
+  maisAntigo?: string
+  hora?: string
+  dias?: number
+}
+export const getBackup = (): Promise<Backup> => request.get({ url: '/infraestrutura/backup' })
+
 // ------------------------------------------------------------------ Diretório LDAP (AD)
 
 export interface DadosAd {

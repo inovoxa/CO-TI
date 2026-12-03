@@ -229,12 +229,26 @@ public class NotificacaoEmailService {
     /** Como {@link #avisar(String, Collection, Map, String)}, também para endereços avulsos (ex.: canal de aviso do monitoramento). */
     @DataPermission(enable = false)
     public int avisar(String evento, Collection<Long> pessoas, Collection<String> enderecos, Map<String, String> valores, String linkRelativo) {
+        return avisar(evento, pessoas, enderecos, valores, linkRelativo, false);
+    }
+
+    /**
+     * Um exemplo do aviso para quem pediu, mesmo com o modelo desligado: para conferir o e-mail antes de ligar o envio
+     * (ex.: relatório mensal da unidade). O e-mail do CO-TI continua precisando estar configurado e ligado.
+     */
+    @DataPermission(enable = false)
+    public int avisarTeste(String evento, Long pessoa, Map<String, String> valores, String linkRelativo) {
+        return avisar(evento, List.of(pessoa), List.of(), valores, linkRelativo, true);
+    }
+
+    private int avisar(String evento, Collection<Long> pessoas, Collection<String> enderecos, Map<String, String> valores, String linkRelativo,
+                       boolean mesmoDesligado) {
         EmailConfigDO cfg = emailConfigMapper.selectById(EmailConfigDO.UNICA);
         if (cfg == null || !Boolean.TRUE.equals(cfg.getAtivo()) || cfg.getRemetenteEmail() == null || (pessoas.isEmpty() && enderecos.isEmpty())) {
             return 0;
         }
         EmailEventoDO modelo = emailEventoMapper.selectById(evento);
-        if (modelo == null || !Boolean.TRUE.equals(modelo.getAtivo())) {
+        if (modelo == null || (!mesmoDesligado && !Boolean.TRUE.equals(modelo.getAtivo()))) {
             return 0;
         }
         Map<String, String> para = new LinkedHashMap<>();

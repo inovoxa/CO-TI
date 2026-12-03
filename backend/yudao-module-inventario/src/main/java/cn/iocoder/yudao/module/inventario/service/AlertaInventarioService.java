@@ -307,6 +307,12 @@ public class AlertaInventarioService {
         return l;
     }
 
+    /**
+     * Movimento do estoque ligado à máquina até estes dias antes da redução também a explica: a peça costuma ser
+     * registrada no estoque antes de o agente da máquina mandar o próximo inventário.
+     */
+    static final int DIAS_ANTES_DA_TROCA = 3;
+
     /** Campos do histórico que, ao diminuir, indicam peça retirada: o nome para o texto do alerta. */
     private static final Map<String, String> PECAS = Map.of("memoria_mb", "Memória", "disco_total_mb", "Disco");
 
@@ -321,6 +327,12 @@ public class AlertaInventarioService {
         if (porId.isEmpty()) {
             return l;
         }
+        // troca registrada no estoque da GTI (peça instalada ou retirada desta máquina): a redução está explicada
+        Map<Long, LocalDateTime> estoque = new HashMap<>();
+        jdbcTemplate.query("SELECT ativo_id, max(quando) AS quando FROM itsm.estoque_movimento WHERE deleted = 0 AND ativo_id IS NOT NULL"
+                        + " AND quando >= ? GROUP BY ativo_id",
+                (org.springframework.jdbc.core.RowCallbackHandler) rs -> estoque.put(rs.getLong("ativo_id"),
+                        rs.getTimestamp("quando").toLocalDateTime()), Timestamp.valueOf(desde.minusDays(DIAS_ANTES_DA_TROCA)));
         jdbcTemplate.query("""
                 SELECT ativo_id, campo, max(antes::bigint) AS antes, max(quando) AS quando FROM cmdb.historico
                 WHERE deleted = 0 AND tipo = 'campo' AND campo IN ('memoria_mb', 'disco_total_mb') AND quando >= ?
@@ -338,9 +350,14 @@ public class AlertaInventarioService {
                 return;   // voltou, ou a diferença é pequena demais para ser uma peça
             }
             LocalDateTime quando = rs.getTimestamp("quando").toLocalDateTime();
+            LocalDateTime troca = estoque.get(a.getId());
+            if (troca != null && !troca.isBefore(quando.minusDays(DIAS_ANTES_DA_TROCA))) {
+                return;   // a peça saiu ou entrou pelo estoque, com registro: não é retirada sem controle
+            }
             l.add(new Achado("ativo", a.getId(), PECAS.get(campo) + " diminuiu: " + a.getNome() + " (" + gbTexto(antes) + " → "
                     + gbTexto(hoje.longValue()) + ")", "Mudança vista pelo agente em " + quando(quando)
-                    + ". Confira se a peça foi trocada com registro; o alerta se encerra quando o valor voltar ou após o prazo da regra.",
+                    + ". Se foi uma troca, registre-a no Estoque informando esta máquina e o alerta se encerra; ele também se encerra"
+                    + " quando o valor voltar ou após o prazo da regra.",
                     a.getDeptId()));
         }, Timestamp.valueOf(desde));
         return l;

@@ -711,6 +711,22 @@ export const buscarKb = (
   request.get({ url: '/itsm/kb/buscar', params: { ...params, gestao } })
 export const sugestoesKb = (texto: string): Promise<KbResumo[]> =>
   request.get({ url: '/itsm/kb/sugestoes', params: { texto } })
+/** Problema que se repete nos chamados resolvidos (sugestão de artigo) */
+export interface GrupoChamados {
+  chave: string
+  exemplo: string
+  categoria: string
+  quantidade: number
+  ultimo?: string
+  chamados: number[]
+  artigoId?: number
+  artigoTitulo?: string
+}
+export const sugestoesKbDosChamados = (): Promise<GrupoChamados[]> =>
+  request.get({ url: '/assistente/kb-chamados/sugestoes' })
+/** Rascunho escrito pela IA a partir dos chamados (não publicado); devolve o id do artigo */
+export const gerarKbDosChamados = (chamados: number[]): Promise<number> =>
+  request.post({ url: '/assistente/kb-chamados/gerar', data: { chamados } })
 export const lerKb = (id: number, contar = true): Promise<KbArtigo> =>
   request.get({ url: '/itsm/kb/get', params: { id, contar } })
 export const votarKb = (artigoId: number, util: boolean) =>
