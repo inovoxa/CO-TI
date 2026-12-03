@@ -151,15 +151,17 @@ public class AtivoController {
     @GetMapping("/inconsistencias")
     @Operation(summary = "Unidade e usuário que não batem com as regras (faixa do IP; login do agente)")
     @PreAuthorize("@ss.hasPermission('inventario:ativo:query')")
-    public CommonResult<cn.iocoder.yudao.module.inventario.service.ConsistenciaInventarioService.Resultado> inconsistencias() {
-        return success(consistenciaService.verificar());
+    public CommonResult<cn.iocoder.yudao.module.inventario.service.ConsistenciaInventarioService.Resultado> inconsistencias(
+            @RequestParam(value = "tipo", required = false) String tipo) {
+        return success(consistenciaService.verificar(tipo));
     }
 
     @PostMapping("/inconsistencias/corrigir")
     @Operation(summary = "Corrigir unidade e/ou usuário pelas regras (fica no histórico de cada ativo)")
     @PreAuthorize("@ss.hasPermission('inventario:ativo:update')")
-    public CommonResult<Map<String, Integer>> corrigir(@RequestParam(value = "tipos", required = false) List<String> tipos) {
-        return success(consistenciaService.corrigir(tipos, getLoginUserId()));
+    public CommonResult<Map<String, Integer>> corrigir(@RequestParam(value = "tipos", required = false) List<String> tipos,
+                                                       @RequestParam(value = "tipo", required = false) String tipo) {
+        return success(consistenciaService.corrigir(tipos, tipo, getLoginUserId()));
     }
 
     @GetMapping("/page")

@@ -1,18 +1,33 @@
-<!-- Ativos cuja unidade ou usuário não batem com as regras (faixa de IP da unidade; login do agente), e a correção. -->
+<!-- Ativos cuja unidade ou usuário não batem com as regras (faixa de IP da unidade; login do agente), e a correção.
+     Com a prop tipo (ex.: telefone) só olha os ativos daquele tipo. -->
 <template>
-  <Dialog v-model="visivel" title="Inconsistências do inventário" width="980px">
+  <Dialog
+    v-model="visivel"
+    :title="telefone ? 'Inconsistências dos telefones' : 'Inconsistências do inventário'"
+    width="980px"
+  >
     <div v-loading="carregando">
       <template v-if="r">
         <div class="mb-10px flex flex-wrap gap-8px">
-          <el-tag disable-transitions type="info">{{ r.ativos }} ativos verificados</el-tag>
+          <el-tag disable-transitions type="info"
+            >{{ r.ativos }} {{ telefone ? 'telefones' : 'ativos' }} verificados</el-tag
+          >
           <el-tag :type="r.unidadeErrada ? 'warning' : 'success'" disable-transitions>
             {{ r.unidadeErrada }} com unidade diferente da faixa de IP
           </el-tag>
-          <el-tag :type="r.usuarioErrado ? 'warning' : 'success'" disable-transitions>
+          <el-tag
+            v-if="!telefone"
+            :type="r.usuarioErrado ? 'warning' : 'success'"
+            disable-transitions
+          >
             {{ r.usuarioErrado }} com usuário diferente do login
           </el-tag>
           <el-tag disable-transitions type="info">{{ r.semFaixa }} sem nenhum IP numa faixa</el-tag>
-          <el-tag :type="r.semPatrimonio ? 'warning' : 'success'" disable-transitions>
+          <el-tag
+            v-if="!telefone"
+            :type="r.semPatrimonio ? 'warning' : 'success'"
+            disable-transitions
+          >
             {{ r.semPatrimonio ?? 0 }} computador(es) em uso sem patrimônio
           </el-tag>
           <el-tag
@@ -24,8 +39,10 @@
         </div>
         <div class="dica mb-10px">
           Unidade = a escolhida à mão; senão a da faixa de IP da unidade (Monitoramento → Unidades e
-          endereços) do primeiro IP da máquina que cai numa faixa; senão nenhuma. Usuário = a pessoa
-          do portal dona do login que o agente informou.
+          endereços) do primeiro IP da máquina que cai numa faixa; senão nenhuma.
+          <template v-if="!telefone">
+            Usuário = a pessoa do portal dona do login que o agente informou.</template
+          >
         </div>
         <el-table :data="r.itens" max-height="380" size="small">
           <el-table-column label="Ativo" min-width="150" prop="nome" show-overflow-tooltip />
@@ -138,6 +155,7 @@
         >Corrigir unidades ({{ r?.unidadeErrada ?? 0 }})</el-button
       >
       <el-button
+        v-if="!telefone"
         v-hasPermi="['inventario:ativo:update']"
         :disabled="!r || !r.usuarioErrado"
         :loading="corrigindo"
@@ -151,6 +169,8 @@
 <script lang="ts" setup>
 import * as Inv from '@/api/inventario'
 
+const props = defineProps<{ tipo?: string }>()
+const telefone = computed(() => props.tipo === 'telefone')
 const emit = defineEmits<{ corrigido: [] }>()
 const message = useMessage()
 const visivel = ref(false)
@@ -161,7 +181,7 @@ const r = ref<Inv.Inconsistencias>()
 const carregar = async () => {
   carregando.value = true
   try {
-    r.value = await Inv.getInconsistencias()
+    r.value = await Inv.getInconsistencias(props.tipo)
   } finally {
     carregando.value = false
   }
@@ -179,7 +199,7 @@ const corrigir = async (tipos: string[]) => {
   )
   corrigindo.value = true
   try {
-    const x = await Inv.corrigirInconsistencias(tipos)
+    const x = await Inv.corrigirInconsistencias(tipos, props.tipo)
     message.success(`${(x.unidade ?? 0) + (x.usuario ?? 0)} ativo(s) corrigido(s)`)
     emit('corrigido')
     await carregar()

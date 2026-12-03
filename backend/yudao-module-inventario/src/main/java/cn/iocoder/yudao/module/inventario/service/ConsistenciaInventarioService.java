@@ -83,8 +83,13 @@ public class ConsistenciaInventarioService {
     }
 
     public Resultado verificar() {
+        return verificar(null);
+    }
+
+    /** @param tipo só os ativos deste tipo (ex.: telefone, na tela Telefones); nulo = todos */
+    public Resultado verificar(String tipo) {
         Resultado r = new Resultado();
-        List<Correcao> l = calcular(r);
+        List<Correcao> l = calcular(r, tipo);
         l.stream().limit(LISTA_MAXIMA).forEach(c -> r.getItens().add(c.item()));
         return r;
     }
@@ -95,12 +100,17 @@ public class ConsistenciaInventarioService {
      * @param tipos unidade e/ou usuario; vazio = os dois
      * @return quantos ativos mudaram, por tipo
      */
-    @Transactional(rollbackFor = Exception.class)
     public Map<String, Integer> corrigir(Collection<String> tipos, Long userId) {
+        return corrigir(tipos, null, userId);
+    }
+
+    /** @param tipoAtivo só os ativos deste tipo; nulo = todos */
+    @Transactional(rollbackFor = Exception.class)
+    public Map<String, Integer> corrigir(Collection<String> tipos, String tipoAtivo, Long userId) {
         Set<String> t = tipos == null || tipos.isEmpty() ? Set.of(UNIDADE, USUARIO) : new HashSet<>(tipos);
         Map<Long, String> nomes = unidadeRedeService.nomesDept();
         int unidades = 0, usuarios = 0;
-        for (Correcao c : calcular(new Resultado())) {
+        for (Correcao c : calcular(new Resultado(), tipoAtivo)) {
             if (UNIDADE.equals(c.item().getTipo()) && t.contains(UNIDADE)) {
                 unidadeRedeService.mudarUnidade(c.a().getId(), c.a().getDeptId(), c.dept(), nomes, userId);
                 unidades++;
@@ -119,8 +129,9 @@ public class ConsistenciaInventarioService {
         return Map.of(UNIDADE, unidades, USUARIO, usuarios);
     }
 
-    private List<Correcao> calcular(Resultado r) {
+    private List<Correcao> calcular(Resultado r, String tipo) {
         List<AtivoDO> ativos = cmdbAtivoMapper.selectList(new LambdaQueryWrapperX<AtivoDO>()
+                .eqIfPresent(AtivoDO::getTipo, tipo == null || tipo.isBlank() ? null : tipo.trim())
                 .ne(AtivoDO::getSituacao, "baixado").isNull(AtivoDO::getMescladoEm).orderByAsc(AtivoDO::getNome));
         r.setAtivos(ativos.size());
         Map<Long, String> depts = unidadeRedeService.nomesDept();

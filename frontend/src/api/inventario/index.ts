@@ -707,10 +707,19 @@ export interface Inconsistencias {
   /** O mesmo patrimônio em mais de um ativo */
   patrimoniosRepetidos: { patrimonio: string; ativos: { id: number; nome: string }[] }[]
 }
-export const getInconsistencias = (): Promise<Inconsistencias> =>
-  request.get({ url: '/inventario/ativo/inconsistencias' })
-export const corrigirInconsistencias = (tipos: string[]): Promise<Record<string, number>> =>
-  request.post({ url: '/inventario/ativo/inconsistencias/corrigir?tipos=' + tipos.join(',') })
+/** tipo: só os ativos deste tipo (ex.: telefone); sem ele, todos */
+export const getInconsistencias = (tipo?: string): Promise<Inconsistencias> =>
+  request.get({ url: '/inventario/ativo/inconsistencias', params: tipo ? { tipo } : {} })
+export const corrigirInconsistencias = (
+  tipos: string[],
+  tipo?: string
+): Promise<Record<string, number>> =>
+  request.post({
+    url:
+      '/inventario/ativo/inconsistencias/corrigir?tipos=' +
+      tipos.join(',') +
+      (tipo ? '&tipo=' + encodeURIComponent(tipo) : '')
+  })
 
 /** Unidade de Monitoramento → Unidades e endereços (filtro e cadastro do ativo; o valor é o departamento dela) */
 export interface UnidadeAtivo {

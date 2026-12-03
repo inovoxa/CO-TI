@@ -78,6 +78,9 @@
         <el-button :loading="loading" @click="carregar">
           <Icon class="mr-5px" icon="ep:refresh" /> Atualizar
         </el-button>
+        <el-button @click="inconsistenciasRef?.abrir()">
+          <Icon class="mr-5px" icon="ep:warning" /> Inconsistências
+        </el-button>
         <el-button
           v-hasRole="['super_admin']"
           v-hasPermi="['inventario:ativo:query']"
@@ -333,6 +336,8 @@
 
   <FichaAtivo ref="fichaRef" @editar="abrirEdicao" />
 
+  <InconsistenciasInventario ref="inconsistenciasRef" tipo="telefone" @corrigido="carregar" />
+
   <ImportarPlanilha
     ref="importador"
     :analisar="Inv.analisarImportacaoTelefones"
@@ -349,6 +354,7 @@ import * as Inv from '@/api/inventario'
 import { SITUACOES_ATIVO, cor, rotulo } from '@/api/inventario'
 import ImportarPlanilha from '@/components/ImportarPlanilha/index.vue'
 import FichaAtivo from '../ativo/FichaAtivo.vue'
+import InconsistenciasInventario from '../ativo/InconsistenciasInventario.vue'
 import download from '@/utils/download'
 import { formatDate } from '@/utils/formatTime'
 import { checkPermi } from '@/utils/permission'
@@ -430,6 +436,7 @@ const exportar = async () => {
 
 /** A ficha abre aqui mesmo, por cima da lista (é a mesma da tela Ativos) */
 const fichaRef = ref<InstanceType<typeof FichaAtivo>>()
+const inconsistenciasRef = ref<InstanceType<typeof InconsistenciasInventario>>()
 
 // cadastro e edição
 const formRef = ref()
