@@ -50,6 +50,8 @@ public class IntegridadeService {
     private JdbcTemplate jdbcTemplate;
     @Resource
     private HigieneAdService higieneAdService;
+    @Resource
+    private cn.iocoder.yudao.module.itsm.service.TermoService termoService;
 
     /** Um ponto do checkup: o nível, o que foi visto e o detalhe (para quem quiser investigar). */
     public record Item(String area, String nivel, String resumo, Object detalhe) {
@@ -73,6 +75,9 @@ public class IntegridadeService {
         if (pode(userId, "inventario:ativo:query")) {
             parte(itens, "inventario", this::inventario);
             parte(itens, "alertas", this::alertas);
+        }
+        if (pode(userId, "itsm:estoque:query")) {
+            parte(itens, "termos", this::termos);
         }
         String pior = itens.stream().map(Item::nivel).max(Comparator.comparingInt(NIVEIS::indexOf)).orElse("ok");
         return new Resultado(itens.isEmpty() ? "sem_permissao" : pior, LocalDateTime.now(), itens);
@@ -215,6 +220,18 @@ public class IntegridadeService {
                 + r.getUsuarioErrado() + " com usuário diferente do login, " + r.getSemPatrimonio() + " computador(es) sem patrimônio, "
                 + r.getPatrimoniosRepetidos().size() + " patrimônio(s) repetido(s), " + r.getSetoresForaDeUnidade().size()
                 + " setor(es) fora de unidade, " + r.getUnidadesSemFaixa().size() + " unidade(s) sem faixa de IP", d);
+    }
+
+    // ======================================================================================= estoque
+
+    private Item termos() {
+        var c = termoService.contagens();
+        Map<String, Object> d = new LinkedHashMap<>();
+        d.put("aguardando_assinatura", c.getPendentes());
+        d.put("pendentes_ha_mais_de_7_dias", c.getAtrasados());
+        d.put("assinados", c.getAssinados());
+        return new Item("termos", c.getAtrasados() > 0 ? "atencao" : "ok", c.getPendentes() + " termo(s) de responsabilidade aguardando "
+                + "assinatura (" + c.getAtrasados() + " há mais de 7 dias), " + c.getAssinados() + " assinado(s)", d);
     }
 
     /** Total e os primeiros itens de uma lista. */

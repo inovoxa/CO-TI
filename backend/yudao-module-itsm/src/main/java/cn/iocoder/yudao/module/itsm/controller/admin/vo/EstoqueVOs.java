@@ -156,6 +156,11 @@ public final class EstoqueVOs {
         private String motivo;
         private String registradoPor;
         private LocalDateTime quando;
+        /** Termo de responsabilidade da retirada (só retirada de item por unidade para um usuário do CO-TI) */
+        private Long termoId;
+        /** pendente | assinado | cancelado */
+        private String termoSituacao;
+        private LocalDateTime termoAssinadoEm;
     }
 
     /** Itens que estão com um usuário (controle por unidade, em uso). */

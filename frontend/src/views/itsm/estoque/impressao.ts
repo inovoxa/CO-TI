@@ -1,4 +1,5 @@
 import type { Item, Movimento } from '@/api/itsm/estoque'
+import type { Termo } from '@/api/itsm/termo'
 
 /** Impressão pelo navegador, que também oferece "Salvar como PDF". Todo dado passa por escapar. */
 const escapar = (s: unknown) =>
@@ -18,6 +19,9 @@ const ESTILO = `
   .assinaturas { display: flex; gap: 40px; margin-top: 70px; }
   .assinaturas div { flex: 1; border-top: 1px solid #000; padding-top: 4px; text-align: center; }
   .linha { border-bottom: 1px solid #000; display: inline-block; min-width: 260px; }
+  .documento { white-space: pre-wrap; font: inherit; margin: 0; }
+  .carimbo { white-space: pre-wrap; margin-top: 24px; padding: 10px; border: 1px solid #888; font-size: 12px; word-break: break-all; }
+  .aviso { margin-top: 24px; padding: 10px; border: 1px dashed #888; font-size: 12px; }
 `
 
 export const imprimirHtml = (corpo: string) => {
@@ -91,3 +95,18 @@ export const relatorioHtml = (itens: Item[]) => `
       )
       .join('')}
   </table>`
+
+/** O termo digital: o texto exato guardado e, se assinado, o registro da assinatura com o código de verificação. */
+export const termoDigitalHtml = (t: Termo) => {
+  const rodape =
+    t.situacao === 'assinado' && t.carimbo
+      ? `<div class="carimbo">${escapar(t.carimbo)}</div>`
+      : t.situacao === 'pendente'
+        ? `<div class="aviso">Aguardando a assinatura de ${escapar(t.pessoa)} no portal do CO-TI.</div>`
+        : `<div class="aviso">Termo cancelado${t.encerramento ? `: ${escapar(t.encerramento)}` : ''}.</div>`
+  const encerrado =
+    t.situacao === 'assinado' && t.encerramento
+      ? `<div class="aviso">${escapar(t.encerramento)}.</div>`
+      : ''
+  return `<pre class="documento">${escapar(t.documento)}</pre>${rodape}${encerrado}`
+}

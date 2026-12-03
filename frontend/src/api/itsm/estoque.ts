@@ -54,6 +54,10 @@ export interface Movimento {
   ativoNome?: string
   registradoPor?: string
   quando: string
+  /** Termo de responsabilidade digital da retirada */
+  termoId?: number
+  termoSituacao?: 'pendente' | 'assinado' | 'cancelado'
+  termoAssinadoEm?: string
 }
 
 /** Pessoa para o campo Pessoa do movimento: usuário do CO-TI (local ou do AD) ou conta só do AD */

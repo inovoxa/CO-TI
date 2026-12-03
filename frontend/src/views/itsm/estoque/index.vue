@@ -63,6 +63,15 @@
       <el-checkbox v-model="q.baixo" @change="buscar">Estoque baixo</el-checkbox>
       <el-checkbox v-model="q.garantia" @change="buscar">Garantia vencendo (90 dias)</el-checkbox>
       <div class="flex-1"></div>
+      <el-badge
+        :hidden="!termosPendentes"
+        :value="termosPendentes"
+        type="warning"
+      >
+        <el-button plain @click="termosRef?.abrir()">
+          <Icon class="mr-4px" icon="ep:document-checked" /> Termos
+        </el-button>
+      </el-badge>
       <el-button v-hasRole="['super_admin']" plain @click="baixarPlanilha"><Icon class="mr-4px" icon="ep:download" /> Excel</el-button>
       <el-button plain @click="imprimirLista"><Icon class="mr-4px" icon="ep:printer" /> PDF</el-button>
       <el-button v-hasPermi="['itsm:estoque:update']" plain @click="abrirTipo">
@@ -294,6 +303,18 @@
           <div v-if="mov.sugestao" class="text-12px text-[var(--el-text-color-secondary)]">
             {{ mov.sugestao }}
           </div>
+          <div
+            v-if="mov.tipo === 'retirada' && mov.item?.controle === 'unidade'"
+            class="text-12px text-[var(--el-text-color-secondary)]"
+          >
+            <template v-if="mov.pessoaId"
+              >A pessoa recebe o termo de responsabilidade para assinar no portal (Meus termos).</template
+            >
+            <template v-else
+              >Escolha a pessoa na lista para o termo ir para assinatura digital; com nome digitado,
+              imprima o termo em papel pelo histórico.</template
+            >
+          </div>
         </el-form-item>
         <el-form-item label="Setor ou unidade">
           <el-input v-model="mov.destino" maxlength="150" />
@@ -355,19 +376,39 @@
       </el-table-column>
       <el-table-column label="Máquina" min-width="130" prop="ativoNome" show-overflow-tooltip />
       <el-table-column label="Registrado por" prop="registradoPor" width="130" />
-      <el-table-column fixed="right" label="" width="70">
+      <el-table-column fixed="right" label="Termo" width="170">
         <template #default="{ row }">
+          <el-tooltip
+            v-if="row.termoId"
+            :content="
+              row.termoSituacao === 'assinado'
+                ? `Assinado no portal em ${dataHora(row.termoAssinadoEm)}`
+                : 'Termo digital: clique para ver'
+            "
+            placement="top"
+          >
+            <el-tag
+              :type="SITUACOES_TERMO[row.termoSituacao]?.tipo"
+              class="cursor-pointer"
+              disable-transitions
+              size="small"
+              @click="termosRef?.abrirTermo(row.termoId)"
+              >{{ SITUACOES_TERMO[row.termoSituacao]?.rotulo }}</el-tag
+            >
+          </el-tooltip>
           <el-button
-            v-if="row.tipo === 'retirada' || row.tipo === 'devolucao'"
+            v-else-if="row.tipo === 'retirada' || row.tipo === 'devolucao'"
             link
             type="primary"
             @click="imprimirTermo(row)"
-            >Termo</el-button
+            >Imprimir em papel</el-button
           >
         </template>
       </el-table-column>
     </el-table>
   </Dialog>
+
+  <TermosEstoque ref="termosRef" @mudou="contarTermos" />
 
   <Dialog v-model="tipo.visivel" title="Novo tipo" width="420px">
     <el-form label-position="top">
@@ -399,6 +440,9 @@ import UsuarioSelect from '@/components/UsuarioSelect/index.vue'
 import { garantirUsuarios } from '@/hooks/web/useUsuarios'
 import { imprimirHtml, termoHtml, relatorioHtml } from './impressao'
 import CampoPessoa from './CampoPessoa.vue'
+import TermosEstoque from './TermosEstoque.vue'
+import * as TermoApi from '@/api/itsm/termo'
+import { SITUACOES_TERMO } from '@/api/itsm/termo'
 import * as Inv from '@/api/inventario'
 import { checkPermi } from '@/utils/permission'
 
@@ -451,6 +495,14 @@ const filtros = () => {
 const baixarPlanilha = async () => download.excel(await Api.exportar(filtros()), 'estoque-gti.xlsx')
 const imprimirLista = async () => imprimirHtml(relatorioHtml(await Api.getRelatorio(filtros())))
 const imprimirTermo = (m: Api.Movimento) => imprimirHtml(termoHtml(m))
+
+// termos de responsabilidade digitais
+const termosRef = ref<InstanceType<typeof TermosEstoque>>()
+const termosPendentes = ref(0)
+const contarTermos = () =>
+  TermoApi.getContagens()
+    .then((c) => (termosPendentes.value = c.pendentes))
+    .catch(() => {})
 
 const carregar = async () => {
   loading.value = true
@@ -602,8 +654,14 @@ const confirmarMovimento = async () => {
       ativoId: mov.ativoId
     })
     mov.visivel = false
-    message.success('Movimento registrado')
+    const termo = mov.tipo === 'retirada' && mov.item?.controle === 'unidade' && mov.pessoaId
+    message.success(
+      termo
+        ? `Retirada registrada. ${mov.pessoa || 'A pessoa'} recebeu o termo para assinar no portal.`
+        : 'Movimento registrado'
+    )
     await atualizar()
+    contarTermos()
   } finally {
     salvando.value = false
   }
@@ -648,6 +706,7 @@ onMounted(async () => {
     q.responsavelId = r
   }
   tipos.value = await Api.getTipos()
+  contarTermos()
   await atualizar()
 })
 </script>

@@ -24,6 +24,22 @@
       </div>
     </el-card>
 
+    <el-alert
+      v-if="termosParaAssinar"
+      :closable="false"
+      class="mt-12px cursor-pointer"
+      show-icon
+      type="warning"
+      @click="ir('ItsmMeusTermos')"
+    >
+      <template #title>
+        Você tem {{ termosParaAssinar }}
+        {{ termosParaAssinar === 1 ? 'termo de responsabilidade' : 'termos de responsabilidade' }}
+        para assinar.
+        <el-link class="ml-4px align-baseline" type="primary" :underline="false">Ler e assinar</el-link>
+      </template>
+    </el-alert>
+
     <el-skeleton :loading="loading" animated :rows="3" class="mt-12px">
       <section v-for="g in grupos" :key="g.titulo" class="grupo">
         <h3>{{ g.titulo }}</h3>
@@ -162,6 +178,7 @@ import * as Itsm from '@/api/itsm'
 import * as Monitoramento from '@/api/monitoramento'
 import * as Inventario from '@/api/inventario'
 import * as Infra from '@/api/infra/infraestrutura'
+import * as Termos from '@/api/itsm/termo'
 
 defineOptions({ name: 'Index' })
 
@@ -223,6 +240,8 @@ const loading = ref(true)
 const meus = ref<Itsm.Chamado[]>([])
 const meusAbertos = ref(0)
 const aprovacoes = ref<Itsm.Aprovacao[]>([])
+/** Termos de responsabilidade do estoque que a pessoa ainda não assinou */
+const termosParaAssinar = ref(0)
 const fila = ref<Record<string, number>>()
 const monitores = ref<Monitoramento.Contagens>()
 const ativos = ref<Record<string, number>>()
@@ -352,6 +371,10 @@ const carregar = async () => {
     Itsm.getMeus({ pageNo: 1, pageSize: 1, somenteAbertos: true }).then((p) => {
       meusAbertos.value = p.total
     }),
+    tem('ItsmMeusTermos') &&
+      Termos.getMeusPendentes().then((n) => {
+        termosParaAssinar.value = n
+      }),
     tem('ItsmAprovacao') &&
       Itsm.getMinhasAprovacoes(true).then((l) => {
         aprovacoes.value = l

@@ -12,8 +12,17 @@
     <div v-for="m in lista" :key="m.id" class="mb-6px text-12px">
       <b>{{ ROTULOS[m.tipo] }}</b
       >: {{ m.item }}<template v-if="m.pessoa"> · {{ m.pessoa }}</template>
+      <el-tag
+        v-if="m.termoId"
+        :type="SITUACOES_TERMO[m.termoSituacao!]?.tipo"
+        class="ml-4px cursor-pointer"
+        disable-transitions
+        size="small"
+        @click="termoRef?.abrir(m.termoId)"
+        >Termo: {{ SITUACOES_TERMO[m.termoSituacao!]?.rotulo }}</el-tag
+      >
       <el-button
-        v-if="m.tipo === 'retirada' || m.tipo === 'devolucao'"
+        v-else-if="m.tipo === 'retirada' || m.tipo === 'devolucao'"
         class="ml-4px"
         link
         size="small"
@@ -22,6 +31,8 @@
         >Termo</el-button
       >
     </div>
+
+    <TermoFicha ref="termoRef" />
 
     <Dialog v-model="form.visivel" title="Registrar movimento no estoque" width="480px">
       <el-form label-position="top">
@@ -84,6 +95,8 @@ import * as Api from '@/api/itsm/estoque'
 import { checkPermi } from '@/utils/permission'
 import type { Ator } from '@/api/itsm'
 import { imprimirHtml, termoHtml } from './impressao'
+import TermoFicha from './TermoFicha.vue'
+import { SITUACOES_TERMO } from '@/api/itsm/termo'
 import CampoPessoa from './CampoPessoa.vue'
 
 /** Movimentos do estoque ligados a um chamado; quem pode movimentar registra daqui. */
@@ -101,6 +114,7 @@ const ROTULOS: Record<string, string> = {
 }
 
 const lista = ref<Api.Movimento[]>([])
+const termoRef = ref<InstanceType<typeof TermoFicha>>()
 const itens = ref<Api.Item[]>([])
 const salvando = ref(false)
 const vazio = () => ({

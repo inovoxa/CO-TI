@@ -48,6 +48,8 @@ public class EstoqueService {
     private PessoasDoContato pessoas;
     @Resource
     private org.springframework.jdbc.core.JdbcTemplate jdbcTemplate;
+    @Resource
+    private TermoService termoService;
 
     // ------------------------------------------------------------------ tipos
 
@@ -192,7 +194,8 @@ public class EstoqueService {
         if (req.getAtivoId() != null && nomesAtivos(List.of(req.getAtivoId())).isEmpty()) {
             throw exception(ESTOQUE_INVALIDO, "Máquina não encontrada no inventário");
         }
-        String controle = obterTipo(i.getTipoId()).getControle();
+        EstoqueTipoDO tipoItem = obterTipo(i.getTipoId());
+        String controle = tipoItem.getControle();
         String pessoa = vazioNulo(req.getPessoa());
         Long pessoaId = req.getPessoaId();
         if (pessoaId != null) {
@@ -226,8 +229,25 @@ public class EstoqueService {
             }
         }
         itemMapper.update(null, u);
-        registrar(i.getId(), movimento, req.getQuantidade(), quem, quemId, vazioNulo(req.getDestino()), vazioNulo(req.getMotivo()),
-                userId, req.getChamadoId(), req.getAtivoId());
+        EstoqueMovimentoDO mov = registrar(i.getId(), movimento, req.getQuantidade(), quem, quemId, vazioNulo(req.getDestino()),
+                vazioNulo(req.getMotivo()), userId, req.getChamadoId(), req.getAtivoId());
+        // termo de responsabilidade digital: nasce na retirada para um usuário; encerra quando o item sai das mãos dele
+        if (porUnidade && Estoque.RETIRADA.equals(movimento)) {
+            termoService.aoRetirar(mov, i, tipoItem.getNome());
+        } else if (porUnidade && Estoque.EM_USO.equals(i.getSituacao()) && !Estoque.EM_USO.equals(novo.situacao())) {
+            termoService.aoSairDeUso(i.getId(), encerramento(movimento, mov));
+        }
+    }
+
+    /** Por que o termo do item foi encerrado, para o histórico do termo. */
+    static String encerramento(String movimento, EstoqueMovimentoDO mov) {
+        String dia = mov.getQuando().format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy"));
+        return switch (movimento) {
+            case Estoque.DEVOLUCAO -> "Devolvido em " + dia;
+            case Estoque.MANUTENCAO_MOV -> "Enviado para manutenção em " + dia;
+            case Estoque.BAIXA -> "Baixa em " + dia + (mov.getMotivo() == null ? "" : ": " + mov.getMotivo());
+            default -> "Saiu de uso em " + dia;
+        };
     }
 
     /** Itens em uso com cada um destes usuários (só quem tem algum), para a ficha e o aviso ao desativar. */
@@ -279,6 +299,8 @@ public class EstoqueService {
         Map<Long, AdminUserRespDTO> pessoas = adminUserApi.getUserMap(l.stream().map(EstoqueMovimentoDO::getUserId)
                 .filter(Objects::nonNull).collect(Collectors.toSet()));
         Map<Long, String> ativos = nomesAtivos(l.stream().map(EstoqueMovimentoDO::getAtivoId).filter(Objects::nonNull).collect(Collectors.toSet()));
+        Map<Long, cn.iocoder.yudao.module.itsm.dal.dataobject.TermoDO> termos = termoService.dosMovimentos(l.stream()
+                .filter(m -> Estoque.RETIRADA.equals(m.getTipo())).map(EstoqueMovimentoDO::getId).toList());
         return l.stream().map(m -> {
             EstoqueVOs.MovimentoResp r = new EstoqueVOs.MovimentoResp();
             r.setId(m.getId());
@@ -304,6 +326,12 @@ public class EstoqueService {
             AdminUserRespDTO u = pessoas.get(m.getUserId());
             r.setRegistradoPor(u == null ? null : u.getNickname());
             r.setQuando(m.getQuando());
+            var termo = termos.get(m.getId());
+            if (termo != null) {
+                r.setTermoId(termo.getId());
+                r.setTermoSituacao(termo.getSituacao());
+                r.setTermoAssinadoEm(termo.getAssinadoEm());
+            }
             return r;
         }).toList();
     }
@@ -343,10 +371,12 @@ public class EstoqueService {
         registrar(itemId, tipo, quantidade, pessoa, pessoaId, destino, motivo, userId, chamadoId, null);
     }
 
-    private void registrar(Long itemId, String tipo, int quantidade, String pessoa, Long pessoaId, String destino, String motivo,
-                           Long userId, Long chamadoId, Long ativoId) {
-        movimentoMapper.insert(EstoqueMovimentoDO.builder().itemId(itemId).tipo(tipo).quantidade(quantidade).pessoa(pessoa).pessoaId(pessoaId)
-                .destino(destino).motivo(motivo).chamadoId(chamadoId).ativoId(ativoId).userId(userId).quando(LocalDateTime.now()).build());
+    private EstoqueMovimentoDO registrar(Long itemId, String tipo, int quantidade, String pessoa, Long pessoaId, String destino, String motivo,
+                                         Long userId, Long chamadoId, Long ativoId) {
+        EstoqueMovimentoDO m = EstoqueMovimentoDO.builder().itemId(itemId).tipo(tipo).quantidade(quantidade).pessoa(pessoa).pessoaId(pessoaId)
+                .destino(destino).motivo(motivo).chamadoId(chamadoId).ativoId(ativoId).userId(userId).quando(LocalDateTime.now()).build();
+        movimentoMapper.insert(m);
+        return m;
     }
 
     /**
