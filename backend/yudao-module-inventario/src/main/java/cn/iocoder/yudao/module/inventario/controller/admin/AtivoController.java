@@ -57,6 +57,8 @@ public class AtivoController {
     @Resource
     private PainelUnidadeService painelUnidadeService;
     @Resource
+    private cn.iocoder.yudao.module.inventario.service.AcessoRemotoService acessoRemotoService;
+    @Resource
     private cn.iocoder.yudao.module.inventario.service.RelatorioMensalUnidadeService relatorioMensalUnidadeService;
 
     @Resource
@@ -122,6 +124,28 @@ public class AtivoController {
     @PreAuthorize("@ss.hasPermission('inventario:ativo:query')")
     public CommonResult<Integer> testarRelatorioMensal(@RequestParam Long deptId) {
         return success(relatorioMensalUnidadeService.testar(deptId, getLoginUserId()));
+    }
+
+    @GetMapping("/acesso-remoto/modelo")
+    @Operation(summary = "Modelo do link de acesso remoto (vazio = não configurado)")
+    @PreAuthorize("@ss.hasPermission('inventario:ativo:query')")
+    public CommonResult<String> modeloAcessoRemoto() {
+        return success(acessoRemotoService.modelo());
+    }
+
+    @PutMapping("/acesso-remoto/modelo")
+    @Operation(summary = "Configura o modelo do link de acesso remoto (ex.: aspia://... com {ip})")
+    @PreAuthorize("@ss.hasPermission('infra:config:update')")
+    public CommonResult<Boolean> salvarModeloAcessoRemoto(@RequestBody Map<String, String> req) {
+        acessoRemotoService.salvarModelo(req.get("modelo"), getLoginUserId());
+        return success(true);
+    }
+
+    @PostMapping("/acesso-remoto")
+    @Operation(summary = "Link de acesso remoto para a máquina (fica na auditoria e no histórico do ativo)")
+    @PreAuthorize("@ss.hasPermission('inventario:ativo:update')")
+    public CommonResult<String> acessoRemoto(@RequestParam("id") Long id) {
+        return success(acessoRemotoService.link(id, getLoginUserId()));
     }
 
     @GetMapping("/inconsistencias")

@@ -25,9 +25,23 @@
       </div>
     </template>
     <template v-if="detalhe.d">
-      <div v-if="pode" class="mb-12px">
+      <div v-if="pode" class="mb-12px flex flex-wrap gap-8px">
         <el-button @click="emit('editar', detalhe.d.ativo)"
           ><Icon class="mr-4px" icon="ep:edit" />Editar</el-button
+        >
+        <el-tooltip
+          v-if="remoto.modelo && detalhe.d.ativo.ip"
+          :content="`Abre o programa de acesso remoto do seu computador em ${detalhe.d.ativo.ip}. Fica registrado no histórico.`"
+          placement="bottom"
+        >
+          <el-button :loading="remoto.abrindo" type="primary" @click="acessar(detalhe.d.ativo)"
+            ><Icon class="mr-4px" icon="ep:monitor" />Acesso remoto</el-button
+          >
+        </el-tooltip>
+        <el-button v-if="podeConfigurar" link type="primary" @click="configurarRemoto"
+          ><Icon class="mr-4px" icon="ep:setting" />{{
+            remoto.modelo ? 'Link do acesso remoto' : 'Configurar acesso remoto'
+          }}</el-button
         >
       </div>
       <el-alert
@@ -347,6 +361,59 @@ const router = useRouter()
 /** Origens com agente instalado (antivírus e contato só fazem sentido nelas) */
 const AGENTES = ['ocs', 'glpi_agent']
 const pode = checkPermi(['inventario:ativo:update'])
+
+// ---------- acesso remoto: abre o programa do técnico (ex.: Aspia) com o IP da máquina ----------
+const message = useMessage()
+const podeConfigurar = checkPermi(['infra:config:update'])
+const remoto = reactive({ modelo: '', carregado: false, abrindo: false })
+const carregarModeloRemoto = async () => {
+  if (remoto.carregado || !pode) return
+  remoto.modelo = await Inv.getModeloAcessoRemoto().catch(() => '')
+  remoto.carregado = true
+}
+/** IP com mais de um dia sem o agente confirmar: com DHCP, pode estar hoje em outra máquina */
+const UM_DIA = 24 * 60 * 60 * 1000
+const acessar = async (a: Inv.Ativo) => {
+  const ultimo = a.ultimoContato ? new Date(a.ultimoContato).getTime() : undefined
+  const doAgente = a.origem !== 'manual'
+  if (doAgente && (!ultimo || Date.now() - ultimo > UM_DIA)) {
+    try {
+      await message.confirm(
+        `O agente desta máquina não se comunica desde ${
+          ultimo ? new Date(ultimo).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : 'há muito tempo'
+        }. O IP ${a.ip} pode ter mudado e estar em outra máquina. Abrir mesmo assim? Na sessão, confira o nome do computador antes de mexer.`,
+        'IP pode estar desatualizado'
+      )
+    } catch {
+      return
+    }
+  }
+  remoto.abrindo = true
+  try {
+    const link = await Inv.linkAcessoRemoto(a.id)
+    // o navegador entrega o link ao programa instalado (pode perguntar se deve abrir)
+    const el = document.createElement('a')
+    el.href = link
+    el.click()
+  } finally {
+    remoto.abrindo = false
+  }
+}
+const configurarRemoto = async () => {
+  let valor: string
+  try {
+    const r: any = await message.prompt(
+      'Cole o link copiado do programa de acesso remoto (no Aspia: catálogo de endereços → botão direito na máquina → copiar link) e troque o endereço da máquina por {ip}. Ex.: aspia://...{ip}... Deixe vazio para desligar o botão.',
+      'Link do acesso remoto'
+    )
+    valor = (r?.value ?? '').trim()
+  } catch {
+    return
+  }
+  await Inv.salvarModeloAcessoRemoto(valor)
+  remoto.modelo = valor
+  message.success(valor ? 'Acesso remoto configurado' : 'Acesso remoto desligado')
+}
 const largura = computed(() => (window.innerWidth < 1100 ? '100%' : '62%'))
 
 const detalhe = reactive({ visivel: false, d: undefined as Inv.Detalhe | undefined })
@@ -472,6 +539,7 @@ const abrir = async (id: number) => {
   hist.pageNo = 1
   hist.lista = []
   detalhe.visivel = true
+  carregarModeloRemoto()
 }
 /** Depois de salvar na tela: atualiza a ficha se ela está aberta neste ativo */
 const recarregar = async (id: number) => {

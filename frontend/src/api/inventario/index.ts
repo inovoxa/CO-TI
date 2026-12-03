@@ -821,6 +821,17 @@ export const exportarMovimentacoes = (params: { dias: number; unidade?: string }
 /** Computadores (desktop e notebook) em uso por unidade, com os subsetores: departamento da unidade → quantidade */
 export const getComputadoresPorUnidade = (): Promise<Record<number, number>> =>
   request.get({ url: '/inventario/ativo/computadores-por-unidade' })
+// ========== acesso remoto (programa do técnico, ex.: Aspia) ==========
+
+/** Modelo do link (ex.: aspia://... com {ip}); vazio = não configurado */
+export const getModeloAcessoRemoto = (): Promise<string> =>
+  request.get({ url: '/inventario/ativo/acesso-remoto/modelo' })
+export const salvarModeloAcessoRemoto = (modelo: string) =>
+  request.put({ url: '/inventario/ativo/acesso-remoto/modelo', data: { modelo } })
+/** O link para a máquina (o pedido fica na auditoria e no histórico do ativo) */
+export const linkAcessoRemoto = (id: number): Promise<string> =>
+  request.post({ url: '/inventario/ativo/acesso-remoto', params: { id } })
+
 export const getUnidadesAtivo = (): Promise<UnidadeAtivo[]> =>
   request.get({ url: '/inventario/ativo/unidades' })
 
