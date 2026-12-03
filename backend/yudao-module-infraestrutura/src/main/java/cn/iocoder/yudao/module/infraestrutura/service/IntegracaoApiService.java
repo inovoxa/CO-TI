@@ -36,7 +36,9 @@ public class IntegracaoApiService {
 
     public static final String CRIAR = "chamado:criar";
     public static final String CONSULTAR = "chamado:consultar";
-    private static final Set<String> ESCOPOS = Set.of(CRIAR, CONSULTAR);
+    /** Servidor MCP só de leitura: as consultas do Assistente, com as permissões e o escopo da pessoa da chave */
+    public static final String MCP = "mcp:consultar";
+    private static final Set<String> ESCOPOS = Set.of(CRIAR, CONSULTAR, MCP);
     private static final ErrorCode INVALIDA = new ErrorCode(1_098_000_002, "{}");
     private static final int LIMITE_POR_MINUTO = 120;
     private static final SecureRandom RANDOM = new SecureRandom();

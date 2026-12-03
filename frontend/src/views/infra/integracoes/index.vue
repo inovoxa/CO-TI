@@ -261,10 +261,14 @@
           <el-checkbox v-for="(r, k) in ESCOPOS" :key="k" :label="r" :value="k" />
         </el-checkbox-group>
       </el-form-item>
-      <el-form-item label="Chamados abertos em nome de" required>
+      <el-form-item :label="chave.form.escopos?.includes('mcp:consultar') ? 'Pessoa (a chave age como ela)' : 'Chamados abertos em nome de'" required>
         <el-select v-model="chave.form.solicitanteId" filterable>
           <el-option v-for="u in usuarios" :key="u.id" :label="u.nickname" :value="u.id" />
         </el-select>
+        <div v-if="chave.form.escopos?.includes('mcp:consultar')" class="text-12px leading-18px text-[var(--el-text-color-secondary)]">
+          Pelo MCP (Claude Code, Claude Desktop), a chave vê só o que esta pessoa vê nas telas, nunca altera dados, e cada
+          consulta fica na auditoria. Endereço: <code>{{ enderecoMcp }}</code>
+        </div>
       </el-form-item>
       <el-form-item label="IPs permitidos"><el-input v-model="chave.form.ipsPermitidos" placeholder="10.0.5.20, 10.0.6.0/24" /></el-form-item>
     </el-form>
@@ -328,7 +332,13 @@ const SITUACOES: Record<string, { rotulo: string; cor: any }> = {
   cancelado: { rotulo: 'Cancelado', cor: 'info' },
   erro: { rotulo: 'Erro', cor: 'danger' }
 }
-const ESCOPOS: Record<string, string> = { 'chamado:criar': 'Abrir chamados', 'chamado:consultar': 'Consultar os chamados que abriu' }
+/** Endereço do servidor MCP desta instalação (o mesmo domínio do portal) */
+const enderecoMcp = `${location.origin}/admin-api/integracao/v1/mcp`
+const ESCOPOS: Record<string, string> = {
+  'chamado:criar': 'Abrir chamados',
+  'chamado:consultar': 'Consultar os chamados que abriu',
+  'mcp:consultar': 'Consultar pelo MCP (só leitura, com as permissões da pessoa)'
+}
 const EVENTOS: Record<string, string> = {
   'chamado.criado': 'Aberto',
   'chamado.atribuido': 'Atribuído',

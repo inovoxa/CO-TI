@@ -73,6 +73,8 @@ public class FerramentasInternas {
 
     /** Tamanho máximo do resultado de uma ferramenta devolvido ao modelo */
     static final int MAXIMO_RESULTADO = 14_000;
+    /** Pelo MCP o cliente (Claude Code, Claude Desktop) tem bem mais contexto que o modelo do Assistente */
+    static final int MAXIMO_RESULTADO_MCP = 60_000;
     private static final DateTimeFormatter DATA_HORA = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
 
     @Resource
@@ -83,6 +85,9 @@ public class FerramentasInternas {
     private UnidadeRedeService unidadeRedeService;
     @Resource
     private RenovacaoInventarioService renovacaoInventarioService;
+    @Resource
+    @org.springframework.context.annotation.Lazy
+    private IntegridadeService integridadeService;
     @Resource
     private CmdbAtivoMapper cmdbAtivoMapper;
     @Resource
@@ -212,6 +217,12 @@ public class FerramentasInternas {
                 props(p("unidade", "string", "Nome (ou parte) da unidade; sem unidade, todas"),
                         p("limite", "integer", "Quantas máquinas de exemplo listar. Padrão 15, máximo 50")),
                 new String[]{"inventario:ativo:query"}, this::planoRenovacao);
+        registrar("integridade_coti", "Checkup do CO-TI numa resposta só: backup (último, falha, atraso), espaço em disco, rotinas"
+                        + " agendadas com erro ou paradas, filas de e-mail e webhooks, migrações do banco, inconsistências do inventário"
+                        + " (unidade, usuário, patrimônio faltando ou repetido, setores fora de unidade, unidades sem faixa de IP) e"
+                        + " alertas abertos. Cada item vem com o nível (ok, atencao, problema), um resumo e o detalhe. Use para"
+                        + " \"como está o sistema\", \"checkup\" ou \"integridade\".",
+                props(), new String[]{"infra:capacidade:query", "inventario:ativo:query"}, c -> integridadeService.verificar(c.userId()));
         registrar("inconsistencias_inventario", "Verifica os ativos do inventário cuja unidade ou usuário não batem com as"
                         + " regras exatas: unidade = a escolhida à mão, senão a da faixa de IP (Unidades e endereços) do primeiro IP da"
                         + " máquina que cai numa faixa, senão nenhuma; usuário = a pessoa do portal dona do login que o agente informou."
@@ -340,8 +351,34 @@ public class FerramentasInternas {
         return l;
     }
 
+    /** Ferramentas que alteram dados: ficam fora do MCP (só leitura) */
+    static final Set<String> ALTERAM = Set.of("corrigir_inventario");
+
+    /** Para o MCP: as ferramentas desta pessoa que só leem, com nome, descrição e o JSON Schema dos parâmetros. */
+    public List<Map<String, Object>> definicoesSoLeitura(Long userId) {
+        List<Map<String, Object>> l = new ArrayList<>();
+        for (Ferramenta f : ferramentas.values()) {
+            if (!ALTERAM.contains(f.nome()) && permitido(f, userId)) {
+                l.add(Map.of("name", f.nome(), "description", f.descricao(), "inputSchema", f.parametros()));
+            }
+        }
+        return l;
+    }
+
+    /** Para o MCP: como {@link #executar}, recusando o que altera dados. */
+    public String executarSoLeitura(String nome, Map<String, Object> args, Long userId) {
+        if (ALTERAM.contains(nome)) {
+            return JsonUtils.toJsonString(Map.of("erro", "esta ferramenta altera dados e não está disponível pelo MCP (só leitura)"));
+        }
+        return executar(nome, args, userId, MAXIMO_RESULTADO_MCP);
+    }
+
     /** Executa e devolve o resultado em JSON (o modelo lê). Erros viram {"erro": ...}. */
     public String executar(String nome, Map<String, Object> args, Long userId) {
+        return executar(nome, args, userId, MAXIMO_RESULTADO);
+    }
+
+    private String executar(String nome, Map<String, Object> args, Long userId, int maximo) {
         Ferramenta f = ferramentas.get(nome);
         if (f == null) {
             return JsonUtils.toJsonString(Map.of("erro", "ferramenta desconhecida: " + nome));
@@ -351,7 +388,7 @@ public class FerramentasInternas {
         }
         try {
             String json = JsonUtils.toJsonString(f.executar().apply(new Contexto(args == null ? Map.of() : args, userId)));
-            return json.length() > MAXIMO_RESULTADO ? json.substring(0, MAXIMO_RESULTADO) + "… (resultado cortado; refine a busca)" : json;
+            return json.length() > maximo ? json.substring(0, maximo) + "… (resultado cortado; refine a busca)" : json;
         } catch (cn.iocoder.yudao.framework.common.exception.ServiceException e) {
             return JsonUtils.toJsonString(Map.of("erro", e.getMessage()));
         } catch (RuntimeException e) {
