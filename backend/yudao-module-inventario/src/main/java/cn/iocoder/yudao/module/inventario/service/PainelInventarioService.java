@@ -91,7 +91,7 @@ public class PainelInventarioService {
         s.put("semSuporte", fatias(cmdbAtivoMapper.contarPor("coalesce(a.so_nome, 'Não informado')", COMPUTADORES
                 + " AND a.so_sem_suporte = true", 10)));
         s.put("unidade", fatias(cmdbAtivoMapper.contarPor(
-                "coalesce((SELECT d.name FROM system_dept d WHERE d.id = a.dept_id), 'Sem unidade')", "", 15)));
+                "coalesce(" + AtivoService.unidadeSql("a.dept_id") + ", 'Sem unidade')", "", 15)));
         s.put("fabricante", fatias(cmdbAtivoMapper.contarPor("coalesce(a.fabricante, 'Não informado')", COMPUTADORES, 10)));
         s.put("modelo", fatias(cmdbAtivoMapper.contarPor("coalesce(a.modelo, 'Não informado')", COMPUTADORES, 10)));
         s.put("memoria", ordenar(fatias(cmdbAtivoMapper.contarPor("""

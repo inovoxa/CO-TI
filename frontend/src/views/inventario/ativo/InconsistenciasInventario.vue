@@ -12,6 +12,15 @@
             {{ r.usuarioErrado }} com usuário diferente do login
           </el-tag>
           <el-tag disable-transitions type="info">{{ r.semFaixa }} sem nenhum IP numa faixa</el-tag>
+          <el-tag :type="r.semPatrimonio ? 'warning' : 'success'" disable-transitions>
+            {{ r.semPatrimonio ?? 0 }} computador(es) em uso sem patrimônio
+          </el-tag>
+          <el-tag
+            :type="r.patrimoniosRepetidos?.length ? 'danger' : 'success'"
+            disable-transitions
+          >
+            {{ r.patrimoniosRepetidos?.length ?? 0 }} patrimônio(s) repetido(s)
+          </el-tag>
         </div>
         <div class="dica mb-10px">
           Unidade = a escolhida à mão; senão a da faixa de IP da unidade (Monitoramento → Unidades e
@@ -82,6 +91,39 @@
             disable-transitions
             type="info"
             >{{ x.unidade }}{{ x.maquinas ? ` · ${x.maquinas} máquina(s)` : '' }}</el-tag
+          >
+        </template>
+        <template v-if="r.patrimoniosRepetidos?.length">
+          <div class="mt-12px font-bold">Patrimônio repetido</div>
+          <div class="dica mb-4px">
+            O mesmo número (sem contar espaços e zeros à esquerda) está em mais de um ativo. Confira a
+            etiqueta de cada máquina e corrija no cadastro.
+          </div>
+          <el-tag
+            v-for="x in r.patrimoniosRepetidos"
+            :key="x.patrimonio"
+            class="mb-4px mr-6px"
+            disable-transitions
+            type="danger"
+            >{{ x.patrimonio }}: {{ x.ativos.map((a) => a.nome).join(', ') }}</el-tag
+          >
+        </template>
+        <template v-if="r.exemplosSemPatrimonio?.length">
+          <div class="mt-12px font-bold">Computadores em uso sem patrimônio</div>
+          <div class="dica mb-4px">
+            O agente só traz o patrimônio se ele estiver gravado na BIOS (Asset Tag); nos outros,
+            digite no cadastro do ativo.
+            <template v-if="r.semPatrimonio > r.exemplosSemPatrimonio.length">
+              Mostrando {{ r.exemplosSemPatrimonio.length }} de {{ r.semPatrimonio }}.
+            </template>
+          </div>
+          <el-tag
+            v-for="x in r.exemplosSemPatrimonio"
+            :key="x.id"
+            class="mb-4px mr-6px"
+            disable-transitions
+            type="warning"
+            >{{ x.nome }}{{ x.unidade ? ` · ${x.unidade}` : '' }}</el-tag
           >
         </template>
       </template>

@@ -7,6 +7,9 @@ import cn.iocoder.yudao.module.inventario.controller.admin.vo.AtivoVOs;
 import cn.iocoder.yudao.module.inventario.service.AlertaInventarioService;
 import cn.iocoder.yudao.module.inventario.service.AtivoService;
 import cn.iocoder.yudao.module.inventario.service.LicencaInventarioService;
+import cn.iocoder.yudao.module.inventario.service.MovimentacaoInventarioService;
+import cn.iocoder.yudao.module.inventario.service.PainelUnidadeService;
+import cn.iocoder.yudao.module.inventario.service.RenovacaoInventarioService;
 import cn.iocoder.yudao.module.inventario.service.PainelInventarioService;
 import cn.iocoder.yudao.module.inventario.service.RelatorioInventarioService;
 import cn.iocoder.yudao.framework.excel.core.util.Pdf;
@@ -47,6 +50,12 @@ public class AtivoController {
     private PainelInventarioService painelInventarioService;
     @Resource
     private cn.iocoder.yudao.module.inventario.service.ConsistenciaInventarioService consistenciaService;
+    @Resource
+    private MovimentacaoInventarioService movimentacaoInventarioService;
+    @Resource
+    private RenovacaoInventarioService renovacaoInventarioService;
+    @Resource
+    private PainelUnidadeService painelUnidadeService;
 
     @Resource
     private org.springframework.jdbc.core.JdbcTemplate jdbcTemplate;
@@ -67,6 +76,43 @@ public class AtivoController {
     @PreAuthorize("@ss.hasPermission('inventario:ativo:query')")
     public CommonResult<Map<Long, Long>> computadoresPorUnidade() {
         return success(ativoService.computadoresPorUnidade());
+    }
+
+    @GetMapping("/movimentacoes")
+    @Operation(summary = "Trocas de unidade dos ativos no período (agente, faixas ou à mão)")
+    @PreAuthorize("@ss.hasPermission('inventario:ativo:query')")
+    public CommonResult<MovimentacaoInventarioService.Resultado> movimentacoes(@RequestParam(defaultValue = "30") int dias,
+                                                                              @RequestParam(required = false) String unidade) {
+        return success(movimentacaoInventarioService.listar(dias, unidade));
+    }
+
+    @GetMapping("/movimentacoes/exportar")
+    @Operation(summary = "Movimentações entre unidades em planilha")
+    @PreAuthorize("@ss.hasPermission('inventario:ativo:query')")
+    public void exportarMovimentacoes(@RequestParam(defaultValue = "30") int dias, @RequestParam(required = false) String unidade,
+                                      HttpServletResponse resposta) throws IOException {
+        Planilha.responder(resposta, "movimentacoes.xlsx", movimentacaoInventarioService.exportar(dias, unidade, getLoginUserId()));
+    }
+
+    @GetMapping("/renovacao")
+    @Operation(summary = "Plano de renovação: computadores a substituir ou melhorar, por unidade")
+    @PreAuthorize("@ss.hasPermission('inventario:ativo:query')")
+    public CommonResult<RenovacaoInventarioService.Resultado> renovacao(@RequestParam(required = false) Long deptId) {
+        return success(renovacaoInventarioService.planejar(deptId));
+    }
+
+    @GetMapping("/renovacao/exportar")
+    @Operation(summary = "Plano de renovação em planilha (por unidade e máquinas)")
+    @PreAuthorize("@ss.hasPermission('inventario:ativo:query')")
+    public void exportarRenovacao(@RequestParam(required = false) Long deptId, HttpServletResponse resposta) throws IOException {
+        Planilha.responder(resposta, "renovacao.xlsx", renovacaoInventarioService.exportar(deptId, getLoginUserId()));
+    }
+
+    @GetMapping("/painel-unidade")
+    @Operation(summary = "Painel de uma unidade: equipamentos, discos, problemas, alertas, chamados, faixas e renovação")
+    @PreAuthorize("@ss.hasPermission('inventario:ativo:query')")
+    public CommonResult<PainelUnidadeService.Painel> painelUnidade(@RequestParam Long deptId) {
+        return success(painelUnidadeService.painel(deptId));
     }
 
     @GetMapping("/inconsistencias")

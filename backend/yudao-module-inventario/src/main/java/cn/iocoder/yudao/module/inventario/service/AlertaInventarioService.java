@@ -25,9 +25,11 @@ import cn.iocoder.yudao.module.itsm.enums.ChamadoStatus;
 import cn.iocoder.yudao.module.itsm.service.ChamadoService;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.web.util.HtmlUtils;
 
+import java.sql.Timestamp;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -72,6 +74,8 @@ public class AlertaInventarioService {
     private ChamadoMapper chamadoMapper;
     @Resource
     private UnidadeRedeService unidadeRedeService;
+    @Resource
+    private JdbcTemplate jdbcTemplate;
 
     // ======================================================================================= regras
 
@@ -121,7 +125,7 @@ public class AlertaInventarioService {
                 }
                 limite = req.getLimite();
             }
-            case "sem_contato" -> {
+            case "sem_contato", "peca_retirada" -> {
                 if (req.getLimite() == null || req.getLimite() < 1 || req.getLimite() > 365) {
                     throw exception(ALERTA_LIMITE_INVALIDO, "de 1 a 365 dias");
                 }
@@ -297,9 +301,53 @@ public class AlertaInventarioService {
                             d.getDeptId()));
                 }
             }
+            case "peca_retirada" -> l.addAll(pecasRetiradas(ativos, agora.minusDays(regra.getLimite() == null ? 30 : regra.getLimite())));
             default -> log.warn("[inventario] regra de alerta desconhecida: {}", regra.getCodigo());
         }
         return l;
+    }
+
+    /** Campos do histórico que, ao diminuir, indicam peça retirada: o nome para o texto do alerta. */
+    private static final Map<String, String> PECAS = Map.of("memoria_mb", "Memória", "disco_total_mb", "Disco");
+
+    /**
+     * Computadores cuja memória ou disco diminuíram desde {@code desde} e não voltaram: compara o maior valor anterior
+     * a uma redução no período com o valor de hoje. Ignora diferenças pequenas (menos de 10% ou de 1 GB), que vêm de
+     * memória de vídeo compartilhada ou de arredondamento do agente.
+     */
+    private List<Achado> pecasRetiradas(List<AtivoDO> ativos, LocalDateTime desde) {
+        Map<Long, AtivoDO> porId = ativos.stream().collect(Collectors.toMap(AtivoDO::getId, a -> a));
+        List<Achado> l = new ArrayList<>();
+        if (porId.isEmpty()) {
+            return l;
+        }
+        jdbcTemplate.query("""
+                SELECT ativo_id, campo, max(antes::bigint) AS antes, max(quando) AS quando FROM cmdb.historico
+                WHERE deleted = 0 AND tipo = 'campo' AND campo IN ('memoria_mb', 'disco_total_mb') AND quando >= ?
+                  AND CASE WHEN antes ~ '^[0-9]{1,15}$' AND depois ~ '^[0-9]{1,15}$' THEN depois::bigint < antes::bigint ELSE false END
+                GROUP BY ativo_id, campo
+                """, (org.springframework.jdbc.core.RowCallbackHandler) rs -> {
+            AtivoDO a = porId.get(rs.getLong("ativo_id"));
+            if (a == null) {
+                return;
+            }
+            String campo = rs.getString("campo");
+            long antes = rs.getLong("antes");
+            Number hoje = "memoria_mb".equals(campo) ? a.getMemoriaMb() : a.getDiscoTotalMb();
+            if (hoje == null || antes - hoje.longValue() < 1024 || hoje.longValue() * 10 > antes * 9) {
+                return;   // voltou, ou a diferença é pequena demais para ser uma peça
+            }
+            LocalDateTime quando = rs.getTimestamp("quando").toLocalDateTime();
+            l.add(new Achado("ativo", a.getId(), PECAS.get(campo) + " diminuiu: " + a.getNome() + " (" + gbTexto(antes) + " → "
+                    + gbTexto(hoje.longValue()) + ")", "Mudança vista pelo agente em " + quando(quando)
+                    + ". Confira se a peça foi trocada com registro; o alerta se encerra quando o valor voltar ou após o prazo da regra.",
+                    a.getDeptId()));
+        }, Timestamp.valueOf(desde));
+        return l;
+    }
+
+    private static String gbTexto(long mb) {
+        return Math.round(mb / 1024.0) + " GB";
     }
 
     private void sincronizar(AlertaRegraDO regra, Map<String, Achado> atuais, LocalDateTime agora, AlertaVOs.Avaliacao res, int[] chamados) {

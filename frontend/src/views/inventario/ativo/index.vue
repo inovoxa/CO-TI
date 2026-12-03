@@ -14,6 +14,25 @@
         Sem comunicação ({{ contagens.sem_contato ?? 0 }})
       </el-check-tag>
       <span class="flex-1"></span>
+      <el-dropdown trigger="click" @command="relatorio">
+        <el-button>
+          <Icon class="mr-5px" icon="ep:data-analysis" /> Relatórios
+          <Icon class="ml-4px" icon="ep:arrow-down" />
+        </el-button>
+        <template #dropdown>
+          <el-dropdown-menu>
+            <el-dropdown-item command="painel">
+              <Icon class="mr-5px" icon="ep:office-building" /> Painel da unidade
+            </el-dropdown-item>
+            <el-dropdown-item command="renovacao">
+              <Icon class="mr-5px" icon="ep:refresh-right" /> Plano de renovação
+            </el-dropdown-item>
+            <el-dropdown-item command="movimentacoes">
+              <Icon class="mr-5px" icon="ep:switch" /> Movimentações entre unidades
+            </el-dropdown-item>
+          </el-dropdown-menu>
+        </template>
+      </el-dropdown>
       <el-button @click="inconsistenciasRef.abrir()">
         <Icon class="mr-5px" icon="ep:warning" /> Inconsistências
       </el-button>
@@ -479,10 +498,21 @@
     </template>
   </Dialog>
   <InconsistenciasInventario ref="inconsistenciasRef" @corrigido="carregar" />
+  <PainelUnidade
+    ref="painelRef"
+    @filtrar="filtrarDoPainel"
+    @movimentacoes="(u) => movimentacoesRef?.abrir(u)"
+    @renovacao="(d) => renovacaoRef?.abrir(d)"
+  />
+  <RenovacaoInventario ref="renovacaoRef" @abrir="abrir" />
+  <MovimentacoesInventario ref="movimentacoesRef" @abrir="abrir" />
 </template>
 
 <script lang="ts" setup>
 import InconsistenciasInventario from './InconsistenciasInventario.vue'
+import MovimentacoesInventario from './MovimentacoesInventario.vue'
+import PainelUnidade from './PainelUnidade.vue'
+import RenovacaoInventario from './RenovacaoInventario.vue'
 import UsuarioSelect from '@/components/UsuarioSelect/index.vue'
 import FichaAtivo from './FichaAtivo.vue'
 import * as Inv from '@/api/inventario'
@@ -658,6 +688,27 @@ const limparSoftware = () => {
 
 const abrir = (id: number) => fichaRef.value?.abrir(id)
 
+// ---------- relatórios: painel da unidade, plano de renovação e movimentações ----------
+const painelRef = ref<InstanceType<typeof PainelUnidade>>()
+const renovacaoRef = ref<InstanceType<typeof RenovacaoInventario>>()
+const movimentacoesRef = ref<InstanceType<typeof MovimentacoesInventario>>()
+/** Os relatórios abrem na unidade do filtro, se houver */
+const relatorio = (r: string) => {
+  const unidade = unidades.value.find((u) => u.deptId === q.deptId)
+  if (r === 'painel') painelRef.value?.abrir(q.deptId)
+  else if (r === 'renovacao') renovacaoRef.value?.abrir(q.deptId)
+  else movimentacoesRef.value?.abrir(unidade?.nome)
+}
+/** Clique num número do painel: a lista na unidade, só com aquele filtro */
+const filtrarDoPainel = (f: Record<string, string | number>) => {
+  q.deptId = Number(f.deptId)
+  q.tipo = f.tipo ? String(f.tipo) : undefined
+  q.situacao = f.situacao ? String(f.situacao) : undefined
+  q.alerta = f.alerta ? String(f.alerta) : ''
+  q.discoTipo = f.discoTipo ? String(f.discoTipo) : undefined
+  buscar()
+}
+
 const carregarListas = async () => {}
 
 const abrirNovo = async () => {
@@ -742,6 +793,8 @@ const aplicarQuery = async () => {
   }
   // vindo de Unidades e endereços (coluna Computadores em uso): a unidade, com os subsetores
   if (route.query.deptId) q.deptId = Number(route.query.deptId)
+  // vindo de Unidades e endereços (botão Painel): abre o painel da unidade
+  if (route.query.painel) painelRef.value?.abrir(Number(route.query.painel))
   q.pageNo = 1
   await carregar()
   const id = Number(route.query.id)

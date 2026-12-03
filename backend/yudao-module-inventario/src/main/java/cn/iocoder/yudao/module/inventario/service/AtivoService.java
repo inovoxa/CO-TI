@@ -163,15 +163,23 @@ public class AtivoService {
     static final String ULTIMO_SINAL = "coalesce(greatest((SELECT max(r.ultima_vez) FROM cmdb.rede_dispositivo r"
             + " WHERE r.ativo_id = ativo.id AND r.deleted = 0), ultimo_contato), create_time)";
 
+    /**
+     * SQL do nome da unidade de um departamento: a dele ou, num subsetor, a "mãe" (sobe a árvore de departamentos até
+     * achar uma unidade de Unidades e endereços). Nulo fora de qualquer unidade. {@code coluna} é uma expressão fixa
+     * do código (ex.: a.dept_id), nunca texto do usuário.
+     */
+    static String unidadeSql(String coluna) {
+        return "(WITH RECURSIVE acima AS (SELECT id, parent_id, 0 AS n FROM system_dept WHERE id = " + coluna
+                + " UNION ALL SELECT d.id, d.parent_id, acima.n + 1 FROM system_dept d JOIN acima ON d.id = acima.parent_id WHERE acima.n < 50)"
+                + " SELECT u.name FROM acima JOIN monitor_unit u ON u.dept_id = acima.id AND u.deleted = 0"
+                + " ORDER BY acima.n, u.status, u.name LIMIT 1)";
+    }
+
     /** Colunas que a tela pode ordenar (só expressões daqui vão para o SQL, nunca o texto do usuário). */
     static final Map<String, String> ORDENS = Map.ofEntries(
             Map.entry("nome", "lower(nome)"), Map.entry("tag", "lower(tag)"), Map.entry("sistema", "lower(so_nome)"),
             Map.entry("usuario", "lower(coalesce((SELECT u.nickname FROM system_users u WHERE u.id = ativo.usuario_id), usuario_login))"),
-            // a unidade do setor ou, num subsetor, a "mãe": sobe a árvore de departamentos até achar uma unidade
-            Map.entry("unidade", "lower((WITH RECURSIVE acima AS (SELECT id, parent_id, 0 AS n FROM system_dept WHERE id = ativo.dept_id"
-                    + " UNION ALL SELECT d.id, d.parent_id, acima.n + 1 FROM system_dept d JOIN acima ON d.id = acima.parent_id WHERE acima.n < 50)"
-                    + " SELECT u.name FROM acima JOIN monitor_unit u ON u.dept_id = acima.id AND u.deleted = 0"
-                    + " ORDER BY acima.n, u.status, u.name LIMIT 1))"),
+            Map.entry("unidade", "lower(" + unidadeSql("ativo.dept_id") + ")"),
             Map.entry("ip", "(CASE WHEN ip ~ '^[0-9]{1,3}(\\.[0-9]{1,3}){3}$' THEN ip::inet END)"),
             Map.entry("contato", "ultimo_contato"), Map.entry("situacao", "situacao"), Map.entry("antivirus", "antivirus"),
             Map.entry("memoria", "memoria_mb"), Map.entry("tipo", "tipo"), Map.entry("patrimonio", "lower(patrimonio)"),
@@ -322,6 +330,8 @@ public class AtivoService {
         Set<Long> usuarios = p.getList().stream().map(HistoricoAtivoDO::getUserId).filter(Objects::nonNull).collect(Collectors.toSet());
         Map<Long, String> nomes = usuarios.isEmpty() ? Map.of() : adminUserMapper.selectByIds(usuarios).stream()
                 .collect(Collectors.toMap(AdminUserDO::getId, AdminUserDO::getNickname));
+        // o agente grava a unidade pelo número do departamento: mostra o nome
+        Map<Long, String> depts = p.getList().stream().anyMatch(h -> "dept_id".equals(h.getCampo())) ? unidadeRedeService.nomesDept() : Map.of();
         List<AtivoVOs.Historico> l = new ArrayList<>();
         for (HistoricoAtivoDO h : p.getList()) {
             AtivoVOs.Historico vo = new AtivoVOs.Historico();
@@ -329,8 +339,9 @@ public class AtivoService {
             vo.setQuando(h.getQuando());
             vo.setTipo(h.getTipo());
             vo.setCampo(h.getCampo());
-            vo.setAntes(h.getAntes());
-            vo.setDepois(h.getDepois());
+            boolean dept = "dept_id".equals(h.getCampo());
+            vo.setAntes(dept ? UnidadeRedeService.textoDept(h.getAntes(), depts) : h.getAntes());
+            vo.setDepois(dept ? UnidadeRedeService.textoDept(h.getDepois(), depts) : h.getDepois());
             vo.setUsuario(h.getUserId() == null ? "Agente" : nomes.getOrDefault(h.getUserId(), "#" + h.getUserId()));
             l.add(vo);
         }
@@ -609,9 +620,14 @@ public class AtivoService {
                 .antes(antes).depois(depois).userId(userId).build());
     }
 
+    /** Para o histórico: o nome da unidade (num subsetor, a "mãe"); fora de unidade, o do setor. */
     private String nomeDept(Long id) {
         if (id == null) {
             return null;
+        }
+        String unidade = unidadeRedeService.unidadeDe(List.of(id)).get(id);
+        if (unidade != null) {
+            return unidade;
         }
         DeptRespDTO d = deptApi.getDept(id);
         return d == null ? "#" + id : d.getName();

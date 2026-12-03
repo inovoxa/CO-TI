@@ -71,6 +71,12 @@ public class ConsistenciaInventarioService {
         private List<Map<String, Object>> setoresForaDeUnidade = new ArrayList<>();
         /** Unidades ativas sem nenhuma faixa de IP (nem num subsetor): as máquinas delas só ficam lá se escolhidas à mão */
         private List<Map<String, Object>> unidadesSemFaixa = new ArrayList<>();
+        /** Computadores (desktop e notebook) em uso sem número de patrimônio */
+        private int semPatrimonio;
+        /** Exemplos dos sem patrimônio (nome e unidade), para conferir */
+        private List<Map<String, Object>> exemplosSemPatrimonio = new ArrayList<>();
+        /** O mesmo patrimônio em mais de um ativo: patrimônio e os ativos */
+        private List<Map<String, Object>> patrimoniosRepetidos = new ArrayList<>();
     }
 
     private record Correcao(AtivoDO a, Item item, Long dept, Long usuario) {
@@ -173,7 +179,38 @@ public class ConsistenciaInventarioService {
         redes.entrySet().stream().sorted(Map.Entry.<String, Long>comparingByValue().reversed()).limit(20)
                 .forEach(e -> r.getRedesSemFaixa().add(Map.of("rede", e.getKey(), "maquinas", e.getValue())));
         cobertura(r, ativos, depts, faixas);
+        patrimonio(r, ativos);
         return out;
+    }
+
+    /** Computadores em uso sem patrimônio e patrimônio repetido (o mesmo número em mais de um ativo não baixado). */
+    private void patrimonio(Resultado r, List<AtivoDO> ativos) {
+        List<AtivoDO> sem = ativos.stream().filter(a -> Set.of("desktop", "notebook").contains(a.getTipo()) && "em_uso".equals(a.getSituacao())
+                && (a.getPatrimonio() == null || a.getPatrimonio().isBlank())).toList();
+        r.setSemPatrimonio(sem.size());
+        Map<Long, String> unidades = unidadeRedeService.unidadeDe(
+                ativos.stream().map(AtivoDO::getDeptId).filter(Objects::nonNull).collect(java.util.stream.Collectors.toSet()));
+        sem.stream().limit(20).forEach(a -> {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("id", a.getId());
+            m.put("nome", a.getNome());
+            m.put("unidade", a.getDeptId() == null ? "" : unidades.getOrDefault(a.getDeptId(), ""));
+            r.getExemplosSemPatrimonio().add(m);
+        });
+        // a comparação ignora espaços, zeros à esquerda e caixa: "00123" e "123 " são a mesma etiqueta
+        Map<String, List<AtivoDO>> porNumero = new TreeMap<>();
+        ativos.stream().filter(a -> a.getPatrimonio() != null && !a.getPatrimonio().isBlank())
+                .forEach(a -> porNumero.computeIfAbsent(chavePatrimonio(a.getPatrimonio()), k -> new ArrayList<>()).add(a));
+        porNumero.values().stream().filter(l -> l.size() > 1).limit(30).forEach(l -> {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("patrimonio", l.get(0).getPatrimonio().trim());
+            m.put("ativos", l.stream().map(a -> Map.of("id", a.getId(), "nome", a.getNome())).toList());
+            r.getPatrimoniosRepetidos().add(m);
+        });
+    }
+
+    static String chavePatrimonio(String p) {
+        return p.replaceAll("\\s+", "").toUpperCase(Locale.ROOT).replaceFirst("^0+(?=.)", "");
     }
 
     /** Setores fora de qualquer unidade e unidades sem faixa de IP: o que deixa a coluna Unidade com "—". */

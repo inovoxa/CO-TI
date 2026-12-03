@@ -45,6 +45,16 @@
       <el-table-column label="Unidade" min-width="200" prop="nome" sortable="custom">
         <template #default="{ row }">
           <span class="font-medium">{{ row.nome }}</span>
+          <el-tooltip v-if="veFaixas && row.deptId" content="Painel da unidade no inventário" placement="top">
+            <el-button
+              class="ml-4px"
+              link
+              type="primary"
+              @click="router.push({ name: 'InventarioAtivo', query: { painel: String(row.deptId) } })"
+            >
+              <Icon icon="ep:data-analysis" />
+            </el-button>
+          </el-tooltip>
           <el-tag v-if="!row.ativa" class="ml-6px" disable-transitions size="small" type="info"
             >inativa</el-tag
           >

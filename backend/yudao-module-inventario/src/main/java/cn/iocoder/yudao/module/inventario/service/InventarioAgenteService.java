@@ -324,6 +324,12 @@ public class InventarioAgenteService {
                 registrar(atual.getId(), agora, "campo", c.nome(), texto(antes), texto(depois));
             }
         }
+        if (!manual && daFaixa != null && !daFaixa.equals(atual.getDeptId())) {
+            // mudou de unidade pela faixa de IP (a máquina foi para outra rede): entra no histórico e nas movimentações.
+            // Guarda os números dos departamentos; o relatório de movimentações mostra os nomes.
+            registrar(atual.getId(), agora, "campo", "dept_id", atual.getDeptId() == null ? null : String.valueOf(atual.getDeptId()),
+                    String.valueOf(daFaixa));
+        }
         cmdbAtivoMapper.updateById(novo);
         // o updateById pula os nulos: unidade que saiu das faixas e login que não é mais de ninguém ficam vazios aqui
         if (!manual && daFaixa == null && atual.getDeptId() != null) {

@@ -690,6 +690,11 @@ export interface Inconsistencias {
   setoresForaDeUnidade: { setor: string; maquinas: number }[]
   /** Unidades ativas sem faixa de IP (nem num subsetor) */
   unidadesSemFaixa: { unidade: string; maquinas: number }[]
+  /** Computadores em uso sem número de patrimônio */
+  semPatrimonio: number
+  exemplosSemPatrimonio: { id: number; nome: string; unidade: string }[]
+  /** O mesmo patrimônio em mais de um ativo */
+  patrimoniosRepetidos: { patrimonio: string; ativos: { id: number; nome: string }[] }[]
 }
 export const getInconsistencias = (): Promise<Inconsistencias> =>
   request.get({ url: '/inventario/ativo/inconsistencias' })
@@ -703,8 +708,165 @@ export interface UnidadeAtivo {
   deptId: number
   ativa: boolean
 }
+// ========== painel da unidade ==========
+
+export interface PainelUnidade {
+  deptId: number
+  unidade: string
+  porTipo: Record<string, number>
+  computadores: number
+  discos: Record<string, number>
+  semSuporte: number
+  antivirus: number
+  semContato: number
+  semPatrimonio: number
+  estoque: number
+  manutencao: number
+  telefones: number
+  telefonesSemRamal: number
+  faixas: string[]
+  alertas: { id: number; titulo: string; inicio: string }[]
+  alertasAbertos: number
+  chamados: { id: number; titulo: string; abertoEm: string }[]
+  renovacaoSubstituir: number
+  renovacaoMelhorar: number
+  movimentacoes30Dias: number
+}
+export const getPainelUnidade = (deptId: number): Promise<PainelUnidade> =>
+  request.get({ url: '/inventario/ativo/painel-unidade', params: { deptId } })
+
+// ========== plano de renovação ==========
+
+export interface RenovacaoUnidade {
+  unidade: string
+  computadores: number
+  substituir: number
+  ssd: number
+  memoria: number
+  sistema: number
+}
+export interface RenovacaoMaquina {
+  id: number
+  nome: string
+  patrimonio?: string
+  unidade: string
+  /** substituir | melhorar */
+  acao: string
+  motivos: string[]
+  memoriaGb?: number
+  disco?: string
+  sistema?: string
+}
+export interface Renovacao {
+  computadores: number
+  substituir: number
+  melhorar: number
+  ssd: number
+  memoria: number
+  sistema: number
+  porUnidade: RenovacaoUnidade[]
+  maquinas: RenovacaoMaquina[]
+  cortado: boolean
+}
+export const getRenovacao = (deptId?: number): Promise<Renovacao> =>
+  request.get({ url: '/inventario/ativo/renovacao', params: { deptId } })
+export const exportarRenovacao = (deptId?: number): Promise<Blob> =>
+  request.download({ url: '/inventario/ativo/renovacao/exportar', params: { deptId } })
+
+// ========== movimentações entre unidades ==========
+
+export interface Movimentacao {
+  quando: string
+  ativoId: number
+  ativo: string
+  tipo: string
+  patrimonio?: string
+  de?: string
+  para?: string
+  /** faixa | faixas_aplicadas | sem_faixa | manual */
+  como: string
+  quem: string
+}
+export const COMO_MOVIMENTACAO: Record<string, string> = {
+  faixa: 'Faixa de IP (mudou de rede)',
+  faixas_aplicadas: 'Faixas aplicadas',
+  sem_faixa: 'Saiu das faixas',
+  manual: 'Escolhida à mão'
+}
+export const getMovimentacoes = (
+  params: { dias: number; unidade?: string }
+): Promise<{ dias: number; lista: Movimentacao[]; cortado: boolean }> =>
+  request.get({ url: '/inventario/ativo/movimentacoes', params })
+export const exportarMovimentacoes = (params: { dias: number; unidade?: string }): Promise<Blob> =>
+  request.download({ url: '/inventario/ativo/movimentacoes/exportar', params })
+
 /** Computadores (desktop e notebook) em uso por unidade, com os subsetores: departamento da unidade → quantidade */
 export const getComputadoresPorUnidade = (): Promise<Record<number, number>> =>
   request.get({ url: '/inventario/ativo/computadores-por-unidade' })
 export const getUnidadesAtivo = (): Promise<UnidadeAtivo[]> =>
   request.get({ url: '/inventario/ativo/unidades' })
+
+// ========== conferência de patrimônio ==========
+
+export interface ConferenciaResumo {
+  id: number
+  deptId: number
+  unidade: string
+  iniciadaEm: string
+  iniciadaPor?: string
+  concluidaEm?: string
+  concluidaPor?: string
+  observacao?: string
+  /** resultado → quantidade */
+  contagens: Record<string, number>
+}
+export interface ConferenciaItem {
+  id: number
+  ativoId?: number
+  /** estava na unidade quando a conferência começou */
+  esperado: boolean
+  /** pendente | encontrado | nao_encontrado | de_outra_unidade | nao_cadastrado */
+  resultado: string
+  lido?: string
+  observacao?: string
+  quem?: string
+  quando?: string
+  nome?: string
+  tipo?: string
+  patrimonio?: string
+  numeroSerie?: string
+  modelo?: string
+  usuario?: string
+  localizacao?: string
+  unidadeCadastrada?: string
+}
+export const RESULTADOS_CONFERENCIA: Record<string, { rotulo: string; cor: CorTag }> = {
+  pendente: { rotulo: 'Pendente', cor: 'info' },
+  encontrado: { rotulo: 'Encontrado', cor: 'success' },
+  nao_encontrado: { rotulo: 'Não encontrado', cor: 'danger' },
+  de_outra_unidade: { rotulo: 'É de outra unidade', cor: 'warning' },
+  nao_cadastrado: { rotulo: 'Não cadastrado', cor: 'warning' }
+}
+export const getConferencias = (): Promise<ConferenciaResumo[]> =>
+  request.get({ url: '/inventario/conferencia/list' })
+export const getConferencia = (
+  id: number
+): Promise<{ conferencia: ConferenciaResumo; itens: ConferenciaItem[] }> =>
+  request.get({ url: '/inventario/conferencia/get', params: { id } })
+export const iniciarConferencia = (deptId: number): Promise<number> =>
+  request.post({ url: '/inventario/conferencia/iniciar', data: { deptId } })
+export const lerConferencia = (
+  conferenciaId: number,
+  codigo: string
+): Promise<{ situacao: string; item: ConferenciaItem }> =>
+  request.post({ url: '/inventario/conferencia/ler', data: { conferenciaId, codigo } })
+export const marcarConferencia = (itemId: number, resultado: string, observacao?: string) =>
+  request.post({ url: '/inventario/conferencia/marcar', data: { itemId, resultado, observacao } })
+export const removerItemConferencia = (id: number) =>
+  request.delete({ url: '/inventario/conferencia/item', params: { id } })
+export const concluirConferencia = (id: number, observacao?: string) =>
+  request.post({ url: '/inventario/conferencia/concluir', data: { id, observacao } })
+export const excluirConferencia = (id: number) =>
+  request.delete({ url: '/inventario/conferencia/delete', params: { id } })
+export const exportarConferencia = (id: number): Promise<Blob> =>
+  request.download({ url: '/inventario/conferencia/exportar', params: { id } })

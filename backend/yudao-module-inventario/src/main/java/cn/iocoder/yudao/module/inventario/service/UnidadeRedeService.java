@@ -406,6 +406,18 @@ public class UnidadeRedeService {
         return s == null ? "" : s.trim().replaceAll("\\s+", " ").toLowerCase(Locale.ROOT);
     }
 
+    /**
+     * Valor de unidade gravado no histórico: o agente grava o número do departamento, as telas gravam o nome. Número vira
+     * o nome (de {@link #nomesDept()}); texto fica como está.
+     */
+    static String textoDept(String valor, Map<Long, String> nomes) {
+        if (valor == null || !valor.matches("\\d{1,18}")) {
+            return valor;
+        }
+        long id = Long.parseLong(valor);
+        return nomes.getOrDefault(id, "#" + id);
+    }
+
     /** Nome para mostrar de cada departamento: o da unidade (a dele ou a "mãe" de um subsetor); senão, o do setor. */
     Map<Long, String> nomesDept() {
         Map<Long, String> m = new HashMap<>();

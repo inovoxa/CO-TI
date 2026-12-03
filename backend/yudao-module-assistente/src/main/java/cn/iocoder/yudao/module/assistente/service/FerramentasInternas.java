@@ -15,6 +15,7 @@ import cn.iocoder.yudao.module.inventario.dal.mysql.CmdbAtivoMapper;
 import cn.iocoder.yudao.module.inventario.service.AlertaInventarioService;
 import cn.iocoder.yudao.module.inventario.service.ConsistenciaInventarioService;
 import cn.iocoder.yudao.module.inventario.service.AtivoService;
+import cn.iocoder.yudao.module.inventario.service.RenovacaoInventarioService;
 import cn.iocoder.yudao.module.inventario.service.UnidadeRedeService;
 import cn.iocoder.yudao.module.inventario.service.LicencaInventarioService;
 import cn.iocoder.yudao.module.inventario.service.RedeService;
@@ -80,6 +81,8 @@ public class FerramentasInternas {
     private AtivoService ativoService;
     @Resource
     private UnidadeRedeService unidadeRedeService;
+    @Resource
+    private RenovacaoInventarioService renovacaoInventarioService;
     @Resource
     private CmdbAtivoMapper cmdbAtivoMapper;
     @Resource
@@ -202,6 +205,13 @@ public class FerramentasInternas {
                 props(p("regra", "string", "sem_suporte | antivirus | disco_cheio | sem_contato | licenca_excedida"),
                         p("situacao", "string", "abertos (padrão) | encerrados | todos"), p("limite", "integer", "Padrão 20, máximo 50")),
                 new String[]{"inventario:ativo:query"}, this::alertas);
+        registrar("plano_renovacao", "Plano de renovação dos computadores (desktop e notebook) em uso: quantos substituir (até 4 GB,"
+                        + " ou sistema sem suporte com menos de 8 GB) e quantos melhorar (HD → SSD, mais memória, atualizar o sistema),"
+                        + " por unidade (subsetores na unidade \"mãe\"), com exemplos de máquinas. Use para \"quais unidades mais"
+                        + " precisam de troca\", \"quantas máquinas precisamos comprar\" ou \"quantos SSDs comprar\".",
+                props(p("unidade", "string", "Nome (ou parte) da unidade; sem unidade, todas"),
+                        p("limite", "integer", "Quantas máquinas de exemplo listar. Padrão 15, máximo 50")),
+                new String[]{"inventario:ativo:query"}, this::planoRenovacao);
         registrar("inconsistencias_inventario", "Verifica os ativos do inventário cuja unidade ou usuário não batem com as"
                         + " regras exatas: unidade = a escolhida à mão, senão a da faixa de IP (Unidades e endereços) do primeiro IP da"
                         + " máquina que cai numa faixa, senão nenhuma; usuário = a pessoa do portal dona do login que o agente informou."
@@ -580,6 +590,49 @@ public class FerramentasInternas {
         return r;
     }
 
+    private Object planoRenovacao(Contexto c) {
+        Long deptId = null;
+        String unidade = c.texto("unidade");
+        Map<String, Object> r = new LinkedHashMap<>();
+        if (unidade != null) {
+            Object escolha = escolherUnidade(unidade);
+            if (!(escolha instanceof Map.Entry<?, ?> u)) {
+                return escolha;
+            }
+            deptId = (Long) u.getKey();
+            r.put("unidade", u.getValue() + " (com os subsetores)");
+        }
+        RenovacaoInventarioService.Resultado p = renovacaoInventarioService.planejar(deptId);
+        r.put("computadores_em_uso", p.getComputadores());
+        r.put("substituir", p.getSubstituir());
+        r.put("melhorar", Map.of("total", p.getMelhorar(), "trocar_hd_por_ssd", p.getSsd(), "aumentar_memoria", p.getMemoria(),
+                "atualizar_sistema", p.getSistema()));
+        r.put("regras", "substituir: até 4 GB de memória, ou sistema sem suporte com menos de 8 GB; melhorar: só HD, menos de 8 GB,"
+                + " sistema sem suporte. Só dados do agente (não considera a idade da máquina).");
+        if (deptId == null) {
+            r.put("por_unidade", p.getPorUnidade().stream().limit(25).map(u -> {
+                Map<String, Object> m = new LinkedHashMap<>();
+                m.put("unidade", u.getUnidade());
+                m.put("em_uso", u.getComputadores());
+                m.put("substituir", u.getSubstituir());
+                m.put("ssd", u.getSsd());
+                m.put("memoria", u.getMemoria());
+                m.put("sistema", u.getSistema());
+                return m;
+            }).toList());
+        }
+        r.put("exemplos", p.getMaquinas().stream().limit(c.limite(15, 50)).map(m -> {
+            Map<String, Object> x = new LinkedHashMap<>();
+            x.put("maquina", m.getNome());
+            putSe(x, "patrimonio", m.getPatrimonio());
+            x.put("unidade", m.getUnidade());
+            x.put("acao", m.getAcao());
+            x.put("motivos", m.getMotivos());
+            return x;
+        }).toList());
+        return r;
+    }
+
     private Object resumoInventario(Contexto c) {
         String campo = Optional.ofNullable(c.texto("agrupar_por")).orElse("tipo");
         Function<AtivoDO, Object> chave = switch (campo) {
@@ -685,6 +738,9 @@ public class FerramentasInternas {
         // máquinas que aparecem sem unidade ("—") e unidades onde máquina nova não entra sozinha
         m.put("setores_fora_de_unidade", r.getSetoresForaDeUnidade());
         m.put("unidades_sem_faixa", r.getUnidadesSemFaixa());
+        m.put("computadores_sem_patrimonio", r.getSemPatrimonio());
+        m.put("exemplos_sem_patrimonio", r.getExemplosSemPatrimonio());
+        m.put("patrimonios_repetidos", r.getPatrimoniosRepetidos());
         return m;
     }
 

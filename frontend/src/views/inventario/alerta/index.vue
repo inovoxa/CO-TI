@@ -167,6 +167,7 @@ const URGENCIAS = ['Muito baixa', 'Baixa', 'Média', 'Alta', 'Muito alta']
 const LIMITES: Record<string, { max: number; unidade: string }> = {
   disco_cheio: { max: 90, unidade: '% livre' },
   sem_contato: { max: 365, unidade: 'dias' },
+  peca_retirada: { max: 365, unidade: 'dias (prazo)' },
   rede_desconhecido: { max: 30, unidade: 'dias (visto)' },
   suprimento_baixo: { max: 90, unidade: '% restante' }
 }
