@@ -33,7 +33,7 @@ public class SoftwareDesatualizadoService {
     static final int LISTA_MAXIMA = 3000;
 
     @Resource
-    private CmdbSoftwareRegraMapper regraMapper;
+    private CmdbSoftwareRegraMapper cmdbSoftwareRegraMapper;
     @Resource
     private CmdbAtivoMapper cmdbAtivoMapper;
     @Resource
@@ -59,7 +59,7 @@ public class SoftwareDesatualizadoService {
     // ------------------------------------------------------------------ avaliação
 
     Avaliacao avaliar() {
-        List<SoftwareRegraDO> regras = regraMapper.selectList(new LambdaQueryWrapperX<SoftwareRegraDO>()
+        List<SoftwareRegraDO> regras = cmdbSoftwareRegraMapper.selectList(new LambdaQueryWrapperX<SoftwareRegraDO>()
                 .eq(SoftwareRegraDO::getAtivo, true).orderByAsc(SoftwareRegraDO::getId));
         Map<Long, SoftwareDesatualizado.Regra> preparadas = new LinkedHashMap<>();
         regras.forEach(r -> preparadas.put(r.getId(), SoftwareDesatualizado.Regra.de(r.getId(), r.getTipo(), r.getPadrao(), r.getExcluir(),
@@ -221,7 +221,7 @@ public class SoftwareDesatualizadoService {
             it.setMotivo(i.regra().getMotivo());
             r.getItens().add(it);
         });
-        for (SoftwareRegraDO x : regraMapper.selectList(new LambdaQueryWrapperX<SoftwareRegraDO>().orderByAsc(SoftwareRegraDO::getNome))) {
+        for (SoftwareRegraDO x : cmdbSoftwareRegraMapper.selectList(new LambdaQueryWrapperX<SoftwareRegraDO>().orderByAsc(SoftwareRegraDO::getNome))) {
             SoftwareDesatualizadoVOs.Regra vo = converter(x);
             int[] c = contagem.getOrDefault(x.getId(), new int[2]);
             vo.setInstalacoes(c[0]);
@@ -249,14 +249,14 @@ public class SoftwareDesatualizadoService {
                 .tolerancia(recente ? req.getTolerancia() : 0).motivo(vazioNulo(req.getMotivo()))
                 .ativo(!Boolean.FALSE.equals(req.getAtivo())).build();
         if (req.getId() == null) {
-            regraMapper.insert(r);
+            cmdbSoftwareRegraMapper.insert(r);
         } else {
-            if (regraMapper.selectById(req.getId()) == null) {
+            if (cmdbSoftwareRegraMapper.selectById(req.getId()) == null) {
                 throw exception(REGRA_SOFTWARE_INVALIDA, "regra não encontrada");
             }
-            regraMapper.updateById(r);
+            cmdbSoftwareRegraMapper.updateById(r);
             // campos que ficaram vazios também precisam ir para o banco
-            regraMapper.update(null, new com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper<SoftwareRegraDO>()
+            cmdbSoftwareRegraMapper.update(null, new com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper<SoftwareRegraDO>()
                     .eq(SoftwareRegraDO::getId, r.getId()).set(SoftwareRegraDO::getExcluir, r.getExcluir())
                     .set(SoftwareRegraDO::getVersaoMinima, r.getVersaoMinima()).set(SoftwareRegraDO::getMotivo, r.getMotivo()));
         }
@@ -265,11 +265,11 @@ public class SoftwareDesatualizadoService {
     }
 
     public void excluir(Long id, Long userId) {
-        SoftwareRegraDO r = regraMapper.selectById(id);
+        SoftwareRegraDO r = cmdbSoftwareRegraMapper.selectById(id);
         if (r == null) {
             throw exception(REGRA_SOFTWARE_INVALIDA, "regra não encontrada");
         }
-        regraMapper.deleteById(id);
+        cmdbSoftwareRegraMapper.deleteById(id);
         auditoriaService.registrar("inventario.regra_software_excluida", userId, null, Map.of("regra", id, "nome", r.getNome()));
     }
 

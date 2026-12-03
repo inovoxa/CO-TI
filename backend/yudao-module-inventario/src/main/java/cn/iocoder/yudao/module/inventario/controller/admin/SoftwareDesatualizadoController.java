@@ -25,14 +25,14 @@ import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUti
 public class SoftwareDesatualizadoController {
 
     @Resource
-    private SoftwareDesatualizadoService service;
+    private SoftwareDesatualizadoService softwareDesatualizadoService;
 
     @GetMapping
     @Operation(summary = "Softwares desatualizados e sem suporte nos computadores em uso, com o resumo das regras")
     @PreAuthorize("@ss.hasPermission('inventario:ativo:query')")
     public CommonResult<SoftwareDesatualizadoVOs.Resultado> resultado(@RequestParam(value = "deptId", required = false) Long deptId,
                                                                      @RequestParam(value = "regraId", required = false) Long regraId) {
-        return success(service.resultado(deptId, regraId));
+        return success(softwareDesatualizadoService.resultado(deptId, regraId));
     }
 
     @GetMapping("/exportar")
@@ -40,21 +40,21 @@ public class SoftwareDesatualizadoController {
     @PreAuthorize("@ss.hasPermission('inventario:ativo:query')")
     public void exportar(@RequestParam(value = "deptId", required = false) Long deptId,
                          @RequestParam(value = "regraId", required = false) Long regraId, HttpServletResponse resposta) throws IOException {
-        Planilha.responder(resposta, "softwares-desatualizados.xlsx", service.planilha(deptId, regraId));
+        Planilha.responder(resposta, "softwares-desatualizados.xlsx", softwareDesatualizadoService.planilha(deptId, regraId));
     }
 
     @PostMapping("/regra")
     @Operation(summary = "Criar ou alterar uma regra")
     @PreAuthorize("@ss.hasPermission('inventario:alerta:update')")
     public CommonResult<Long> salvar(@Valid @RequestBody SoftwareDesatualizadoVOs.Regra req) {
-        return success(service.salvar(req, getLoginUserId()));
+        return success(softwareDesatualizadoService.salvar(req, getLoginUserId()));
     }
 
     @DeleteMapping("/regra")
     @Operation(summary = "Excluir uma regra")
     @PreAuthorize("@ss.hasPermission('inventario:alerta:update')")
     public CommonResult<Boolean> excluir(@RequestParam("id") Long id) {
-        service.excluir(id, getLoginUserId());
+        softwareDesatualizadoService.excluir(id, getLoginUserId());
         return success(true);
     }
 
