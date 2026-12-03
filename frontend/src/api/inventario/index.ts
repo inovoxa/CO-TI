@@ -908,3 +908,61 @@ export const excluirConferencia = (id: number) =>
   request.delete({ url: '/inventario/conferencia/delete', params: { id } })
 export const exportarConferencia = (id: number): Promise<Blob> =>
   request.download({ url: '/inventario/conferencia/exportar', params: { id } })
+
+// ---------- softwares desatualizados e sem suporte ----------
+export interface RegraSoftware {
+  id?: number
+  nome: string
+  /** Palavras que precisam aparecer no nome do software */
+  padrao: string
+  /** Palavras que descartam o software (no nome ou na versão) */
+  excluir?: string
+  tipo: 'minima' | 'recente' | 'sem_suporte'
+  versaoMinima?: string
+  tolerancia?: number
+  motivo?: string
+  ativo?: boolean
+  /** Versão mínima ou a mais recente vista no parque */
+  referencia?: string
+  /** Computadores com o software */
+  instalacoes?: number
+  problemas?: number
+  softwares?: string[]
+}
+export interface ItemSoftwareDesatualizado {
+  ativoId: number
+  ativo: string
+  unidade?: string
+  usuario?: string
+  regraId: number
+  regra: string
+  software: string
+  versao?: string
+  situacao: 'desatualizado' | 'sem_suporte'
+  referencia?: string
+  motivo?: string
+}
+export interface SoftwaresDesatualizados {
+  computadores: number
+  computadoresComProblema: number
+  problemas: number
+  regras: RegraSoftware[]
+  itens: ItemSoftwareDesatualizado[]
+  cortado: boolean
+}
+export const TIPOS_REGRA_SOFTWARE: Record<string, string> = {
+  recente: 'Atrás da mais recente do parque',
+  minima: 'Abaixo da versão mínima',
+  sem_suporte: 'Sem suporte ou não permitido'
+}
+export const getSoftwaresDesatualizados = (params: {
+  deptId?: number
+  regraId?: number
+}): Promise<SoftwaresDesatualizados> =>
+  request.get({ url: '/inventario/software-desatualizado', params })
+export const exportarSoftwaresDesatualizados = (params: { deptId?: number; regraId?: number }) =>
+  request.download({ url: '/inventario/software-desatualizado/exportar', params })
+export const salvarRegraSoftware = (data: RegraSoftware): Promise<number> =>
+  request.post({ url: '/inventario/software-desatualizado/regra', data })
+export const excluirRegraSoftware = (id: number) =>
+  request.delete({ url: '/inventario/software-desatualizado/regra?id=' + id })

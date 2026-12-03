@@ -76,6 +76,8 @@ public class AlertaInventarioService {
     private UnidadeRedeService unidadeRedeService;
     @Resource
     private JdbcTemplate jdbcTemplate;
+    @Resource
+    private SoftwareDesatualizadoService softwareDesatualizadoService;
 
     // ======================================================================================= regras
 
@@ -302,6 +304,16 @@ public class AlertaInventarioService {
                 }
             }
             case "peca_retirada" -> l.addAll(pecasRetiradas(ativos, agora.minusDays(regra.getLimite() == null ? 30 : regra.getLimite())));
+            case "software_desatualizado" -> {
+                Map<Long, List<String>> problemas = softwareDesatualizadoService.problemasPorAtivo();
+                for (AtivoDO a : ativos) {
+                    List<String> p = problemas.get(a.getId());
+                    if (p != null) {
+                        l.add(new Achado("ativo", a.getId(), "Software desatualizado ou sem suporte: " + a.getNome()
+                                + " (" + p.size() + ")", String.join("; ", p), a.getDeptId()));
+                    }
+                }
+            }
             default -> log.warn("[inventario] regra de alerta desconhecida: {}", regra.getCodigo());
         }
         return l;

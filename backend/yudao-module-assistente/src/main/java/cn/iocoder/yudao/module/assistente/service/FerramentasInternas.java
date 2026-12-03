@@ -89,6 +89,8 @@ public class FerramentasInternas {
     @Resource
     private cn.iocoder.yudao.module.identidade.service.HigieneAdService higieneAdService;
     @Resource
+    private cn.iocoder.yudao.module.inventario.service.SoftwareDesatualizadoService softwareDesatualizadoService;
+    @Resource
     @org.springframework.context.annotation.Lazy
     private IntegridadeService integridadeService;
     @Resource
@@ -220,6 +222,15 @@ public class FerramentasInternas {
                 props(p("unidade", "string", "Nome (ou parte) da unidade; sem unidade, todas"),
                         p("limite", "integer", "Quantas máquinas de exemplo listar. Padrão 15, máximo 50")),
                 new String[]{"inventario:ativo:query"}, this::planoRenovacao);
+        registrar("softwares_desatualizados", "Softwares desatualizados e sem suporte nos computadores em uso, pelas regras"
+                        + " cadastradas (navegadores e utilitários atrás da versão mais recente do parque, abaixo da versão mínima, ou"
+                        + " sem suporte do fabricante como Office 2016/2019, Flash e Java 7). Devolve o resumo por regra e os"
+                        + " computadores com problema. Use para \"quais máquinas têm Office 2016\", \"Chrome desatualizado\" ou"
+                        + " \"software sem suporte por unidade\".",
+                props(p("unidade", "string", "Nome (ou parte) da unidade; sem unidade, todas"),
+                        p("regra", "string", "Nome (ou parte) da regra, ex.: Chrome, Office 2016; vazio = todas"),
+                        p("limite", "integer", "Quantos computadores listar. Padrão 30, máximo 100")),
+                new String[]{"inventario:ativo:query"}, this::softwaresDesatualizados);
         registrar("integridade_coti", "Checkup do CO-TI numa resposta só: backup (último, falha, atraso), espaço em disco, rotinas"
                         + " agendadas com erro ou paradas, filas de e-mail e webhooks, migrações do banco, inconsistências do inventário"
                         + " (unidade, usuário, patrimônio faltando ou repetido, setores fora de unidade, unidades sem faixa de IP) e"
@@ -663,6 +674,56 @@ public class FerramentasInternas {
                     return y;
                 }).toList());
         return m;
+    }
+
+    private Object softwaresDesatualizados(Contexto c) {
+        Long deptId = null;
+        Map<String, Object> r = new LinkedHashMap<>();
+        String unidade = c.texto("unidade");
+        if (unidade != null) {
+            Object escolha = escolherUnidade(unidade);
+            if (!(escolha instanceof Map.Entry<?, ?> u)) {
+                return escolha;
+            }
+            deptId = (Long) u.getKey();
+            r.put("unidade", u.getValue() + " (com os subsetores)");
+        }
+        var res = softwareDesatualizadoService.resultado(deptId, null);
+        String regra = c.texto("regra");
+        String q = regra == null ? null : semAcento(regra);
+        var regras = res.getRegras().stream().filter(g -> q == null || semAcento(g.getNome()).contains(q)).toList();
+        if (regras.isEmpty()) {
+            return Map.of("total", 0, "observacao", "nenhuma regra com '" + regra + "'",
+                    "regras", res.getRegras().stream().map(g -> g.getNome()).toList());
+        }
+        Set<Long> ids = regras.stream().map(g -> g.getId()).collect(java.util.stream.Collectors.toSet());
+        r.put("computadores_em_uso", res.getComputadores());
+        r.put("computadores_com_problema", res.getComputadoresComProblema());
+        r.put("regras", regras.stream().map(g -> {
+            Map<String, Object> y = new LinkedHashMap<>();
+            y.put("nome", g.getNome());
+            y.put("tipo", g.getTipo());
+            putSe(y, "referencia", g.getReferencia());
+            putSe(y, "motivo", g.getMotivo());
+            y.put("ligada", g.getAtivo());
+            y.put("computadores_com_o_software", g.getInstalacoes());
+            y.put("com_problema", g.getProblemas());
+            return y;
+        }).toList());
+        var itens = res.getItens().stream().filter(i -> ids.contains(i.getRegraId())).toList();
+        r.put("total_problemas", itens.size());
+        r.put("computadores", itens.stream().limit(c.limite(30, 100)).map(i -> {
+            Map<String, Object> y = new LinkedHashMap<>();
+            y.put("computador", i.getAtivo());
+            putSe(y, "unidade", i.getUnidade());
+            putSe(y, "usuario", i.getUsuario());
+            y.put("regra", i.getRegra());
+            putSe(y, "versao", i.getVersao());
+            y.put("situacao", i.getSituacao());
+            putSe(y, "referencia", i.getReferencia());
+            return y;
+        }).toList());
+        return r;
     }
 
     private Object planoRenovacao(Contexto c) {

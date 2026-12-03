@@ -1,0 +1,70 @@
+package cn.iocoder.yudao.module.inventario.controller.admin.vo;
+
+import jakarta.validation.constraints.Size;
+import lombok.Data;
+
+import java.util.ArrayList;
+import java.util.List;
+
+public final class SoftwareDesatualizadoVOs {
+
+    private SoftwareDesatualizadoVOs() {
+    }
+
+    @Data
+    public static class Regra {
+        private Long id;
+        @Size(max = 100)
+        private String nome;
+        @Size(max = 200)
+        private String padrao;
+        @Size(max = 200)
+        private String excluir;
+        /** minima | recente | sem_suporte */
+        private String tipo;
+        @Size(max = 50)
+        private String versaoMinima;
+        private Integer tolerancia;
+        @Size(max = 300)
+        private String motivo;
+        private Boolean ativo;
+        // só na resposta
+        /** Versão mínima ou a mais recente vista no parque */
+        private String referencia;
+        /** Computadores (que quem consulta enxerga) com o software */
+        private int instalacoes;
+        private int problemas;
+        /** Alguns nomes do catálogo que a regra pegou, para conferir o padrão */
+        private List<String> softwares = new ArrayList<>();
+    }
+
+    @Data
+    public static class Item {
+        private Long ativoId;
+        private String ativo;
+        private String unidade;
+        private String usuario;
+        private Long regraId;
+        private String regra;
+        /** Nomes do catálogo que caíram na regra neste computador */
+        private String software;
+        private String versao;
+        /** desatualizado | sem_suporte */
+        private String situacao;
+        private String referencia;
+        private String motivo;
+    }
+
+    @Data
+    public static class Resultado {
+        private int computadores;
+        /** Computadores com algum problema */
+        private int computadoresComProblema;
+        private int problemas;
+        private List<Regra> regras = new ArrayList<>();
+        private List<Item> itens = new ArrayList<>();
+        /** A lista foi cortada (o total está em problemas) */
+        private boolean cortado;
+    }
+
+}

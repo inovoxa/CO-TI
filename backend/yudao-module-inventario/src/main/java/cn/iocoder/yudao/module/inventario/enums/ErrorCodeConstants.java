@@ -35,6 +35,7 @@ public interface ErrorCodeConstants {
     ErrorCode FAIXA_INVALIDA = new ErrorCode(1_103_000_024, "Faixa de IP: {}");
     ErrorCode LIMPEZA_INVALIDA = new ErrorCode(1_103_000_023, "Limpeza: {}");
     ErrorCode ACESSO_REMOTO_INVALIDO = new ErrorCode(1_103_000_029, "Acesso remoto: {}");
+    ErrorCode REGRA_SOFTWARE_INVALIDA = new ErrorCode(1_103_000_030, "Regra de software: {}");
     ErrorCode CONFERENCIA_INVALIDA = new ErrorCode(1_103_000_028, "Conferência: {}");
     ErrorCode RELATORIO_GRANDE_DEMAIS = new ErrorCode(1_103_000_022, "O relatório teria {} linhas e o limite é {}. Use mais filtros e tente de novo");
 

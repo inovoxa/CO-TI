@@ -1,5 +1,16 @@
 <template>
   <ContentWrap>
+    <el-tabs v-model="aba" class="-mb-15px" @tab-change="trocarAba">
+      <el-tab-pane label="Catálogo" name="catalogo" />
+      <el-tab-pane label="Desatualizados e sem suporte" name="desatualizados" />
+    </el-tabs>
+  </ContentWrap>
+
+  <ContentWrap v-show="aba === 'desatualizados'">
+    <SoftwareDesatualizado ref="desatualizadosRef" />
+  </ContentWrap>
+
+  <ContentWrap v-show="aba === 'catalogo'">
     <el-form :inline="true" class="-mb-15px" label-width="0">
       <el-form-item>
         <el-input
@@ -18,7 +29,7 @@
     </el-form>
   </ContentWrap>
 
-  <ContentWrap>
+  <ContentWrap v-show="aba === 'catalogo'">
     <el-table
       v-loading="loading"
       :data="lista"
@@ -57,9 +68,18 @@
 
 <script lang="ts" setup>
 import * as Inv from '@/api/inventario'
+import SoftwareDesatualizado from './SoftwareDesatualizado.vue'
 
 defineOptions({ name: 'InventarioSoftware' })
 const router = useRouter()
+const route = useRoute()
+
+/** catalogo | desatualizados (atalho: ?aba=desatualizados) */
+const aba = ref(route.query.aba === 'desatualizados' ? 'desatualizados' : 'catalogo')
+const desatualizadosRef = ref<InstanceType<typeof SoftwareDesatualizado>>()
+const trocarAba = (a: string | number) => {
+  if (a === 'desatualizados') desatualizadosRef.value?.iniciar()
+}
 
 const loading = ref(true)
 const lista = ref<Inv.Software[]>([])
@@ -85,5 +105,8 @@ const buscar = () => {
 const verAtivos = (s: Inv.Software) =>
   router.push({ path: '/inventario/ativos', query: { softwareId: s.id, software: s.nome } })
 
-onMounted(carregar)
+onMounted(() => {
+  carregar()
+  if (aba.value === 'desatualizados') nextTick(() => desatualizadosRef.value?.iniciar())
+})
 </script>
