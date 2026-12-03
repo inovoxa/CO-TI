@@ -15,6 +15,7 @@ import cn.iocoder.yudao.module.inventario.dal.mysql.CmdbAtivoMapper;
 import cn.iocoder.yudao.module.inventario.service.AlertaInventarioService;
 import cn.iocoder.yudao.module.inventario.service.ConsistenciaInventarioService;
 import cn.iocoder.yudao.module.inventario.service.AtivoService;
+import cn.iocoder.yudao.module.inventario.service.UnidadeRedeService;
 import cn.iocoder.yudao.module.inventario.service.LicencaInventarioService;
 import cn.iocoder.yudao.module.inventario.service.RedeService;
 import cn.iocoder.yudao.module.inventario.service.PacoteService;
@@ -77,6 +78,8 @@ public class FerramentasInternas {
     private PermissionCommonApi permissionApi;
     @Resource
     private AtivoService ativoService;
+    @Resource
+    private UnidadeRedeService unidadeRedeService;
     @Resource
     private CmdbAtivoMapper cmdbAtivoMapper;
     @Resource
@@ -174,10 +177,23 @@ public class FerramentasInternas {
         registrar("detalhar_ativo", "Detalhe de um ativo: hardware, peças, softwares instalados, alertas abertos e chamados ligados.",
                 props(p("id", "integer", "Número do ativo (de buscar_ativos)"), p("nome", "string", "Nome da máquina, se não souber o número")),
                 new String[]{"inventario:ativo:query"}, this::detalharAtivo);
-        registrar("resumo_inventario", "Quantidades do inventário agrupadas por um campo, mais os totais de alertas. Para o tipo de disco"
-                        + " (SSD/HD), agrupe por disco: \"desconhecido\" é disco cujo modelo não diz se é SSD ou HD, e \"(sem informação)\""
-                        + " são ativos sem discos informados (impressoras, cadastros manuais).",
-                props(p("agrupar_por", "string", "sistema | fabricante | modelo | tipo | disco | antivirus | situacao | unidade | origem")),
+        registrar("resumo_inventario", "Quantidades do inventário agrupadas por um campo, mais os totais de alertas. Aceita os mesmos"
+                        + " filtros de buscar_ativos para comparar: por exemplo, agrupar_por=unidade com disco=hdd responde \"quais"
+                        + " unidades têm mais computadores sem SSD\"; com alerta=sem_suporte, \"Windows sem suporte por unidade\"."
+                        + " Por unidade, os subsetores entram na unidade \"mãe\". Para o tipo de disco (SSD/HD), agrupe por disco:"
+                        + " \"desconhecido\" é disco cujo modelo não diz se é SSD ou HD, e \"(sem informação)\" são ativos sem discos"
+                        + " informados (impressoras, cadastros manuais).",
+                props(p("agrupar_por", "string", "sistema | fabricante | modelo | tipo | disco | antivirus | situacao | unidade | origem"),
+                        p("tipo", "string", "computador (desktop + notebook) | desktop | notebook | servidor | virtual | impressora"
+                                + " | monitor | rede | telefone | outro"),
+                        p("sistema", "string", "Nome do sistema operacional, ou parte dele (ex.: Windows 10)"),
+                        p("fabricante", "string", "Fabricante (ex.: Dell)"),
+                        p("antivirus", "string", "ativo | desatualizado | ausente | desconhecido"),
+                        p("disco", "string", "com_ssd (só SSD ou SSD + HD) | ssd | hdd (só HD) | misto | desconhecido"),
+                        p("alerta", "string", "sem_suporte | antivirus | sem_contato"),
+                        p("situacao", "string", "em_uso | estoque | manutencao | baixado (padrão: todos menos os baixados)"),
+                        p("unidade", "string", "Nome (ou parte) da unidade, como em Unidades e endereços"),
+                        p("memoria_min_gb", "integer", "Memória mínima em GB"), p("memoria_max_gb", "integer", "Memória máxima em GB")),
                 new String[]{"inventario:ativo:query"}, this::resumoInventario);
         registrar("buscar_softwares", "Catálogo de softwares encontrados nas máquinas, com quantas instalações e as licenças ligadas.",
                 props(p("busca", "string", "Parte do nome do software ou da editora"), p("limite", "integer", "Padrão 20, máximo 50")),
@@ -189,7 +205,8 @@ public class FerramentasInternas {
         registrar("inconsistencias_inventario", "Verifica os ativos do inventário cuja unidade ou usuário não batem com as"
                         + " regras exatas: unidade = a escolhida à mão, senão a da faixa de IP (Unidades e endereços) do primeiro IP da"
                         + " máquina que cai numa faixa, senão nenhuma; usuário = a pessoa do portal dona do login que o agente informou."
-                        + " Devolve as contagens, exemplos (atual → correto, com o motivo) e as redes sem faixa cadastrada.",
+                        + " Devolve as contagens, exemplos (atual → correto, com o motivo), as redes sem faixa cadastrada, os setores"
+                        + " fora de qualquer unidade (máquinas que aparecem sem unidade) e as unidades sem faixa de IP.",
                 props(p("limite", "integer", "Quantos exemplos listar. Padrão 30, máximo 60")),
                 new String[]{"inventario:ativo:query"}, this::inconsistencias);
         registrar("corrigir_inventario", "ALTERA DADOS: corrige a unidade e/ou o usuário dos ativos apontados por"
@@ -240,8 +257,12 @@ public class FerramentasInternas {
                         p("limite", "integer", "Padrão 15, máximo 40")),
                 new String[]{"atendimento:conversa:query"}, this::conversas);
         // ---------------------------------------------------------------- pessoas e Centro de Operações
-        registrar("buscar_pessoas", "Procura pessoas cadastradas (nome, login, e-mail, unidade, celular) e quantos ativos usam.",
-                props(p("busca", "string", "Nome, login ou e-mail"), p("limite", "integer", "Padrão 10, máximo 30")),
+        registrar("buscar_pessoas", "Procura pessoas cadastradas (nome, login, e-mail, unidade, setor, celular) e as máquinas que"
+                        + " usam. Com unidade, lista quem trabalha nela (com os subsetores) e devolve o total: use para \"quem"
+                        + " trabalha na UPA Central\" ou \"quantas pessoas tem na unidade X\".",
+                props(p("busca", "string", "Nome, login ou e-mail (opcional quando há unidade)"),
+                        p("unidade", "string", "Nome (ou parte) da unidade, como em Unidades e endereços"),
+                        p("limite", "integer", "Padrão 10, máximo 30")),
                 new String[]{"system:user:query"}, this::buscarPessoas);
         registrar("buscar_contatos", "Lista de ramais e telefones: ramal, fixo, celular e WhatsApp de pessoas, salas e serviços, e os contatos"
                         + " de emergência de cada unidade. Use para saber com quem falar em uma unidade ou qual é o número de alguém."
@@ -352,10 +373,17 @@ public class FerramentasInternas {
 
     // ======================================================================================= inventário
 
-    private Object buscarAtivos(Contexto c) {
+    /**
+     * Filtros comuns de buscar_ativos e resumo_inventario. {@code sistemas} traz os nomes de sistema operacional que
+     * casaram com o texto (pode ser mais de um: "Windows 10" casa com Pro e Enterprise); {@code erro} é a resposta
+     * pronta quando algum filtro não acha nada ou precisa que a pessoa escolha.
+     */
+    private record FiltroAtivos(AtivoVOs.PaginaReq req, Map<String, Object> obs, List<String> sistemas, Map<String, Object> erro) {
+    }
+
+    private FiltroAtivos filtroAtivos(Contexto c) {
         AtivoVOs.PaginaReq req = new AtivoVOs.PaginaReq();
-        req.setPageNo(1);
-        req.setPageSize(c.limite(20, 50));
+        Map<String, Object> obs = new LinkedHashMap<>();
         req.setBusca(c.texto("busca"));
         req.setTipo(c.texto("tipo"));
         req.setFabricante(c.texto("fabricante"));
@@ -367,44 +395,36 @@ public class FerramentasInternas {
         req.setSituacao(Optional.ofNullable(c.texto("situacao")).orElse("nao_baixado"));
         req.setMemoriaMinGb(c.inteiro("memoria_min_gb"));
         req.setMemoriaMaxGb(c.inteiro("memoria_max_gb"));
-        Map<String, Object> obs = new LinkedHashMap<>();
+        List<String> sistemas = null;
         String sistema = c.texto("sistema");
         if (sistema != null) {
             // o modelo costuma dar só parte do nome ("Windows 10"): escolhe os nomes existentes que contêm o texto
-            List<String> nomes = ativoService.opcoes().getSistemas().stream().map(m -> String.valueOf(m.get("valor")))
+            sistemas = ativoService.opcoes().getSistemas().stream().map(m -> String.valueOf(m.get("valor")))
                     .filter(v -> semAcento(v).contains(semAcento(sistema))).toList();
-            if (nomes.isEmpty()) {
-                return Map.of("total", 0, "observacao", "nenhum sistema operacional com '" + sistema + "' no inventário");
+            if (sistemas.isEmpty()) {
+                return new FiltroAtivos(req, obs, sistemas,
+                        Map.of("total", 0, "observacao", "nenhum sistema operacional com '" + sistema + "' no inventário"));
             }
-            if (nomes.size() == 1) {
-                req.setSistema(nomes.get(0));
-            } else {
-                return porVariosSistemas(req, nomes);
+            if (sistemas.size() == 1) {
+                req.setSistema(sistemas.get(0));
             }
         }
         String unidade = c.texto("unidade");
         if (unidade != null) {
-            // procura só pelo nome em Unidades e endereços (o que a coluna Unidade mostra), sem diferença de acento e caixa
-            String q = semAcento(unidade);
-            List<Map.Entry<Long, String>> achadas = ativoService.unidadesPorDept().entrySet().stream()
-                    .filter(e -> semAcento(e.getValue()).contains(q)).toList();
-            if (achadas.isEmpty()) {
-                return Map.of("total", 0, "observacao", "nenhuma unidade com '" + unidade + "'");
+            Object escolha = escolherUnidade(unidade);
+            if (!(escolha instanceof Map.Entry<?, ?> u)) {
+                @SuppressWarnings("unchecked")
+                Map<String, Object> erro = (Map<String, Object>) escolha;
+                return new FiltroAtivos(req, obs, sistemas, erro);
             }
-            Map.Entry<Long, String> escolhida = achadas.stream().filter(e -> semAcento(e.getValue()).equals(q)).findFirst()
-                    .orElse(achadas.get(0));
-            if (achadas.size() > 1 && !semAcento(escolhida.getValue()).equals(q)) {
-                return Map.of("total", 0, "observacao", "várias unidades têm esse nome: peça para a pessoa escolher",
-                        "unidades", achadas.stream().map(Map.Entry::getValue).limit(20).toList());
-            }
-            req.setDeptId(escolhida.getKey());
-            obs.put("unidade", escolhida.getValue());
+            req.setDeptId((Long) u.getKey());
+            obs.put("unidade", u.getValue() + " (com os subsetores)");
         }
         String pessoa = c.texto("pessoa");
         if (pessoa != null) {
             AdminUserDO u = pessoas(pessoa, 1).stream().findFirst().orElse(null);
             if (u == null) {
-                return Map.of("total", 0, "observacao", "nenhuma pessoa com '" + pessoa + "'");
+                return new FiltroAtivos(req, obs, sistemas, Map.of("total", 0, "observacao", "nenhuma pessoa com '" + pessoa + "'"));
             }
             req.setUsuarioId(u.getId());
             obs.put("pessoa", u.getNickname() + " (" + u.getUsername() + ")");
@@ -416,23 +436,60 @@ public class FerramentasInternas {
             pg.setPageSize(1);
             List<AtivoVOs.SoftwareResp> s = ativoService.softwares(software, pg).getList();
             if (s.isEmpty()) {
-                return Map.of("total", 0, "observacao", "nenhum software com '" + software + "' no catálogo");
+                return new FiltroAtivos(req, obs, sistemas,
+                        Map.of("total", 0, "observacao", "nenhum software com '" + software + "' no catálogo"));
             }
             req.setSoftwareId(s.get(0).getId());
             obs.put("software", s.get(0).getNome());
         }
+        return new FiltroAtivos(req, obs, sistemas, null);
+    }
+
+    /**
+     * Unidade pelo nome em Unidades e endereços (o que a coluna Unidade mostra), sem diferença de acento e caixa.
+     * Devolve o par departamento → nome, ou a resposta pronta quando não acha ou há várias parecidas.
+     */
+    private Object escolherUnidade(String unidade) {
+        String q = semAcento(unidade);
+        List<Map.Entry<Long, String>> achadas = ativoService.unidadesPorDept().entrySet().stream()
+                .filter(e -> semAcento(e.getValue()).contains(q)).toList();
+        if (achadas.isEmpty()) {
+            return Map.of("total", 0, "observacao", "nenhuma unidade com '" + unidade + "'");
+        }
+        Optional<Map.Entry<Long, String>> exata = achadas.stream().filter(e -> semAcento(e.getValue()).equals(q)).findFirst();
+        if (exata.isPresent()) {
+            return exata.get();
+        }
+        if (achadas.size() > 1) {
+            return Map.of("total", 0, "observacao", "várias unidades têm esse nome: peça para a pessoa escolher",
+                    "unidades", achadas.stream().map(Map.Entry::getValue).limit(20).toList());
+        }
+        return achadas.get(0);
+    }
+
+    private Object buscarAtivos(Contexto c) {
+        FiltroAtivos f = filtroAtivos(c);
+        if (f.erro() != null) {
+            return f.erro();
+        }
+        AtivoVOs.PaginaReq req = f.req();
+        req.setPageNo(1);
+        req.setPageSize(c.limite(20, 50));
+        if (f.sistemas() != null && f.sistemas().size() > 1) {
+            return porVariosSistemas(req, f.sistemas(), f.obs());
+        }
         PageResult<AtivoVOs.Resp> p = ativoService.pagina(req);
         Map<String, Object> r = new LinkedHashMap<>();
         r.put("total", p.getTotal());
-        if (!obs.isEmpty()) {
-            r.put("filtros_resolvidos", obs);
+        if (!f.obs().isEmpty()) {
+            r.put("filtros_resolvidos", f.obs());
         }
         r.put("ativos", p.getList().stream().map(FerramentasInternas::ativoResumo).toList());
         return r;
     }
 
-    /** "Windows 10" casa com vários nomes (Pro, Enterprise...): soma as buscas. */
-    private Object porVariosSistemas(AtivoVOs.PaginaReq req, List<String> nomes) {
+    /** "Windows 10" casa com vários nomes (Pro, Enterprise...): soma as buscas, com os outros filtros (unidade etc.). */
+    private Object porVariosSistemas(AtivoVOs.PaginaReq req, List<String> nomes, Map<String, Object> obs) {
         long total = 0;
         List<Map<String, Object>> ativos = new ArrayList<>();
         Map<String, Long> porSistema = new LinkedHashMap<>();
@@ -445,6 +502,9 @@ public class FerramentasInternas {
         }
         Map<String, Object> r = new LinkedHashMap<>();
         r.put("total", total);
+        if (!obs.isEmpty()) {
+            r.put("filtros_resolvidos", obs);
+        }
         r.put("por_sistema", porSistema);
         r.put("ativos", ativos);
         return r;
@@ -533,24 +593,35 @@ public class FerramentasInternas {
             case "origem" -> AtivoDO::getOrigem;
             default -> AtivoDO::getTipo;
         };
-        // a consulta passa pelo escopo de unidade de quem pergunta
-        List<AtivoDO> ativos = cmdbAtivoMapper.selectList(new LambdaQueryWrapperX<AtivoDO>().ne(AtivoDO::getSituacao, "baixado"));
-        Map<Object, Long> grupos = ativos.stream().collect(Collectors.groupingBy(a -> Optional.ofNullable(chave.apply(a)).orElse("(sem informação)"),
-                Collectors.counting()));
-        Map<String, String> nomesDept = new HashMap<>();
-        if ("unidade".equals(campo)) {
-            Set<Long> ids = grupos.keySet().stream().filter(k -> k instanceof Long).map(k -> (Long) k).collect(Collectors.toSet());
-            // só o nome da unidade (Unidades e endereços); setor que não é unidade conta como "(sem unidade)"
-            Map<Long, String> nomesUn = ativoService.nomesUnidade(ids);
-            ids.forEach(id -> nomesDept.put(String.valueOf(id), nomesUn.getOrDefault(id, "(sem unidade)")));
-            nomesDept.put("(sem informação)", "(sem unidade)");
+        // os mesmos filtros de buscar_ativos (tipo, disco, sistema, antivírus, unidade...); sem filtro = todos os não baixados.
+        // A consulta passa pelo escopo de unidade de quem pergunta.
+        FiltroAtivos f = filtroAtivos(c);
+        if (f.erro() != null) {
+            return f.erro();
         }
+        List<String> sistemas = f.sistemas();
+        List<AtivoDO> ativos = ativoService.filtrar(f.req()).stream()
+                .filter(a -> sistemas == null || sistemas.contains(a.getSoNome())).toList();
+        // por unidade: o nome em Unidades e endereços, com os subsetores somados na unidade "mãe"
+        Map<Long, String> nomesUn = "unidade".equals(campo)
+                ? ativoService.nomesUnidade(ativos.stream().map(AtivoDO::getDeptId).filter(Objects::nonNull).collect(Collectors.toSet()))
+                : Map.of();
+        Function<AtivoDO, String> rotulo = "unidade".equals(campo)
+                ? a -> a.getDeptId() == null ? "(sem unidade)" : nomesUn.getOrDefault(a.getDeptId(), "(sem unidade)")
+                : a -> Optional.ofNullable(chave.apply(a)).map(String::valueOf).orElse("(sem informação)");
+        Map<String, Long> grupos = ativos.stream().collect(Collectors.groupingBy(rotulo, Collectors.counting()));
         Map<String, Long> ordenado = new LinkedHashMap<>();
-        grupos.entrySet().stream().sorted(Map.Entry.<Object, Long>comparingByValue().reversed()).limit(60)
-                .forEach(e -> ordenado.merge(nomesDept.getOrDefault(String.valueOf(e.getKey()), String.valueOf(e.getKey())), e.getValue(), Long::sum));
+        grupos.entrySet().stream().sorted(Map.Entry.<String, Long>comparingByValue().reversed()).limit(60)
+                .forEach(e -> ordenado.put(e.getKey(), e.getValue()));
         Map<String, Object> r = new LinkedHashMap<>();
-        r.put("total_nao_baixados", ativos.size());
+        r.put("total", ativos.size());
+        if (!f.obs().isEmpty()) {
+            r.put("filtros_resolvidos", f.obs());
+        }
         r.put("agrupado_por", campo);
+        if (grupos.size() > ordenado.size()) {
+            r.put("observacao", "mostrando os " + ordenado.size() + " maiores de " + grupos.size() + " grupos");
+        }
         r.put("grupos", ordenado);
         r.put("alertas", ativoService.contagens());
         return r;
@@ -611,6 +682,9 @@ public class FerramentasInternas {
             return x;
         }).toList());
         m.put("redes_sem_faixa", r.getRedesSemFaixa());
+        // máquinas que aparecem sem unidade ("—") e unidades onde máquina nova não entra sozinha
+        m.put("setores_fora_de_unidade", r.getSetoresForaDeUnidade());
+        m.put("unidades_sem_faixa", r.getUnidadesSemFaixa());
         return m;
     }
 
@@ -878,27 +952,61 @@ public class FerramentasInternas {
 
     private Object buscarPessoas(Contexto c) {
         String busca = c.texto("busca");
-        if (busca == null) {
-            return Map.of("erro", "informe nome, login ou e-mail");
+        String unidade = c.texto("unidade");
+        if (busca == null && unidade == null) {
+            return Map.of("erro", "informe nome, login ou e-mail, ou a unidade");
         }
-        List<AdminUserDO> l = pessoas(busca, c.limite(10, 30));
+        int limite = c.limite(10, 30);
+        Map<String, Object> res = new LinkedHashMap<>();
+        List<AdminUserDO> l;
+        if (unidade == null) {
+            l = pessoas(busca, limite);
+        } else {
+            // quem está na unidade ou num subsetor dela (o subsetor de outra unidade fica com aquela)
+            Object escolha = escolherUnidade(unidade);
+            if (!(escolha instanceof Map.Entry<?, ?> u)) {
+                return escolha;
+            }
+            Long deptUnidade = (Long) u.getKey();
+            Set<Long> todos = deptMapper.selectList().stream().map(DeptDO::getId).collect(Collectors.toSet());
+            Set<Long> daUnidade = unidadeRedeService.deptDaUnidade(todos).entrySet().stream()
+                    .filter(e -> deptUnidade.equals(e.getValue())).map(Map.Entry::getKey).collect(Collectors.toSet());
+            LambdaQueryWrapperX<AdminUserDO> q = new LambdaQueryWrapperX<AdminUserDO>().in(AdminUserDO::getDeptId, daUnidade)
+                    .eq(AdminUserDO::getStatus, 0);
+            if (busca != null) {
+                String b = busca.trim();
+                q.and(w -> w.apply("nickname ILIKE {0}", "%" + b + "%").or().apply("username ILIKE {0}", "%" + b + "%")
+                        .or().apply("email ILIKE {0}", "%" + b + "%"));
+            }
+            res.put("unidade", u.getValue() + " (com os subsetores; só pessoas ativas)");
+            res.put("total", adminUserMapper.selectCount(q));
+            l = adminUserMapper.selectList(q.orderByAsc(AdminUserDO::getNickname).last("LIMIT " + limite));
+        }
         Set<Long> depts = l.stream().map(AdminUserDO::getDeptId).filter(Objects::nonNull).collect(Collectors.toSet());
         Map<Long, String> nomes = depts.isEmpty() ? Map.of() : deptMapper.selectByIds(depts).stream()
                 .collect(Collectors.toMap(DeptDO::getId, DeptDO::getName));
+        // unidade = o nome em Unidades e endereços (num subsetor, a unidade "mãe"); setor = o departamento, quando é outro
+        Map<Long, String> unidades = unidadeRedeService.unidadeDe(depts);
         boolean veAtivos = permissionApi.hasAnyPermissions(c.userId(), "inventario:ativo:query");
-        return Map.of("pessoas", l.stream().map(u -> {
+        res.put("pessoas", l.stream().map(u -> {
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("nome", u.getNickname());
             m.put("login", u.getUsername());
             putSe(m, "email", u.getEmail());
             putSe(m, "celular", u.getMobile());
-            putSe(m, "unidade", u.getDeptId() == null ? null : nomes.get(u.getDeptId()));
+            String un = u.getDeptId() == null ? null : unidades.get(u.getDeptId());
+            String setor = u.getDeptId() == null ? null : nomes.get(u.getDeptId());
+            putSe(m, "unidade", un);
+            if (setor != null && !setor.equals(un)) {
+                m.put("setor", setor);
+            }
             m.put("ativa", Integer.valueOf(0).equals(u.getStatus()));
             if (veAtivos) {
                 m.put("maquinas", ativoService.doUsuario(u.getId()).stream().map(AtivoVOs.Resp::getNome).toList());
             }
             return m;
         }).toList());
+        return res;
     }
 
     /** Passa pelo serviço da lista, que já esconde o celular restrito de quem não pode vê-lo. */

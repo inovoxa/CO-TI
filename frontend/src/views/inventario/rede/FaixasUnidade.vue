@@ -31,7 +31,7 @@
           <template v-if="row.deptNome">{{ row.deptNome }}</template>
           <el-tooltip
             v-else
-            content="A faixa está ligada a um setor que não é uma unidade: edite e escolha a unidade"
+            content="A faixa está ligada a um setor fora de qualquer unidade: edite e escolha a unidade"
             placement="top"
           >
             <span class="text-[var(--el-color-warning)]">— (sem unidade)</span>

@@ -686,6 +686,10 @@ export interface Inconsistencias {
   usuarioErrado: number
   itens: InconsistenciaItem[]
   redesSemFaixa: { rede: string; maquinas: number }[]
+  /** Setores com máquinas fora de qualquer unidade (na coluna Unidade aparecem "—") */
+  setoresForaDeUnidade: { setor: string; maquinas: number }[]
+  /** Unidades ativas sem faixa de IP (nem num subsetor) */
+  unidadesSemFaixa: { unidade: string; maquinas: number }[]
 }
 export const getInconsistencias = (): Promise<Inconsistencias> =>
   request.get({ url: '/inventario/ativo/inconsistencias' })
@@ -699,5 +703,8 @@ export interface UnidadeAtivo {
   deptId: number
   ativa: boolean
 }
+/** Computadores (desktop e notebook) em uso por unidade, com os subsetores: departamento da unidade → quantidade */
+export const getComputadoresPorUnidade = (): Promise<Record<number, number>> =>
+  request.get({ url: '/inventario/ativo/computadores-por-unidade' })
 export const getUnidadesAtivo = (): Promise<UnidadeAtivo[]> =>
   request.get({ url: '/inventario/ativo/unidades' })

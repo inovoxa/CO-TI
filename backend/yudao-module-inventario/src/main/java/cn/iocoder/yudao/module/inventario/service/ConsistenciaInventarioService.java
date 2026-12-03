@@ -67,6 +67,10 @@ public class ConsistenciaInventarioService {
         private List<Item> itens = new ArrayList<>();
         /** Redes sem faixa com máquinas: cadastrar a faixa resolve a unidade delas */
         private List<Map<String, Object>> redesSemFaixa = new ArrayList<>();
+        /** Setores com máquinas que não ficam dentro de nenhuma unidade: na coluna Unidade elas aparecem "—" */
+        private List<Map<String, Object>> setoresForaDeUnidade = new ArrayList<>();
+        /** Unidades ativas sem nenhuma faixa de IP (nem num subsetor): as máquinas delas só ficam lá se escolhidas à mão */
+        private List<Map<String, Object>> unidadesSemFaixa = new ArrayList<>();
     }
 
     private record Correcao(AtivoDO a, Item item, Long dept, Long usuario) {
@@ -168,7 +172,40 @@ public class ConsistenciaInventarioService {
         }
         redes.entrySet().stream().sorted(Map.Entry.<String, Long>comparingByValue().reversed()).limit(20)
                 .forEach(e -> r.getRedesSemFaixa().add(Map.of("rede", e.getKey(), "maquinas", e.getValue())));
+        cobertura(r, ativos, depts, faixas);
         return out;
+    }
+
+    /** Setores fora de qualquer unidade e unidades sem faixa de IP: o que deixa a coluna Unidade com "—". */
+    private void cobertura(Resultado r, List<AtivoDO> ativos, Map<Long, String> depts, List<Faixas.Faixa> faixas) {
+        Set<Long> comAtivo = new HashSet<>();
+        ativos.forEach(a -> Optional.ofNullable(a.getDeptId()).ifPresent(comAtivo::add));
+        Map<Long, String> unidadeDoSetor = unidadeRedeService.unidadeDe(comAtivo);
+        Map<Long, Long> fora = new HashMap<>();
+        Map<String, Long> porUnidade = new HashMap<>();
+        for (AtivoDO a : ativos) {
+            if (a.getDeptId() == null) {
+                continue;
+            }
+            String u = unidadeDoSetor.get(a.getDeptId());
+            if (u == null) {
+                fora.merge(a.getDeptId(), 1L, Long::sum);
+            } else {
+                porUnidade.merge(u, 1L, Long::sum);
+            }
+        }
+        fora.entrySet().stream().sorted(Map.Entry.<Long, Long>comparingByValue().reversed()).limit(30)
+                .forEach(e -> r.getSetoresForaDeUnidade().add(Map.of("setor", depts.getOrDefault(e.getKey(), "#" + e.getKey()),
+                        "maquinas", e.getValue())));
+        // unidade coberta = alguma faixa aponta para ela ou para um subsetor dela
+        Set<String> cobertas = new HashSet<>(unidadeRedeService.unidadeDe(
+                faixas.stream().map(Faixas.Faixa::deptId).collect(java.util.stream.Collectors.toSet())).values());
+        jdbcTemplate.queryForList("""
+                        SELECT DISTINCT u.name FROM monitor_unit u JOIN system_dept d ON d.id = u.dept_id AND d.deleted = 0
+                        WHERE u.deleted = 0 AND u.status = 0 ORDER BY u.name
+                        """, String.class).stream()
+                .filter(nome -> !cobertas.contains(nome))
+                .forEach(nome -> r.getUnidadesSemFaixa().add(Map.of("unidade", nome, "maquinas", porUnidade.getOrDefault(nome, 0L))));
     }
 
     private static Item item(AtivoDO a, String tipo) {

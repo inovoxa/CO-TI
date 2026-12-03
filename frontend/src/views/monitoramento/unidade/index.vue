@@ -94,6 +94,27 @@
         sortable="custom"
         width="120"
       />
+      <el-table-column
+        v-if="veFaixas"
+        align="right"
+        label="Computadores em uso"
+        prop="computadores"
+        sortable="custom"
+        width="130"
+      >
+        <template #default="{ row }">
+          <el-tooltip
+            v-if="computadores[row.deptId]"
+            content="Desktops e notebooks em uso, com os subsetores. Clique para ver no inventário."
+            placement="top"
+          >
+            <el-link type="primary" @click="verComputadores(row)">{{
+              computadores[row.deptId]
+            }}</el-link>
+          </el-tooltip>
+          <span v-else class="text-[var(--el-text-color-placeholder)]">0</span>
+        </template>
+      </el-table-column>
       <el-table-column v-if="pode" label="" width="190">
         <template #default="{ row }">
           <el-button link type="primary" @click="abrir(row)">Editar</el-button>
@@ -507,13 +528,28 @@ watch(filtradas, (f) => {
 const carregar = async () => {
   loading.value = true
   try {
-    const [u, f] = await Promise.all([Mon.getUnidades(), veFaixas ? Inv.getFaixas() : Promise.resolve([])])
-    lista.value = u
+    const [u, f, c] = await Promise.all([
+      Mon.getUnidades(),
+      veFaixas ? Inv.getFaixas() : Promise.resolve([]),
+      veFaixas ? Inv.getComputadoresPorUnidade() : Promise.resolve({} as Record<number, number>)
+    ])
+    computadores.value = c
+    // o total entra na linha para a coluna poder ser ordenada como as outras
+    lista.value = u.map((x) => ({ ...x, computadores: (x.deptId && c[x.deptId]) || 0 }))
     faixas.value = f
   } finally {
     loading.value = false
   }
 }
+
+// ---------- computadores da unidade (inventário: desktop e notebook em uso, com os subsetores) ----------
+const router = useRouter()
+const computadores = ref<Record<number, number>>({})
+const verComputadores = (u: Mon.Unidade) =>
+  router.push({
+    name: 'InventarioAtivo',
+    query: { deptId: String(u.deptId), tipo: 'computador', situacao: 'em_uso' }
+  })
 
 // ---------- faixas de IP da unidade (as do inventário, pelo departamento da unidade) ----------
 const veFaixas = checkPermi(['inventario:ativo:query'])

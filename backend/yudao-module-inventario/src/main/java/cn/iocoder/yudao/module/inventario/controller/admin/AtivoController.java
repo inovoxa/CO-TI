@@ -62,6 +62,13 @@ public class AtivoController {
                 """));
     }
 
+    @GetMapping("/computadores-por-unidade")
+    @Operation(summary = "Computadores (desktop e notebook) em uso por unidade, com os subsetores: departamento da unidade → quantidade")
+    @PreAuthorize("@ss.hasPermission('inventario:ativo:query')")
+    public CommonResult<Map<Long, Long>> computadoresPorUnidade() {
+        return success(ativoService.computadoresPorUnidade());
+    }
+
     @GetMapping("/inconsistencias")
     @Operation(summary = "Unidade e usuário que não batem com as regras (faixa do IP; login do agente)")
     @PreAuthorize("@ss.hasPermission('inventario:ativo:query')")

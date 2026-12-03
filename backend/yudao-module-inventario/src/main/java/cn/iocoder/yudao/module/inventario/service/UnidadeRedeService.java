@@ -81,8 +81,9 @@ public class UnidadeRedeService {
     }
 
     public List<UnidadeRedeVOs.Faixa> listar() {
-        // a coluna Unidade mostra só o nome em Unidades e endereços; faixa ligada a setor que não é unidade fica sem nome
-        Map<Long, String> unidades = nomesUnidade();
+        // a coluna Unidade mostra só o nome em Unidades e endereços (num subsetor, a unidade "mãe");
+        // faixa fora de qualquer unidade fica sem nome
+        Map<Long, String> unidades = unidadeDe(jdbcTemplate.queryForList("SELECT DISTINCT dept_id FROM cmdb.unidade_rede", Long.class));
         List<UnidadeRedeVOs.Faixa> l = jdbcTemplate.query("""
                 SELECT f.id, f.cidr, f.dept_id, f.observacao FROM cmdb.unidade_rede f ORDER BY f.cidr
                 """, (rs, i) -> {
@@ -405,13 +406,51 @@ public class UnidadeRedeService {
         return s == null ? "" : s.trim().replaceAll("\\s+", " ").toLowerCase(Locale.ROOT);
     }
 
-    /** Nome para mostrar de cada departamento: o da unidade (Unidades e endereços) quando é uma; senão, o do setor. */
+    /** Nome para mostrar de cada departamento: o da unidade (a dele ou a "mãe" de um subsetor); senão, o do setor. */
     Map<Long, String> nomesDept() {
         Map<Long, String> m = new HashMap<>();
         jdbcTemplate.query("SELECT id, name FROM system_dept WHERE deleted = 0",
                 (RowCallbackHandler) rs -> m.put(rs.getLong("id"), rs.getString("name")));
-        m.putAll(nomesUnidade());
+        m.putAll(unidadeDe(new HashSet<>(m.keySet())));
         return m;
+    }
+
+    /**
+     * Nome da unidade de cada departamento: a dele, se for uma unidade; num subsetor, a do primeiro departamento acima
+     * que é unidade (a unidade "mãe"). Fica de fora quem não está dentro de nenhuma unidade.
+     */
+    public Map<Long, String> unidadeDe(Collection<Long> depts) {
+        Map<Long, String> unidades = nomesUnidade();
+        Map<Long, String> res = new HashMap<>();
+        deptDaUnidade(depts, unidades.keySet()).forEach((d, u) -> res.put(d, unidades.get(u)));
+        return res;
+    }
+
+    /** Departamento da unidade de cada departamento: o próprio, se for unidade; num subsetor, o da unidade "mãe". */
+    public Map<Long, Long> deptDaUnidade(Collection<Long> depts) {
+        return deptDaUnidade(depts, nomesUnidade().keySet());
+    }
+
+    private Map<Long, Long> deptDaUnidade(Collection<Long> depts, Set<Long> unidades) {
+        Map<Long, Long> res = new HashMap<>();
+        if (depts.isEmpty()) {
+            return res;
+        }
+        Map<Long, Long> pai = new HashMap<>();
+        jdbcTemplate.query("SELECT id, parent_id FROM system_dept WHERE deleted = 0",
+                (RowCallbackHandler) rs -> pai.put(rs.getLong("id"), rs.getLong("parent_id")));
+        for (Long d : depts) {
+            Long atual = d;
+            // o limite só protege de uma árvore com ciclo
+            for (int i = 0; atual != null && i < 50; i++) {
+                if (unidades.contains(atual)) {
+                    res.put(d, atual);
+                    break;
+                }
+                atual = pai.get(atual);
+            }
+        }
+        return res;
     }
 
     /** Só as unidades (Unidades e endereços): departamento → nome; havendo mais de uma, a ativa e depois a primeira pelo nome. */

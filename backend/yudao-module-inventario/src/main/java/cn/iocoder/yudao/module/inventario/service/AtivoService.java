@@ -71,6 +71,19 @@ public class AtivoService {
     // ======================================================================================= consulta
 
     public PageResult<AtivoVOs.Resp> pagina(AtivoVOs.PaginaReq req) {
+        LambdaQueryWrapperX<AtivoDO> q = filtro(req);
+        q.last(ordenacao(req.getOrdem(), req.getDirecao()));
+        PageResult<AtivoDO> p = cmdbAtivoMapper.selectPage(req, q);
+        return new PageResult<>(converter(p.getList()), p.getTotal());
+    }
+
+    /** Os ativos que passam nos filtros da tela (sem paginar nem converter): para contagens e resumos. */
+    public List<AtivoDO> filtrar(AtivoVOs.PaginaReq req) {
+        return cmdbAtivoMapper.selectList(filtro(req));
+    }
+
+    /** Os filtros da tela Ativos (e do assistente), sem ordenação. */
+    LambdaQueryWrapperX<AtivoDO> filtro(AtivoVOs.PaginaReq req) {
         LambdaQueryWrapperX<AtivoDO> q = new LambdaQueryWrapperX<AtivoDO>()
                 .eqIfPresent(AtivoDO::getTipo, "computador".equals(req.getTipo()) ? null : req.getTipo())
                 .eqIfPresent(AtivoDO::getSituacao, "nao_baixado".equals(req.getSituacao()) ? null : req.getSituacao())
@@ -130,9 +143,7 @@ public class AtivoService {
             q.apply("EXISTS (SELECT 1 FROM cmdb.ativo_software x WHERE x.ativo_id = ativo.id AND x.deleted = 0 AND x.software_id = {0})",
                     req.getSoftwareId());
         }
-        q.last(ordenacao(req.getOrdem(), req.getDirecao()));
-        PageResult<AtivoDO> p = cmdbAtivoMapper.selectPage(req, q);
-        return new PageResult<>(converter(p.getList()), p.getTotal());
+        return q;
     }
 
     /** Sistemas, fabricantes e modelos que existem (no escopo de quem consulta), para os filtros. */
@@ -156,8 +167,11 @@ public class AtivoService {
     static final Map<String, String> ORDENS = Map.ofEntries(
             Map.entry("nome", "lower(nome)"), Map.entry("tag", "lower(tag)"), Map.entry("sistema", "lower(so_nome)"),
             Map.entry("usuario", "lower(coalesce((SELECT u.nickname FROM system_users u WHERE u.id = ativo.usuario_id), usuario_login))"),
-            Map.entry("unidade", "lower((SELECT u.name FROM monitor_unit u WHERE u.dept_id = ativo.dept_id AND u.deleted = 0"
-                    + " ORDER BY u.status, u.name LIMIT 1))"),
+            // a unidade do setor ou, num subsetor, a "mãe": sobe a árvore de departamentos até achar uma unidade
+            Map.entry("unidade", "lower((WITH RECURSIVE acima AS (SELECT id, parent_id, 0 AS n FROM system_dept WHERE id = ativo.dept_id"
+                    + " UNION ALL SELECT d.id, d.parent_id, acima.n + 1 FROM system_dept d JOIN acima ON d.id = acima.parent_id WHERE acima.n < 50)"
+                    + " SELECT u.name FROM acima JOIN monitor_unit u ON u.dept_id = acima.id AND u.deleted = 0"
+                    + " ORDER BY acima.n, u.status, u.name LIMIT 1))"),
             Map.entry("ip", "(CASE WHEN ip ~ '^[0-9]{1,3}(\\.[0-9]{1,3}){3}$' THEN ip::inet END)"),
             Map.entry("contato", "ultimo_contato"), Map.entry("situacao", "situacao"), Map.entry("antivirus", "antivirus"),
             Map.entry("memoria", "memoria_mb"), Map.entry("tipo", "tipo"), Map.entry("patrimonio", "lower(patrimonio)"),
@@ -633,19 +647,24 @@ public class AtivoService {
         return res;
     }
 
-    /** Nome da unidade (Unidades e endereços) de cada departamento; havendo mais de uma, a ativa e depois a primeira pelo nome */
-    public Map<Long, String> nomesUnidade(Collection<Long> depts) {
-        Map<Long, String> res = new HashMap<>();
-        if (depts.isEmpty()) {
-            return res;
-        }
-        String marcas = depts.stream().map(d -> "?").collect(Collectors.joining(","));
-        jdbcTemplate.query("SELECT dept_id, name FROM monitor_unit WHERE deleted = 0 AND dept_id IN (" + marcas + ")"
-                        + " ORDER BY status, name",
-                rs -> {
-                    res.putIfAbsent(rs.getLong("dept_id"), rs.getString("name"));
-                }, depts.toArray());
+    /**
+     * Computadores (desktop e notebook) em uso por unidade, com os subsetores somados na unidade "mãe": departamento da
+     * unidade → quantidade. Respeita o escopo de unidade de quem consulta.
+     */
+    public Map<Long, Long> computadoresPorUnidade() {
+        Map<Long, Long> porDept = new HashMap<>();
+        cmdbAtivoMapper.selectList(new LambdaQueryWrapperX<AtivoDO>().in(AtivoDO::getTipo, "desktop", "notebook")
+                        .eq(AtivoDO::getSituacao, "em_uso").isNotNull(AtivoDO::getDeptId))
+                .forEach(a -> porDept.merge(a.getDeptId(), 1L, Long::sum));
+        Map<Long, Long> unidade = unidadeRedeService.deptDaUnidade(porDept.keySet());
+        Map<Long, Long> res = new HashMap<>();
+        porDept.forEach((d, n) -> Optional.ofNullable(unidade.get(d)).ifPresent(u -> res.merge(u, n, Long::sum)));
         return res;
+    }
+
+    /** Nome da unidade de cada departamento: a dele ou, num subsetor, a unidade "mãe" (o primeiro acima que é unidade) */
+    public Map<Long, String> nomesUnidade(Collection<Long> depts) {
+        return unidadeRedeService.unidadeDe(depts);
     }
 
     List<AtivoVOs.Resp> converter(List<AtivoDO> lista) {

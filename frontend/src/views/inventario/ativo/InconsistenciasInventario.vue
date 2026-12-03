@@ -53,6 +53,37 @@
             >{{ x.rede }} · {{ x.maquinas }} máquina(s)</el-tag
           >
         </template>
+        <template v-if="r.setoresForaDeUnidade?.length">
+          <div class="mt-12px font-bold">Setores fora de qualquer unidade</div>
+          <div class="dica mb-4px">
+            As máquinas destes setores aparecem com "—" na coluna Unidade e ficam fora das contagens
+            por unidade. Escolha a unidade no ativo ou ligue o setor a uma unidade em Unidades e
+            endereços.
+          </div>
+          <el-tag
+            v-for="x in r.setoresForaDeUnidade"
+            :key="x.setor"
+            class="mb-4px mr-6px"
+            disable-transitions
+            type="warning"
+            >{{ x.setor }} · {{ x.maquinas }} máquina(s)</el-tag
+          >
+        </template>
+        <template v-if="r.unidadesSemFaixa?.length">
+          <div class="mt-12px font-bold">Unidades sem faixa de IP</div>
+          <div class="dica mb-4px">
+            Nenhuma faixa aponta para estas unidades (nem para um subsetor delas): uma máquina nova só
+            entra nelas se a unidade for escolhida à mão. Cadastre a faixa em Inventário → Rede.
+          </div>
+          <el-tag
+            v-for="x in r.unidadesSemFaixa"
+            :key="x.unidade"
+            class="mb-4px mr-6px"
+            disable-transitions
+            type="info"
+            >{{ x.unidade }}{{ x.maquinas ? ` · ${x.maquinas} máquina(s)` : '' }}</el-tag
+          >
+        </template>
       </template>
     </div>
     <template #footer>

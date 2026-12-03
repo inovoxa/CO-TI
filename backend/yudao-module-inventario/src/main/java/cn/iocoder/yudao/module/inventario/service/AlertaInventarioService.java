@@ -23,8 +23,6 @@ import cn.iocoder.yudao.module.itsm.dal.mysql.ChamadoMapper;
 import cn.iocoder.yudao.module.itsm.dal.mysql.LicencaMapper;
 import cn.iocoder.yudao.module.itsm.enums.ChamadoStatus;
 import cn.iocoder.yudao.module.itsm.service.ChamadoService;
-import cn.iocoder.yudao.module.system.api.dept.DeptApi;
-import cn.iocoder.yudao.module.system.api.dept.dto.DeptRespDTO;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -73,7 +71,7 @@ public class AlertaInventarioService {
     @Resource
     private ChamadoMapper chamadoMapper;
     @Resource
-    private DeptApi deptApi;
+    private UnidadeRedeService unidadeRedeService;
 
     // ======================================================================================= regras
 
@@ -170,8 +168,8 @@ public class AlertaInventarioService {
         Map<String, String> nomes = cmdbAlertaRegraMapper.selectList().stream()
                 .collect(Collectors.toMap(AlertaRegraDO::getCodigo, AlertaRegraDO::getNome, (a, b) -> a));
         Set<Long> depts = lista.stream().map(AlertaAtivoDO::getDeptId).filter(Objects::nonNull).collect(Collectors.toSet());
-        Map<Long, String> nomesDept = depts.isEmpty() ? Map.of() : deptApi.getDeptList(depts).stream()
-                .collect(Collectors.toMap(DeptRespDTO::getId, DeptRespDTO::getName));
+        // a coluna diz "Unidade": o nome em Unidades e endereços (num subsetor, a unidade "mãe")
+        Map<Long, String> nomesDept = unidadeRedeService.unidadeDe(depts);
         List<AlertaVOs.Resp> res = new ArrayList<>();
         for (AlertaAtivoDO a : lista) {
             AlertaVOs.Resp vo = new AlertaVOs.Resp();

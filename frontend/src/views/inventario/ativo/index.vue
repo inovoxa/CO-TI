@@ -218,7 +218,10 @@
     </el-form>
     <div v-if="q.softwareId || q.tipo" class="mt-10px flex flex-wrap gap-6px">
       <el-tag v-if="q.tipo" closable disable-transitions @close="limparTipo"
-        >Só {{ rotulo(TIPOS_ATIVO, q.tipo) }}</el-tag
+        >Só
+        {{
+          q.tipo === 'computador' ? 'computadores (desktop e notebook)' : rotulo(TIPOS_ATIVO, q.tipo)
+        }}</el-tag
       >
       <el-tag v-if="q.softwareId" closable disable-transitions @close="limparSoftware"
         >Com o software: {{ route.query.software || '#' + q.softwareId }}</el-tag
@@ -299,7 +302,7 @@
           <template v-if="row.deptNome">{{ row.deptNome }}</template>
           <el-tooltip
             v-else
-            :content="row.deptId ? 'O setor do ativo não é uma unidade' : 'Nenhum IP da máquina cai numa faixa de unidade'"
+            :content="row.deptId ? 'O setor do ativo não fica dentro de nenhuma unidade' : 'Nenhum IP da máquina cai numa faixa de unidade'"
             placement="top"
           >
             <span class="text-[var(--el-text-color-placeholder)]">—</span>
@@ -737,6 +740,8 @@ const aplicarQuery = async () => {
   if (filtros.some((k) => route.query[k])) {
     for (const k of filtros) (q as any)[k] = route.query[k] ? String(route.query[k]) : undefined
   }
+  // vindo de Unidades e endereços (coluna Computadores em uso): a unidade, com os subsetores
+  if (route.query.deptId) q.deptId = Number(route.query.deptId)
   q.pageNo = 1
   await carregar()
   const id = Number(route.query.id)
