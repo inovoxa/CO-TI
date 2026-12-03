@@ -70,6 +70,53 @@ class AdDiretorioTest {
     }
 
     @Test
+    void varreduraDaHigieneLeUsoSenhaEPrivilegio() throws Exception {
+        // OU própria, apagada no fim: as outras contagens deste teste não mudam
+        String ou = "OU=Higiene," + BASE;
+        String adm = "CN=Admin Antigo," + ou;
+        String comum = "CN=Maria," + ou;
+        servidor.add("dn: " + ou, "objectClass: organizationalUnit", "ou: Higiene");
+        try {
+            // 66048 = 512 + senha nunca expira; FILETIME de 2025-06-01 (UTC) = 133932096000000000; meio do ano, para o fuso não mudar o ano
+            servidor.add("dn: " + adm, "objectClass: user", "sAMAccountName: admin.antigo", "userAccountControl: 66048",
+                    "adminCount: 1", "memberOf: CN=Admins. do domínio,CN=Users," + BASE, "memberOf: CN=GG-Qualquer," + BASE,
+                    "lastLogonTimestamp: 133932096000000000", "pwdLastSet: 133932096000000000", "whenCreated: 20200101120000.0Z");
+            servidor.add("dn: " + comum, "objectClass: user", "sAMAccountName: maria", "userAccountControl: 512",
+                    "lastLogonTimestamp: 0", "lockoutTime: 0");
+            AdProperties p = new AdProperties();
+            p.setBaseUsuarios(ou);
+            p.setFiltroUsuarios("(objectClass=user)");
+            p.setTamanhoPagina(1);
+            LDAPConnection c = servidor.getConnection();
+            c.bind("CN=svc-coti,DC=empresa,DC=local", "senha-servico");
+            List<AdContaUso> lidas = new ArrayList<>();
+            try (AdDiretorio d = new AdDiretorio(p, new LDAPConnectionPool(c, 1), false)) {
+                d.listarUso(lidas::add);
+            }
+            assertEquals(2, lidas.size());
+            AdContaUso a = lidas.stream().filter(x -> x.getLogin().equals("admin.antigo")).findFirst().orElseThrow();
+            assertTrue(a.isAtiva());
+            assertTrue(a.isSenhaNuncaExpira());
+            assertTrue(a.isPrivilegiada());
+            assertEquals(List.of("Admins. do domínio"), a.getGruposPrivilegiados());
+            assertEquals(2025, a.getUltimoLogin().getYear());
+            assertEquals(2020, a.getCriadaEm().getYear());
+            AdContaUso m = lidas.stream().filter(x -> x.getLogin().equals("maria")).findFirst().orElseThrow();
+            assertFalse(m.isPrivilegiada());
+            assertFalse(m.isBloqueada());
+            assertNull(m.getUltimoLogin());   // 0 = nunca entrou
+        } finally {
+            for (String dn : List.of(adm, comum, ou)) {
+                try {
+                    servidor.delete(dn);
+                } catch (Exception ignorada) {
+                    // não existia
+                }
+            }
+        }
+    }
+
+    @Test
     void buscaPorAtributoDizQuantasContasAcharam() {
         assertEquals(1, diretorio.buscarPorAtributo("sAMAccountName", "ana.souza").size());
         assertEquals(0, diretorio.buscarPorAtributo("sAMAccountName", "ninguem").size());

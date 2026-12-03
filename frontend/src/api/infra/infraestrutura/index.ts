@@ -134,3 +134,69 @@ export const testarAd = (dados: DadosAd, senha: string, login: string, senhaUsua
 export const certificadosAd = (servidores: string, porta: number | null, seguranca: string): Promise<CertificadoAd[]> =>
   request.post({ url: '/infraestrutura/ad/certificados', data: { servidores, porta, seguranca } })
 export const sincronizarAd = (): Promise<ResumoSincronizacao> => request.post({ url: '/infraestrutura/ad/sincronizar' })
+
+// ------------------------------------------------------------------ Higiene do AD
+
+export interface ContaHigieneAd {
+  login: string
+  nome?: string
+  dn: string
+  descricao?: string
+  ativa: boolean
+  bloqueada: boolean
+  senhaNuncaExpira: boolean
+  privilegiada: boolean
+  gruposPrivilegiados?: string
+  ultimoLogin?: string
+  senhaTrocadaEm?: string
+  criadaEm?: string
+  pessoaId?: number
+  pessoa?: string
+  /** 0 = ativa no CO-TI, 1 = desativada; vazio sem vínculo */
+  statusNoCoti?: number
+  /** desativado_no_coti | sem_uso | privilegiada | senha_nunca_expira | senha_antiga */
+  achados: string[]
+}
+export interface HigieneAd {
+  adLigado: boolean
+  ultimaVarredura?: string
+  contas: number
+  ativas: number
+  diasSemLogin: number
+  diasSenha: number
+  contagens: Record<string, number>
+  lista: ContaHigieneAd[]
+  cortado: boolean
+}
+export const ACHADOS_AD: Record<string, { rotulo: string; cor: 'danger' | 'warning' | 'info' | 'primary'; ajuda: string }> = {
+  desativado_no_coti: {
+    rotulo: 'Desativada no CO-TI, ativa no AD',
+    cor: 'danger',
+    ajuda: 'A pessoa foi desativada no CO-TI, mas a conta continua entrando na rede. Desative no AD quem já saiu.'
+  },
+  sem_uso: {
+    rotulo: 'Sem uso',
+    cor: 'warning',
+    ajuda: 'Conta ativa sem login no período (ou nunca usada, criada há mais de 30 dias). Desative ou confirme o motivo.'
+  },
+  privilegiada: {
+    rotulo: 'Privilegiada',
+    cor: 'primary',
+    ajuda: 'Conta com poder de administrador (adminCount ou grupo de administradores). Confira se cada uma ainda precisa.'
+  },
+  senha_nunca_expira: {
+    rotulo: 'Senha nunca expira',
+    cor: 'warning',
+    ajuda: 'Só faz sentido em contas de serviço, e mesmo assim com senha forte e documentada.'
+  },
+  senha_antiga: {
+    rotulo: 'Senha antiga',
+    cor: 'info',
+    ajuda: 'Senha sem troca no período: a política de expiração pode não estar sendo aplicada.'
+  }
+}
+export const getHigieneAd = (params: { diasSemLogin: number; diasSenha: number }): Promise<HigieneAd> =>
+  request.get({ url: '/identidade/higiene-ad', params })
+export const varrerHigieneAd = (): Promise<number> => request.post({ url: '/identidade/higiene-ad/varrer' })
+export const exportarHigieneAd = (params: { diasSemLogin: number; diasSenha: number }): Promise<Blob> =>
+  request.download({ url: '/identidade/higiene-ad/exportar', params })

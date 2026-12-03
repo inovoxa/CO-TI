@@ -47,6 +47,7 @@ public class RotinaRegistro {
             Map.entry("CapacidadeJob.medir", "Infraestrutura: medir a capacidade"),
             Map.entry("RotinaRegistro.gravar", "Infraestrutura: gravar estas execuções"),
             Map.entry("AdSincronizacaoJob.executar", "AD: sincronizar contas"),
+            Map.entry("HigieneAdJob.executar", "AD: varredura da higiene (contas sem uso, senhas, administradores)"),
             Map.entry("IntegracaoJob.processar", "Integrações: tratar avisos recebidos"),
             Map.entry("IntegracaoJob.enviar", "Integrações: enviar webhooks de saída"),
             Map.entry("FontesSimuladas.tick", "Centro de Operações: dados de demonstração"));

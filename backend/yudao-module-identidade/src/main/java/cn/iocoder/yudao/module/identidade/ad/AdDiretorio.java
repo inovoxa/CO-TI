@@ -389,6 +389,82 @@ public class AdDiretorio implements AutoCloseable {
         }
     }
 
+    static final String[] ATRIBUTOS_USO = {"objectGUID", "sAMAccountName", "displayName", "cn", "description", "userAccountControl",
+            "lockoutTime", "adminCount", "memberOf", "lastLogonTimestamp", "pwdLastSet", "whenCreated", "accountExpires"};
+
+    /**
+     * Grupos de administradores do AD (nomes em inglês e no AD instalado em português). Só para mostrar de qual grupo a
+     * conta é membro direto: quem diz se a conta é privilegiada é o adminCount, que não depende do idioma.
+     */
+    static final java.util.Set<String> GRUPOS_PRIVILEGIADOS = java.util.Set.of(
+            "domain admins", "enterprise admins", "schema admins", "administrators", "account operators", "server operators",
+            "backup operators", "print operators", "dnsadmins", "group policy creator owners",
+            "admins. do domínio", "admins. corporativos", "administradores de empresa", "administradores de esquema",
+            "administradores", "opers. de contas", "operadores de contas", "operadores de servidores", "operadores de cópia",
+            "operadores de impressão", "proprietários criadores de diretiva de grupo");
+
+
+    /** Para a higiene do AD: todas as contas do filtro com os dados de uso, página a página (só leitura). */
+    public void listarUso(Consumer<AdContaUso> consumidor) {
+        try {
+            SearchRequest req = new SearchRequest(props.getBaseUsuarios(), SearchScope.SUB, filtroBase(), ATRIBUTOS_USO);
+            ASN1OctetString cookie = null;
+            do {
+                req.setControls(new SimplePagedResultsControl(props.getTamanhoPagina(), cookie));
+                SearchResult r = pool.search(req);
+                for (SearchResultEntry e : r.getSearchEntries()) {
+                    consumidor.accept(uso(e));
+                }
+                SimplePagedResultsControl resp = SimplePagedResultsControl.get(r);
+                cookie = resp != null && resp.moreResultsToReturn() ? resp.getCookie() : null;
+            } while (cookie != null);
+        } catch (LDAPException e) {
+            throw new AdIndisponivelException("Falha ao ler as contas do AD", e);
+        }
+    }
+
+    static AdContaUso uso(SearchResultEntry e) {
+        String dn = e.getDN();
+        int uac = Optional.ofNullable(e.getAttributeValueAsInteger("userAccountControl")).orElse(0);
+        List<String> privilegiados = new ArrayList<>();
+        String[] memberOf = e.getAttributeValues("memberOf");
+        if (memberOf != null) {
+            for (String g : memberOf) {
+                String nome = primeiroValor(g);
+                if (nome != null && GRUPOS_PRIVILEGIADOS.contains(nome.toLowerCase(Locale.ROOT))) {
+                    privilegiados.add(nome);
+                }
+            }
+        }
+        LocalDateTime travada = fileTime(e.getAttributeValue("lockoutTime"));
+        return AdContaUso.builder()
+                .guid(guidParaTexto(e.getAttributeValueBytes("objectGUID"), dn))
+                .login(e.getAttributeValue("sAMAccountName"))
+                .nome(Optional.ofNullable(e.getAttributeValue("displayName")).orElse(e.getAttributeValue("cn")))
+                .dn(dn)
+                .descricao(e.getAttributeValue("description"))
+                .ativa((uac & UAC_CONTA_DESATIVADA) == 0)
+                .bloqueada((uac & UAC_BLOQUEADA) != 0 || travada != null)
+                .senhaNuncaExpira((uac & UAC_SENHA_NUNCA_EXPIRA) != 0)
+                .privilegiada("1".equals(e.getAttributeValue("adminCount")) || !privilegiados.isEmpty())
+                .gruposPrivilegiados(privilegiados)
+                .ultimoLogin(fileTime(e.getAttributeValue("lastLogonTimestamp")))
+                .senhaTrocadaEm(fileTime(e.getAttributeValue("pwdLastSet")))
+                .criadaEm(generalizada(e.getAttributeValue("whenCreated")))
+                .expiraEm(fileTime(e.getAttributeValue("accountExpires")))
+                .build();
+    }
+
+    /** O primeiro valor do DN (o nome do grupo em CN=Nome,OU=...); nulo se o DN não for válido. */
+    private static String primeiroValor(String dn) {
+        try {
+            RDN[] rdns = new DN(dn).getRDNs();
+            return rdns.length == 0 ? null : rdns[0].getAttributeValues()[0];
+        } catch (LDAPException ex) {
+            return null;
+        }
+    }
+
     private Filter filtroBase() {
         try {
             return Filter.create(props.getFiltroUsuarios());

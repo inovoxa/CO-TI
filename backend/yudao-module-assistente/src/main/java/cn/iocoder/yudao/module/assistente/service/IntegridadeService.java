@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.assistente.service;
 
+import cn.iocoder.yudao.module.identidade.service.HigieneAdService;
 import cn.iocoder.yudao.module.infraestrutura.controller.admin.vo.InfraVOs;
 import cn.iocoder.yudao.module.infraestrutura.service.BackupService;
 import cn.iocoder.yudao.module.infraestrutura.service.CapacidadeService;
@@ -47,6 +48,8 @@ public class IntegridadeService {
     private AtivoService ativoService;
     @Resource
     private JdbcTemplate jdbcTemplate;
+    @Resource
+    private HigieneAdService higieneAdService;
 
     /** Um ponto do checkup: o nível, o que foi visto e o detalhe (para quem quiser investigar). */
     public record Item(String area, String nivel, String resumo, Object detalhe) {
@@ -63,6 +66,9 @@ public class IntegridadeService {
             parte(itens, "rotinas", this::rotinas);
             parte(itens, "filas", this::filas);
             parte(itens, "banco", this::migracoes);
+        }
+        if (pode(userId, "infra:ad:query")) {
+            parte(itens, "ad", this::higieneAd);
         }
         if (pode(userId, "inventario:ativo:query")) {
             parte(itens, "inventario", this::inventario);
@@ -154,6 +160,33 @@ public class IntegridadeService {
                 "SELECT max(version::int)::text FROM flyway_schema_history WHERE success AND version ~ '^[0-9]+$'", String.class);
         return new Item("banco", falhas.isEmpty() ? "ok" : "problema", falhas.isEmpty() ? "migrações do banco em dia (V" + versao + ")"
                 : falhas.size() + " migração(ões) com falha", Map.of("versao", Objects.toString(versao, ""), "falhas", falhas));
+    }
+
+    // ======================================================================================= AD
+
+    private Item higieneAd() {
+        HigieneAdService.Resultado r = higieneAdService.resultado(90, 180);
+        if (!r.isAdLigado()) {
+            return new Item("ad", "ok", "login pelo AD desligado: sem higiene a verificar", null);
+        }
+        if (r.getUltimaVarredura() == null) {
+            return new Item("ad", "atencao", "o AD ainda não foi varrido (roda todo dia de manhã, ou em Infraestrutura → Higiene do AD)", null);
+        }
+        Map<String, Integer> c = r.getContagens();
+        boolean velha = r.getUltimaVarredura().isBefore(LocalDateTime.now().minusDays(2));
+        String nivel = c.getOrDefault(HigieneAdService.DESATIVADO_NO_COTI, 0) > 0 ? "problema"
+                : velha || c.getOrDefault(HigieneAdService.SEM_USO, 0) > 0 || c.getOrDefault(HigieneAdService.SENHA_NUNCA_EXPIRA, 0) > 0
+                ? "atencao" : "ok";
+        Map<String, Object> d = new LinkedHashMap<>();
+        d.put("ultima_varredura", r.getUltimaVarredura());
+        d.put("contas", r.getContas());
+        d.put("ativas", r.getAtivas());
+        d.put("achados", c);
+        d.put("exemplos", r.getLista().stream().limit(15).map(x -> Map.of("login", x.getLogin(), "achados", x.getAchados())).toList());
+        return new Item("ad", nivel, r.getAtivas() + " contas ativas no AD: " + c.get(HigieneAdService.DESATIVADO_NO_COTI)
+                + " de pessoas desativadas no CO-TI, " + c.get(HigieneAdService.SEM_USO) + " sem uso há 90 dias, "
+                + c.get(HigieneAdService.PRIVILEGIADA) + " privilegiadas, " + c.get(HigieneAdService.SENHA_NUNCA_EXPIRA)
+                + " com senha que nunca expira" + (velha ? " (varredura de mais de 2 dias)" : ""), d);
     }
 
     // ======================================================================================= inventário

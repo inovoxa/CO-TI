@@ -14,6 +14,7 @@ import cn.iocoder.yudao.module.inventario.dal.dataobject.AtivoDO;
 import cn.iocoder.yudao.module.inventario.dal.mysql.CmdbAtivoMapper;
 import cn.iocoder.yudao.module.inventario.service.AlertaInventarioService;
 import cn.iocoder.yudao.module.inventario.service.ConsistenciaInventarioService;
+import cn.iocoder.yudao.module.identidade.service.HigieneAdService;
 import cn.iocoder.yudao.module.inventario.service.AtivoService;
 import cn.iocoder.yudao.module.inventario.service.RenovacaoInventarioService;
 import cn.iocoder.yudao.module.inventario.service.UnidadeRedeService;
@@ -85,6 +86,8 @@ public class FerramentasInternas {
     private UnidadeRedeService unidadeRedeService;
     @Resource
     private RenovacaoInventarioService renovacaoInventarioService;
+    @Resource
+    private cn.iocoder.yudao.module.identidade.service.HigieneAdService higieneAdService;
     @Resource
     @org.springframework.context.annotation.Lazy
     private IntegridadeService integridadeService;
@@ -223,6 +226,14 @@ public class FerramentasInternas {
                         + " alertas abertos. Cada item vem com o nível (ok, atencao, problema), um resumo e o detalhe. Use para"
                         + " \"como está o sistema\", \"checkup\" ou \"integridade\".",
                 props(), new String[]{"infra:capacidade:query", "inventario:ativo:query"}, c -> integridadeService.verificar(c.userId()));
+        registrar("higiene_ad", "Higiene do Active Directory (última varredura diária, só leitura): contas ativas de pessoas desativadas"
+                        + " no CO-TI, contas sem uso, privilegiadas (administradores), com senha que nunca expira ou antiga. Use para"
+                        + " \"contas inativas no AD\", \"quem ainda tem acesso e saiu\", \"quem é administrador do domínio\".",
+                props(p("dias_sem_login", "integer", "Sem login há mais de quantos dias (padrão 90, mínimo 30)"),
+                        p("dias_senha", "integer", "Senha sem troca há mais de quantos dias (padrão 180)"),
+                        p("achado", "string", "desativado_no_coti | sem_uso | privilegiada | senha_nunca_expira | senha_antiga (vazio = todos)"),
+                        p("limite", "integer", "Quantas contas listar. Padrão 30, máximo 100")),
+                new String[]{"infra:ad:query"}, this::higieneAd);
         registrar("inconsistencias_inventario", "Verifica os ativos do inventário cuja unidade ou usuário não batem com as"
                         + " regras exatas: unidade = a escolhida à mão, senão a da faixa de IP (Unidades e endereços) do primeiro IP da"
                         + " máquina que cai numa faixa, senão nenhuma; usuário = a pessoa do portal dona do login que o agente informou."
@@ -625,6 +636,33 @@ public class FerramentasInternas {
         r.put("alertas_abertos", alertaInventarioService.doAtivo(ativoId).stream().map(AlertaVOs.Resp::getTitulo).toList());
         r.put("chamados", d.getChamados().stream().map(x -> Map.of("numero", x.getChamadoId(), "titulo", x.getTitulo())).toList());
         return r;
+    }
+
+    private Object higieneAd(Contexto c) {
+        HigieneAdService.Resultado r = higieneAdService.resultado(Optional.ofNullable(c.inteiro("dias_sem_login")).orElse(90),
+                Optional.ofNullable(c.inteiro("dias_senha")).orElse(180));
+        Map<String, Object> m = new LinkedHashMap<>();
+        if (!r.isAdLigado()) {
+            return Map.of("observacao", "o login pelo AD está desligado");
+        }
+        m.put("ultima_varredura", quando(r.getUltimaVarredura()));
+        m.put("contas", r.getContas());
+        m.put("ativas", r.getAtivas());
+        m.put("achados", r.getContagens());
+        String achado = c.texto("achado");
+        m.put("contas_com_achado", r.getTodas().stream().filter(x -> achado == null || x.getAchados().contains(achado))
+                .limit(c.limite(30, 100)).map(x -> {
+                    Map<String, Object> y = new LinkedHashMap<>();
+                    y.put("login", x.getLogin());
+                    putSe(y, "nome", x.getNome());
+                    y.put("achados", x.getAchados());
+                    putSe(y, "ultimo_login", quando(x.getUltimoLogin()));
+                    putSe(y, "senha_trocada_em", quando(x.getSenhaTrocadaEm()));
+                    putSe(y, "grupos_de_administradores", x.getGruposPrivilegiados());
+                    putSe(y, "pessoa_no_coti", x.getPessoa());
+                    return y;
+                }).toList());
+        return m;
     }
 
     private Object planoRenovacao(Contexto c) {
