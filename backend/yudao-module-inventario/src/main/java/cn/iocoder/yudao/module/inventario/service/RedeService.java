@@ -61,6 +61,8 @@ public class RedeService {
     private CmdbComponenteMapper cmdbComponenteMapper;
     @Resource
     private AtivoService ativoService;
+    @Resource
+    private UnidadeRedeService unidadeRedeService;
 
     // ======================================================================================= protocolo
 
@@ -174,6 +176,13 @@ public class RedeService {
                     && !ip.equals(conhecido.getIp())) {
                 // telefone pega IP por DHCP: a ficha acompanha (o SNMP e os agentes cuidam do IP dos seus ativos)
                 cmdbAtivoMapper.updateById(AtivoDO.builder().id(conhecido.getId()).ip(ip).build());
+                // e a unidade também, pela faixa do IP novo (se não foi escolhida à mão)
+                if (!Boolean.TRUE.equals(conhecido.getDeptManual())) {
+                    Long dept = unidadeRedeService.unidadeDoIp(ip);
+                    if (dept != null && !dept.equals(conhecido.getDeptId())) {
+                        unidadeRedeService.mudarUnidade(conhecido.getId(), conhecido.getDeptId(), dept, unidadeRedeService.nomesDept(), null);
+                    }
+                }
             }
             RedeDispositivoDO atual = cmdbRedeDispositivoMapper.selectOne(RedeDispositivoDO::getMac, mac);
             Long deptId = varredor == null ? null : varredor.getDeptId();
@@ -224,11 +233,20 @@ public class RedeService {
         c.setTipo("telefone");
         c.setIp(d.getIp());
         c.setFabricante(f.fabricante());
-        c.setDeptId(d.getDeptId());
         Long id = ativoService.criar(c, null, "Cadastrado sozinho: telefone " + f.fabricante() + " achado na descoberta de rede");
         cmdbAtivoMapper.updateById(AtivoDO.builder().id(id).mac(d.getMac()).build());
+        unidadeAutomatica(id, d.getIp(), d.getDeptId());
         cmdbRedeDispositivoMapper.updateById(RedeDispositivoDO.builder().id(d.getId()).ativoId(id).build());
         log.info("[inventario] telefone {} ({}) cadastrado sozinho como ativo {}", d.getIp(), f.fabricante(), id);
+    }
+
+    /**
+     * Unidade de um equipamento cadastrado a partir da descoberta, sem escolha à mão: a da faixa do IP; sem faixa, a da
+     * máquina que varreu a rede. Não fica marcada como escolhida à mão, para acompanhar as faixas ("Aplicar nos ativos").
+     */
+    private void unidadeAutomatica(Long ativoId, String ip, Long doVarredor) {
+        Long dept = unidadeRedeService.unidadeDoIp(ip);
+        cmdbAtivoMapper.updateById(AtivoDO.builder().id(ativoId).deptId(dept != null ? dept : doVarredor).deptManual(false).build());
     }
 
     static boolean ipValido(String ip) {
@@ -372,10 +390,14 @@ public class RedeService {
         c.setFabricante(req.getFabricante());
         c.setModelo(req.getModelo());
         c.setPatrimonio(req.getPatrimonio());
-        c.setDeptId(req.getDeptId() != null ? req.getDeptId() : d.getDeptId());
+        // unidade escolhida na tela fica à mão; sem escolha, segue a faixa de IP
+        c.setDeptId(req.getDeptId());
         c.setObservacao(req.getObservacao());
         Long ativoId = ativoService.criar(c, userId);
         cmdbAtivoMapper.updateById(AtivoDO.builder().id(ativoId).mac(d.getMac()).build());
+        if (req.getDeptId() == null) {
+            unidadeAutomatica(ativoId, d.getIp(), d.getDeptId());
+        }
         cmdbRedeDispositivoMapper.updateById(RedeDispositivoDO.builder().id(d.getId()).ativoId(ativoId).ignorado(false).build());
         return ativoId;
     }
