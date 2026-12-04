@@ -31,22 +31,13 @@
         >
         <el-tooltip
           v-if="detalhe.d.ativo.ip"
-          :content="
-            remoto.modelo
-              ? `Abre o programa de acesso remoto do seu computador em ${detalhe.d.ativo.ip}. Fica registrado no histórico.`
-              : `Copia o IP ${detalhe.d.ativo.ip} para colar no programa de acesso remoto (ex.: Aspia → Conectar). Fica registrado no histórico.`
-          "
+          :content="`Copia o IP ${detalhe.d.ativo.ip} para colar no Aspia (Conectar). Fica registrado no histórico.`"
           placement="bottom"
         >
           <el-button :loading="remoto.abrindo" type="primary" @click="acessar(detalhe.d.ativo)"
             ><Icon class="mr-4px" icon="ep:monitor" />Acesso remoto</el-button
           >
         </el-tooltip>
-        <el-button v-if="podeConfigurar" link type="primary" @click="configurarRemoto"
-          ><Icon class="mr-4px" icon="ep:setting" />{{
-            remoto.modelo ? 'Link do acesso remoto' : 'Abrir por link (opcional)'
-          }}</el-button
-        >
       </div>
       <el-alert
         v-for="al in detalhe.d.alertas"
@@ -366,15 +357,9 @@ const router = useRouter()
 const AGENTES = ['ocs', 'glpi_agent']
 const pode = checkPermi(['inventario:ativo:update'])
 
-// ---------- acesso remoto: abre o programa do técnico (ex.: Aspia) com o IP da máquina ----------
+// ---------- acesso remoto: copia o IP para o técnico colar no Aspia (que não abre por link) ----------
 const message = useMessage()
-const podeConfigurar = checkPermi(['infra:config:update'])
-const remoto = reactive({ modelo: '', carregado: false, abrindo: false })
-const carregarModeloRemoto = async () => {
-  if (remoto.carregado || !pode) return
-  remoto.modelo = await Inv.getModeloAcessoRemoto().catch(() => '')
-  remoto.carregado = true
-}
+const remoto = reactive({ abrindo: false })
 /** IP com mais de um dia sem o agente confirmar: com DHCP, pode estar hoje em outra máquina */
 const UM_DIA = 24 * 60 * 60 * 1000
 const acessar = async (a: Inv.Ativo) => {
@@ -385,7 +370,7 @@ const acessar = async (a: Inv.Ativo) => {
       await message.confirm(
         `O agente desta máquina não se comunica desde ${
           ultimo ? new Date(ultimo).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : 'há muito tempo'
-        }. O IP ${a.ip} pode ter mudado e estar em outra máquina. Abrir mesmo assim? Na sessão, confira o nome do computador antes de mexer.`,
+        }. O IP ${a.ip} pode ter mudado e estar em outra máquina. Copiar mesmo assim? Na sessão, confira o nome do computador antes de mexer.`,
         'IP pode estar desatualizado'
       )
     } catch {
@@ -394,17 +379,9 @@ const acessar = async (a: Inv.Ativo) => {
   }
   remoto.abrindo = true
   try {
-    const link = await Inv.linkAcessoRemoto(a.id)
-    if (!link) {
-      // sem link (o Aspia não tem): copia o IP para colar no programa
-      await copiarTexto(a.ip!)
-      message.success(`IP ${a.ip} copiado. No programa de acesso remoto (Aspia: Conectar), cole o endereço.`)
-      return
-    }
-    // o navegador entrega o link ao programa instalado (pode perguntar se deve abrir)
-    const el = document.createElement('a')
-    el.href = link
-    el.click()
+    const ip = await Inv.registrarAcessoRemoto(a.id)
+    await copiarTexto(ip)
+    message.success(`IP ${ip} copiado. No Aspia, clique em Conectar e cole o endereço.`)
   } finally {
     remoto.abrindo = false
   }
@@ -422,21 +399,6 @@ const copiarTexto = async (texto: string) => {
     document.execCommand('copy')
     t.remove()
   }
-}
-const configurarRemoto = async () => {
-  let valor: string
-  try {
-    const r: any = await message.prompt(
-      'Só para programa que abre por link (ex.: rdp://...{ip}...): troque o endereço da máquina por {ip}. Vazio = o botão copia o IP para colar no programa (é o caso do Aspia, que não tem link).',
-      'Link do acesso remoto'
-    )
-    valor = (r?.value ?? '').trim()
-  } catch {
-    return
-  }
-  await Inv.salvarModeloAcessoRemoto(valor)
-  remoto.modelo = valor
-  message.success(valor ? 'O botão passa a abrir o link' : 'O botão passa a copiar o IP')
 }
 const largura = computed(() => (window.innerWidth < 1100 ? '100%' : '62%'))
 
@@ -563,7 +525,6 @@ const abrir = async (id: number) => {
   hist.pageNo = 1
   hist.lista = []
   detalhe.visivel = true
-  carregarModeloRemoto()
 }
 /** Depois de salvar na tela: atualiza a ficha se ela está aberta neste ativo */
 const recarregar = async (id: number) => {

@@ -31,5 +31,7 @@ public class SoftwareRegraDO extends BaseDO {
     private Integer tolerancia;
     private String motivo;
     private Boolean ativo;
+    /** Pacote do OCS que remove o software ("Remover nas N máquinas") */
+    private Long pacoteRemocaoId;
 
 }

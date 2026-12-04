@@ -832,13 +832,8 @@ export const getComputadoresPorUnidade = (): Promise<Record<number, number>> =>
   request.get({ url: '/inventario/ativo/computadores-por-unidade' })
 // ========== acesso remoto (programa do técnico, ex.: Aspia) ==========
 
-/** Modelo do link (ex.: aspia://... com {ip}); vazio = não configurado */
-export const getModeloAcessoRemoto = (): Promise<string> =>
-  request.get({ url: '/inventario/ativo/acesso-remoto/modelo' })
-export const salvarModeloAcessoRemoto = (modelo: string) =>
-  request.put({ url: '/inventario/ativo/acesso-remoto/modelo', data: { modelo } })
-/** O link para a máquina (o pedido fica na auditoria e no histórico do ativo) */
-export const linkAcessoRemoto = (id: number): Promise<string> =>
+/** O IP da máquina para colar no programa (o pedido fica na auditoria e no histórico do ativo) */
+export const registrarAcessoRemoto = (id: number): Promise<string> =>
   request.post({ url: '/inventario/ativo/acesso-remoto', params: { id } })
 
 export const getUnidadesAtivo = (): Promise<UnidadeAtivo[]> =>
@@ -922,6 +917,9 @@ export interface RegraSoftware {
   tolerancia?: number
   motivo?: string
   ativo?: boolean
+  /** Pacote do OCS que remove o software ("Remover nas N máquinas") */
+  pacoteRemocaoId?: number
+  pacoteRemocao?: string
   /** Versão mínima ou a mais recente vista no parque */
   referencia?: string
   /** Computadores com o software */
@@ -941,11 +939,16 @@ export interface ItemSoftwareDesatualizado {
   situacao: 'desatualizado' | 'sem_suporte' | 'suspeito'
   referencia?: string
   motivo?: string
+  deptId?: number
+  /** Problema aceito por exceção vigente (o texto dela) */
+  aceite?: string
 }
 export interface SoftwaresDesatualizados {
   computadores: number
   computadoresComProblema: number
   problemas: number
+  /** Aceitos por exceção vigente (fora de problemas) */
+  aceitos: number
   regras: RegraSoftware[]
   itens: ItemSoftwareDesatualizado[]
   cortado: boolean
@@ -984,3 +987,94 @@ export const salvarRegraSoftware = (data: RegraSoftware): Promise<number> =>
   request.post({ url: '/inventario/software-desatualizado/regra', data })
 export const excluirRegraSoftware = (id: number) =>
   request.delete({ url: '/inventario/software-desatualizado/regra?id=' + id })
+
+// ---------- exceções com prazo nas regras de software ----------
+export interface ExcecaoSoftware {
+  id?: number
+  regraId: number
+  /** Um computador ou... */
+  ativoId?: number
+  /** ...uma unidade inteira (com os subsetores) */
+  deptId?: number
+  motivo: string
+  responsavel: string
+  /** yyyy-MM-dd */
+  validoAte: string
+  regra?: string
+  ativo?: string
+  unidade?: string
+  vigente?: boolean
+  criadoEm?: string
+}
+export const getExcecoesSoftware = (): Promise<ExcecaoSoftware[]> =>
+  request.get({ url: '/inventario/software-desatualizado/excecoes' })
+export const salvarExcecaoSoftware = (data: ExcecaoSoftware): Promise<number> =>
+  request.post({ url: '/inventario/software-desatualizado/excecao', data })
+export const excluirExcecaoSoftware = (id: number) =>
+  request.delete({ url: '/inventario/software-desatualizado/excecao?id=' + id })
+export const exportarExcecoesSoftware = () =>
+  request.download({ url: '/inventario/software-desatualizado/excecoes/exportar' })
+/** Pede o pacote de remoção da regra para os computadores com o programa */
+export const removerSoftware = (
+  regraId: number,
+  deptId?: number
+): Promise<{ pedidos: number; jaPendentes: number; ignorados: number }> =>
+  request.post({ url: '/inventario/software-desatualizado/remover', params: { regraId, deptId } })
+
+// ---------- nota de segurança e meu computador ----------
+export interface MaquinaSeguranca {
+  ativoId: number
+  nome: string
+  unidade?: string
+  deptId?: number
+  usuario?: string
+  nota: number
+  faixa: 'boa' | 'atencao' | 'critica'
+  riscos: string[]
+  softwares: string[]
+}
+export interface UnidadeSeguranca {
+  unidade: string
+  computadores: number
+  media: number
+  criticas: number
+  atencao: number
+  riscos: Record<string, number>
+}
+export interface Seguranca {
+  computadores: number
+  media: number
+  boas: number
+  atencao: number
+  criticas: number
+  riscos: Record<string, number>
+  unidades: UnidadeSeguranca[]
+  maquinas: MaquinaSeguranca[]
+  cortado: boolean
+}
+export const getSeguranca = (deptId?: number): Promise<Seguranca> =>
+  request.get({ url: '/inventario/seguranca', params: { deptId } })
+export const exportarSeguranca = (deptId?: number) =>
+  request.download({ url: '/inventario/seguranca/exportar', params: { deptId } })
+export interface MeuComputador {
+  id: number
+  nome: string
+  tipo: string
+  patrimonio?: string
+  fabricante?: string
+  modelo?: string
+  numeroSerie?: string
+  sistema?: string
+  processador?: string
+  memoriaMb?: number
+  discoTotalMb?: number
+  discoLivreMb?: number
+  discoTipo?: string
+  ip?: string
+  unidade?: string
+  ultimoContato?: string
+  chamadosAbertos: number
+  avisos: { nivel: 'info' | 'atencao' | 'perigo'; texto: string }[]
+}
+export const getMeuComputador = (): Promise<MeuComputador[]> =>
+  request.get({ url: '/inventario/meu-computador' })

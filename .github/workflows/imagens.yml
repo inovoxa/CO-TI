@@ -22,12 +22,38 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Tag de versão não passa pelo CI: antes de publicar, sobe o backend de verdade num banco vazio (todas as migrações)
+  # e espera ficar saudável. Uma versão que não sobe não chega ao Coolify. (No main, o job do CI já fez isso.)
+  subida:
+    name: Subida do backend (migrações e saúde)
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Segredos só de teste
+        run: |
+          {
+            echo "CO_TI_DB_PASSWORD=$(openssl rand -hex 16)"
+            echo "CO_TI_DB_APP_PASSWORD=$(openssl rand -hex 16)"
+            echo "CO_TI_REDIS_PASSWORD=$(openssl rand -hex 16)"
+            echo "CO_TI_ADMIN_MONITOR_PASSWORD=$(openssl rand -hex 16)"
+            echo "CO_TI_CHAVE_MESTRA=$(openssl rand -base64 32)"
+          } > .env
+      - name: Subir banco, Redis e backend e esperar ficar saudável
+        run: docker compose --env-file .env up -d --build --wait --wait-timeout 900 postgres redis backend
+      - name: Log do backend
+        if: failure()
+        run: docker compose logs --no-color --tail 400 backend
+
   publicar:
     name: Publicar ${{ matrix.nome }}
-    # do CI, só quando passou (e foi push no main, não pull request)
+    needs: subida
+    # do CI, só quando passou (e foi push no main, não pull request); na tag, só com a subida verde
     if: >-
+      always() && needs.subida.result != 'failure' && needs.subida.result != 'cancelled' && (
       github.event_name != 'workflow_run' ||
-      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'))
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:

@@ -28,7 +28,10 @@ public final class SoftwareDesatualizadoVOs {
         @Size(max = 300)
         private String motivo;
         private Boolean ativo;
+        /** Pacote do OCS que remove o software */
+        private Long pacoteRemocaoId;
         // só na resposta
+        private String pacoteRemocao;
         /** Versão mínima ou a mais recente vista no parque */
         private String referencia;
         /** Computadores (que quem consulta enxerga) com o software */
@@ -53,6 +56,35 @@ public final class SoftwareDesatualizadoVOs {
         private String situacao;
         private String referencia;
         private String motivo;
+        private Long deptId;
+        /** Problema aceito por uma exceção vigente: o texto dela (nulo = não aceito) */
+        private String aceite;
+    }
+
+    /** Exceção com prazo numa regra */
+    @Data
+    public static class Excecao {
+        private Long id;
+        @jakarta.validation.constraints.NotNull(message = "Escolha a regra")
+        private Long regraId;
+        /** Um computador ou... */
+        private Long ativoId;
+        /** ...uma unidade inteira (com os subsetores) */
+        private Long deptId;
+        @jakarta.validation.constraints.NotBlank(message = "Informe o motivo")
+        @Size(max = 300)
+        private String motivo;
+        @jakarta.validation.constraints.NotBlank(message = "Informe o responsável")
+        @Size(max = 150)
+        private String responsavel;
+        @jakarta.validation.constraints.NotNull(message = "Informe até quando vale")
+        private java.time.LocalDate validoAte;
+        // só na resposta
+        private String regra;
+        private String ativo;
+        private String unidade;
+        private boolean vigente;
+        private java.time.LocalDateTime criadoEm;
     }
 
     /** Software que apareceu pela primeira vez em computadores no período */
@@ -76,6 +108,8 @@ public final class SoftwareDesatualizadoVOs {
         /** Computadores com algum problema */
         private int computadoresComProblema;
         private int problemas;
+        /** Problemas aceitos por exceção vigente (não entram em problemas) */
+        private int aceitos;
         private List<Regra> regras = new ArrayList<>();
         private List<Item> itens = new ArrayList<>();
         /** A lista foi cortada (o total está em problemas) */

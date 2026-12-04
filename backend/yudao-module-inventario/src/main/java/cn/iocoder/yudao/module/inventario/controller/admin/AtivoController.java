@@ -126,26 +126,11 @@ public class AtivoController {
         return success(relatorioMensalUnidadeService.testar(deptId, getLoginUserId()));
     }
 
-    @GetMapping("/acesso-remoto/modelo")
-    @Operation(summary = "Modelo do link de acesso remoto (vazio = não configurado)")
-    @PreAuthorize("@ss.hasPermission('inventario:ativo:query')")
-    public CommonResult<String> modeloAcessoRemoto() {
-        return success(acessoRemotoService.modelo());
-    }
-
-    @PutMapping("/acesso-remoto/modelo")
-    @Operation(summary = "Configura o modelo do link de acesso remoto (ex.: aspia://... com {ip})")
-    @PreAuthorize("@ss.hasPermission('infra:config:update')")
-    public CommonResult<Boolean> salvarModeloAcessoRemoto(@RequestBody Map<String, String> req) {
-        acessoRemotoService.salvarModelo(req.get("modelo"), getLoginUserId());
-        return success(true);
-    }
-
     @PostMapping("/acesso-remoto")
-    @Operation(summary = "Link de acesso remoto para a máquina (fica na auditoria e no histórico do ativo)")
+    @Operation(summary = "IP da máquina para colar no programa de acesso remoto (fica na auditoria e no histórico do ativo)")
     @PreAuthorize("@ss.hasPermission('inventario:ativo:update')")
     public CommonResult<String> acessoRemoto(@RequestParam("id") Long id) {
-        return success(acessoRemotoService.link(id, getLoginUserId()));
+        return success(acessoRemotoService.registrar(id, getLoginUserId()));
     }
 
     @GetMapping("/inconsistencias")

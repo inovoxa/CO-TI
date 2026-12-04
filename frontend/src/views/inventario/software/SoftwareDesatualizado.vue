@@ -19,12 +19,16 @@
     <el-tag v-if="suspeitos" disable-transitions type="danger">
       {{ suspeitos }} com software suspeito ou não autorizado
     </el-tag>
+    <el-tag v-if="r?.aceitos" disable-transitions type="info">{{ r.aceitos }} aceito(s) por exceção</el-tag>
     <span class="flex-1"></span>
     <el-button :loading="carregando" @click="carregar">
       <Icon class="mr-5px" icon="ep:refresh" /> Atualizar
     </el-button>
     <el-button v-hasRole="['super_admin']" plain @click="baixar">
       <Icon class="mr-4px" icon="ep:download" /> Excel
+    </el-button>
+    <el-button plain @click="abrirExcecoes">
+      <Icon class="mr-4px" icon="ep:document-checked" /> Exceções
     </el-button>
     <el-button v-if="pode" plain type="primary" @click="abrirRegra()">
       <Icon class="mr-4px" icon="ep:plus" /> Nova regra
@@ -60,6 +64,15 @@
       <div class="text-12px text-[var(--el-text-color-secondary)]">
         {{ g.instalacoes }} computador(es) com o software
       </div>
+      <el-button
+        v-if="podePacote && g.pacoteRemocaoId && g.problemas"
+        class="mt-2px"
+        link
+        size="small"
+        type="danger"
+        @click.stop="remover(g)"
+        >Remover nas {{ g.problemas }} máquina(s)</el-button
+      >
     </div>
   </div>
 
@@ -104,10 +117,25 @@
           size="small"
           >{{ SITUACOES[row.situacao] }}</el-tag
         >
+        <el-tag v-if="row.aceite" class="ml-4px" disable-transitions size="small" type="info"
+          >aceito</el-tag
+        >
         <div class="text-12px text-[var(--el-text-color-secondary)]">
-          <template v-if="row.situacao !== 'desatualizado'">{{ row.motivo }}</template>
+          <template v-if="row.aceite">{{ row.aceite }}</template>
+          <template v-else-if="row.situacao !== 'desatualizado'">{{ row.motivo }}</template>
           <template v-else>Referência: {{ row.referencia }}</template>
         </div>
+      </template>
+    </el-table-column>
+    <el-table-column v-if="pode" align="center" fixed="right" width="80">
+      <template #default="{ row }">
+        <el-tooltip
+          v-if="!row.aceite"
+          content="Aceitar com prazo (ex.: sistema que precisa desta versão)"
+          placement="top"
+        >
+          <el-button link size="small" type="primary" @click.stop="novaExcecao(row)">Aceitar</el-button>
+        </el-tooltip>
       </template>
     </el-table-column>
   </el-table>
@@ -217,6 +245,19 @@
           </el-form-item>
         </el-col>
         <el-col :span="24">
+          <el-form-item label="Pacote que remove o programa (opcional)">
+            <el-select
+              v-model="form.dados.pacoteRemocaoId"
+              class="w-full"
+              clearable
+              filterable
+              placeholder="Crie em Inventário → Pacotes"
+            >
+              <el-option v-for="p in pacotes" :key="p.id" :label="p.nome" :value="p.id!" />
+            </el-select>
+          </el-form-item>
+        </el-col>
+        <el-col :span="24">
           <el-checkbox v-model="form.dados.ativo">Regra ligada</el-checkbox>
         </el-col>
       </el-row>
@@ -244,6 +285,93 @@
     </template>
   </Dialog>
 
+  <Dialog v-model="exc.visivel" title="Aceitar com prazo" width="560px">
+    <div class="mb-10px">
+      <b>{{ exc.regra }}</b> em <b>{{ exc.ativo }}</b>
+    </div>
+    <el-form label-position="top">
+      <el-form-item label="Vale para">
+        <el-radio-group v-model="exc.alcance">
+          <el-radio value="ativo">Só este computador</el-radio>
+          <el-radio :disabled="!exc.dados.deptId" value="unidade"
+            >Toda a unidade{{ exc.unidade ? ` (${exc.unidade})` : '' }}</el-radio
+          >
+        </el-radio-group>
+      </el-form-item>
+      <el-form-item label="Motivo" required>
+        <el-input
+          v-model="exc.dados.motivo"
+          maxlength="300"
+          placeholder="Ex.: o sistema de ponto só roda com Java 7"
+        />
+      </el-form-item>
+      <el-row :gutter="12">
+        <el-col :span="14">
+          <el-form-item label="Responsável" required>
+            <el-input
+              v-model="exc.dados.responsavel"
+              maxlength="150"
+              placeholder="Quem autorizou"
+            />
+          </el-form-item>
+        </el-col>
+        <el-col :span="10">
+          <el-form-item label="Vale até" required>
+            <el-date-picker
+              v-model="exc.dados.validoAte"
+              :disabled-date="foraDoPrazo"
+              class="!w-full"
+              format="DD/MM/YYYY"
+              type="date"
+              value-format="YYYY-MM-DD"
+            />
+          </el-form-item>
+        </el-col>
+      </el-row>
+    </el-form>
+    <div class="dica">
+      Enquanto vale, o problema aparece como aceito e não abre alerta. No vencimento ele volta sozinho
+      (até 2 anos; renove se ainda for preciso).
+    </div>
+    <template #footer>
+      <el-button :loading="exc.salvando" type="primary" @click="salvarExcecao">Aceitar</el-button>
+      <el-button @click="exc.visivel = false">Cancelar</el-button>
+    </template>
+  </Dialog>
+
+  <Dialog v-model="lista.visivel" title="Exceções com prazo" width="1000px">
+    <div class="mb-8px flex items-center gap-8px">
+      <span class="dica !mt-0">
+        Vigentes primeiro (as que vencem antes no topo). As vencidas ficam aqui para revisão: o problema já
+        voltou a aparecer.
+      </span>
+      <span class="flex-1"></span>
+      <el-button v-hasRole="['super_admin']" plain size="small" @click="baixarExcecoes">
+        <Icon class="mr-4px" icon="ep:download" /> Excel
+      </el-button>
+    </div>
+    <el-table v-loading="lista.carregando" :data="lista.itens" max-height="460" size="small">
+      <el-table-column label="Regra" min-width="140" prop="regra" show-overflow-tooltip />
+      <el-table-column label="Vale para" min-width="160" show-overflow-tooltip>
+        <template #default="{ row }">{{ row.ativo || `Unidade: ${row.unidade}` }}</template>
+      </el-table-column>
+      <el-table-column label="Motivo" min-width="200" prop="motivo" show-overflow-tooltip />
+      <el-table-column label="Responsável" min-width="130" prop="responsavel" show-overflow-tooltip />
+      <el-table-column label="Até" width="110">
+        <template #default="{ row }">
+          <el-tag :type="row.vigente ? 'success' : 'danger'" disable-transitions size="small">{{
+            row.validoAte.split('-').reverse().join('/')
+          }}</el-tag>
+        </template>
+      </el-table-column>
+      <el-table-column v-if="pode" align="center" width="80">
+        <template #default="{ row }">
+          <el-button link size="small" type="danger" @click="excluirExcecao(row)">Excluir</el-button>
+        </template>
+      </el-table-column>
+    </el-table>
+  </Dialog>
+
   <FichaAtivo ref="fichaRef" />
 </template>
 
@@ -256,6 +384,7 @@ import FichaAtivo from '../ativo/FichaAtivo.vue'
 
 const message = useMessage()
 const pode = checkPermi(['inventario:alerta:update'])
+const podePacote = checkPermi(['inventario:pacote:update'])
 const carregando = ref(false)
 const r = ref<Inv.SoftwaresDesatualizados>()
 const unidades = ref<Inv.UnidadeAtivo[]>([])
@@ -278,9 +407,101 @@ const regrasOrdenadas = computed(() =>
   )
 )
 const suspeitos = computed(
-  () => new Set(r.value?.itens.filter((i) => i.situacao === 'suspeito').map((i) => i.ativoId)).size
+  () =>
+    new Set(
+      r.value?.itens.filter((i) => i.situacao === 'suspeito' && !i.aceite).map((i) => i.ativoId)
+    ).size
 )
 const dia = (d?: string) => (d ? new Date(d).toLocaleDateString('pt-BR') : '')
+
+// ---------- pacote de remoção ----------
+const pacotes = ref<Inv.Pacote[]>([])
+const remover = async (g: Inv.RegraSoftware) => {
+  await message.confirm(
+    `Pedir o pacote "${g.pacoteRemocao}" para as ${g.problemas} máquina(s) com ${g.nome}? O agente OCS executa no próximo contato; acompanhe em Inventário → Pacotes.`
+  )
+  const x = await Inv.removerSoftware(g.id!, q.deptId)
+  message.success(
+    `${x.pedidos} pedido(s)` +
+      (x.jaPendentes ? `, ${x.jaPendentes} já na fila` : '') +
+      (x.ignorados ? `, ${x.ignorados} ignorado(s) (sem agente OCS ou de outro sistema)` : '')
+  )
+}
+
+// ---------- exceções com prazo ----------
+const exc = reactive({
+  visivel: false,
+  salvando: false,
+  regra: '',
+  ativo: '',
+  unidade: '',
+  alcance: 'ativo' as 'ativo' | 'unidade',
+  ativoId: 0,
+  dados: {} as Inv.ExcecaoSoftware
+})
+const foraDoPrazo = (d: Date) => {
+  const hoje = new Date()
+  hoje.setHours(0, 0, 0, 0)
+  const limite = new Date(hoje)
+  limite.setFullYear(limite.getFullYear() + 2)
+  return d < hoje || d > limite
+}
+const novaExcecao = (i: Inv.ItemSoftwareDesatualizado) => {
+  const daqui6 = new Date()
+  daqui6.setMonth(daqui6.getMonth() + 6)
+  Object.assign(exc, {
+    visivel: true,
+    regra: i.regra,
+    ativo: i.ativo,
+    unidade: i.unidade || '',
+    alcance: 'ativo',
+    ativoId: i.ativoId,
+    dados: {
+      regraId: i.regraId,
+      deptId: i.deptId,
+      motivo: '',
+      responsavel: '',
+      validoAte: daqui6.toISOString().slice(0, 10)
+    }
+  })
+}
+const salvarExcecao = async () => {
+  exc.salvando = true
+  try {
+    const unidade = exc.alcance === 'unidade'
+    await Inv.salvarExcecaoSoftware({
+      ...exc.dados,
+      ativoId: unidade ? undefined : exc.ativoId,
+      deptId: unidade ? exc.dados.deptId : undefined
+    })
+    message.success('Exceção registrada')
+    exc.visivel = false
+    await carregar()
+  } finally {
+    exc.salvando = false
+  }
+}
+const lista = reactive({ visivel: false, carregando: false, itens: [] as Inv.ExcecaoSoftware[] })
+const carregarExcecoes = async () => {
+  lista.carregando = true
+  try {
+    lista.itens = await Inv.getExcecoesSoftware()
+  } finally {
+    lista.carregando = false
+  }
+}
+const abrirExcecoes = () => {
+  lista.visivel = true
+  carregarExcecoes()
+}
+const excluirExcecao = async (e: Inv.ExcecaoSoftware) => {
+  await message.confirm(`Excluir a exceção de ${e.regra} em ${e.ativo || e.unidade}? O problema volta a aparecer.`)
+  await Inv.excluirExcecaoSoftware(e.id!)
+  message.success('Exceção excluída')
+  await Promise.all([carregarExcecoes(), carregar()])
+}
+const baixarExcecoes = async () =>
+  download.excel(await Inv.exportarExcecoesSoftware(), 'excecoes-de-software.xlsx')
 
 const recentes = reactive({ dias: 7, carregando: false, lista: [] as Inv.SoftwareRecente[] })
 const carregarRecentes = async () => {
@@ -303,6 +524,7 @@ const marcarSuspeito = (s: Inv.SoftwareRecente) => {
     ativo: true
   }
   form.visivel = true
+  carregarPacotes()
 }
 
 const params = () => ({ deptId: q.deptId, regraId: q.regraId })
@@ -328,6 +550,15 @@ const abrirRegra = (g?: Inv.RegraSoftware) => {
     ? { ...g }
     : { nome: '', padrao: '', excluir: '', tipo: 'recente', tolerancia: 2, motivo: '', ativo: true }
   form.visivel = true
+  carregarPacotes()
+}
+/** Pacotes para escolher o de remoção (só para quem vê os pacotes) */
+const carregarPacotes = () => {
+  if (!pacotes.value.length && checkPermi(['inventario:pacote:query'])) {
+    Inv.getPacotes()
+      .then((l) => (pacotes.value = l))
+      .catch(() => {})
+  }
 }
 const salvar = async () => {
   form.salvando = true

@@ -44,12 +44,19 @@ public class SoftwareDesatualizadoService {
     private JdbcTemplate jdbcTemplate;
     @Resource
     private AuditoriaService auditoriaService;
+    @Resource
+    private cn.iocoder.yudao.module.inventario.dal.mysql.CmdbSoftwareExcecaoMapper cmdbSoftwareExcecaoMapper;
+    @Resource
+    private cn.iocoder.yudao.module.inventario.dal.mysql.CmdbPacoteMapper cmdbPacoteMapper;
+    @Resource
+    private PacoteService pacoteService;
 
     /**
      * Um computador diante de uma regra, já avaliado (situação nula = em dia). Vários itens do catálogo podem cair na mesma
      * regra (o Office 2016 aparece em uns dez componentes): viram uma linha só, com a pior versão.
      */
-    record Instalacao(Long ativoId, List<String> softwares, String versao, SoftwareRegraDO regra, String situacao, String referencia) {
+    record Instalacao(Long ativoId, List<String> softwares, String versao, SoftwareRegraDO regra, String situacao, String referencia,
+                      String aceite) {
     }
 
     /** O parque inteiro avaliado: instalações que casaram com alguma regra e os nomes do catálogo de cada regra. */
@@ -85,11 +92,11 @@ public class SoftwareDesatualizadoService {
         if (regraDoSoftware.isEmpty()) {
             return new Avaliacao(List.of(), Map.of(), softwares);
         }
-        record Bruta(Long ativoId, Long softwareId, String versao) {
+        record Bruta(Long ativoId, Long softwareId, String versao, Long deptId) {
         }
         List<Bruta> brutas = new ArrayList<>();
         jdbcTemplate.query("""
-                        SELECT x.ativo_id, x.software_id, x.versao FROM cmdb.ativo_software x
+                        SELECT x.ativo_id, x.software_id, x.versao, a.dept_id FROM cmdb.ativo_software x
                         JOIN cmdb.ativo a ON a.id = x.ativo_id AND a.deleted = 0 AND a.situacao = 'em_uso' AND a.mesclado_em IS NULL
                          AND a.tipo = ANY (?)
                         WHERE x.deleted = 0 AND x.software_id = ANY (?)
@@ -98,7 +105,10 @@ public class SoftwareDesatualizadoService {
                     ps.setArray(1, ps.getConnection().createArrayOf("varchar", AlertaInventarioService.COMPUTADORES.toArray()));
                     ps.setArray(2, ps.getConnection().createArrayOf("bigint", regraDoSoftware.keySet().toArray()));
                 },
-                (RowCallbackHandler) rs -> brutas.add(new Bruta(rs.getLong("ativo_id"), rs.getLong("software_id"), rs.getString("versao"))));
+                (RowCallbackHandler) rs -> {
+                    long dept = rs.getLong("dept_id");
+                    brutas.add(new Bruta(rs.getLong("ativo_id"), rs.getLong("software_id"), rs.getString("versao"), rs.wasNull() ? null : dept));
+                });
         // a mais recente de cada regra, no parque inteiro
         Map<Long, List<String>> versoes = new HashMap<>();
         brutas.stream().filter(b -> !preparadas.get(regraDoSoftware.get(b.softwareId())).excluiVersao(b.versao()))
@@ -121,6 +131,7 @@ public class SoftwareDesatualizadoService {
             grupos.computeIfAbsent(b.ativoId() + "#" + regraId, k -> new ArrayList<>()).add(new Avaliada(b,
                     SoftwareDesatualizado.situacao(preparadas.get(regraId), b.versao(), referencias.get(regraId))));
         }
+        Map<Long, List<Excecao>> excecoes = excecoesVigentes();
         List<Instalacao> l = new ArrayList<>(grupos.size());
         for (List<Avaliada> g : grupos.values()) {
             Long regraId = regraDoSoftware.get(g.get(0).b().softwareId());
@@ -129,10 +140,37 @@ public class SoftwareDesatualizadoService {
             List<String> vs = base.stream().map(a -> a.b().versao()).toList();
             // com problema, a pior versão; em dia, a maior
             String versao = ruins.isEmpty() ? SoftwareDesatualizado.maior(vs) : SoftwareDesatualizado.menor(vs);
-            l.add(new Instalacao(g.get(0).b().ativoId(), base.stream().map(a -> nomeDoSoftware.get(a.b().softwareId())).distinct().toList(),
-                    versao, porId.get(regraId), ruins.isEmpty() ? null : ruins.get(0).situacao(), referencias.get(regraId)));
+            Bruta b0 = g.get(0).b();
+            String aceite = ruins.isEmpty() ? null : excecoes.getOrDefault(regraId, List.of()).stream()
+                    .filter(e -> e.cobre(b0.ativoId(), b0.deptId())).map(Excecao::texto).findFirst().orElse(null);
+            l.add(new Instalacao(b0.ativoId(), base.stream().map(a -> nomeDoSoftware.get(a.b().softwareId())).distinct().toList(),
+                    versao, porId.get(regraId), ruins.isEmpty() ? null : ruins.get(0).situacao(), referencias.get(regraId), aceite));
         }
         return new Avaliacao(l, referencias, softwares);
+    }
+
+    /** Exceção vigente, já com os setores que cobre (a unidade e os subsetores). */
+    record Excecao(Long ativoId, Set<Long> depts, String texto) {
+        boolean cobre(Long ativo, Long dept) {
+            return (ativoId != null && ativoId.equals(ativo)) || (dept != null && depts.contains(dept));
+        }
+    }
+
+    /** Exceções que valem hoje, por regra. */
+    private Map<Long, List<Excecao>> excecoesVigentes() {
+        Map<Long, List<Excecao>> m = new HashMap<>();
+        java.time.format.DateTimeFormatter f = java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy");
+        for (var e : cmdbSoftwareExcecaoMapper.selectList(new LambdaQueryWrapperX<cn.iocoder.yudao.module.inventario.dal.dataobject.SoftwareExcecaoDO>()
+                .ge(cn.iocoder.yudao.module.inventario.dal.dataobject.SoftwareExcecaoDO::getValidoAte, java.time.LocalDate.now()))) {
+            Set<Long> depts = new HashSet<>();
+            if (e.getDeptId() != null) {
+                depts.add(e.getDeptId());
+                deptApi.getChildDeptList(e.getDeptId()).forEach(d -> depts.add(d.getId()));
+            }
+            m.computeIfAbsent(e.getRegraId(), k -> new ArrayList<>()).add(new Excecao(e.getAtivoId(), depts,
+                    "Aceito até " + e.getValidoAte().format(f) + ": " + e.getMotivo() + " (" + e.getResponsavel() + ")"));
+        }
+        return m;
     }
 
     /**
@@ -143,7 +181,7 @@ public class SoftwareDesatualizadoService {
     public Map<Long, List<String>> problemasPorAtivo(boolean suspeitos) {
         Map<Long, List<String>> m = new LinkedHashMap<>();
         for (Instalacao i : avaliar().instalacoes()) {
-            if (i.situacao() != null && suspeitos == SoftwareDesatualizado.SUSPEITO.equals(i.situacao())) {
+            if (i.situacao() != null && i.aceite() == null && suspeitos == SoftwareDesatualizado.SUSPEITO.equals(i.situacao())) {
                 m.computeIfAbsent(i.ativoId(), k -> new ArrayList<>()).add(texto(i));
             }
         }
@@ -172,9 +210,9 @@ public class SoftwareDesatualizadoService {
         SoftwareDesatualizadoVOs.Resultado r = montar(deptId, regraId, Integer.MAX_VALUE);
         List<List<Object>> linhas = r.getItens().stream().<List<Object>>map(i -> Arrays.asList(i.getAtivo(), i.getUnidade(), i.getUsuario(),
                 i.getSoftware(), i.getVersao(), rotuloSituacao(i.getSituacao()),
-                i.getReferencia(), i.getRegra(), i.getMotivo())).toList();
+                i.getReferencia(), i.getRegra(), i.getMotivo(), i.getAceite())).toList();
         return List.of(new Planilha.Aba("Softwares desatualizados", List.of("Computador", "Unidade", "Usuário", "Software",
-                "Versão instalada", "Situação", "Versão de referência", "Regra", "Motivo"), linhas));
+                "Versão instalada", "Situação", "Versão de referência", "Regra", "Motivo", "Exceção"), linhas));
     }
 
     private SoftwareDesatualizadoVOs.Resultado montar(Long deptId, Long regraId, int maximo) {
@@ -184,6 +222,7 @@ public class SoftwareDesatualizadoService {
         r.setComputadores(ativos.size());
         Map<Long, int[]> contagem = new HashMap<>();
         List<Instalacao> problemas = new ArrayList<>();
+        List<Instalacao> aceitos = new ArrayList<>();
         for (Instalacao i : av.instalacoes()) {
             if (!ativos.containsKey(i.ativoId())) {
                 continue;
@@ -191,20 +230,33 @@ public class SoftwareDesatualizadoService {
             int[] c = contagem.computeIfAbsent(i.regra().getId(), k -> new int[2]);
             c[0]++;
             if (i.situacao() != null) {
-                c[1]++;
-                if (regraId == null || regraId.equals(i.regra().getId())) {
-                    problemas.add(i);
+                boolean daRegra = regraId == null || regraId.equals(i.regra().getId());
+                if (i.aceite() != null) {
+                    if (daRegra) {
+                        aceitos.add(i);
+                    }
+                } else {
+                    c[1]++;
+                    if (daRegra) {
+                        problemas.add(i);
+                    }
                 }
             }
         }
         r.setProblemas(problemas.size());
+        r.setAceitos(aceitos.size());
         r.setComputadoresComProblema((int) problemas.stream().map(Instalacao::ativoId).distinct().count());
         Map<Long, String> unidades = unidadeRedeService.unidadeDe(ativos.values().stream().map(AtivoDO::getDeptId)
                 .filter(Objects::nonNull).collect(Collectors.toSet()));
-        problemas.sort(Comparator.comparing((Instalacao i) -> ativos.get(i.ativoId()).getNome(), String.CASE_INSENSITIVE_ORDER)
-                .thenComparing(i -> i.regra().getNome()));
-        r.setCortado(problemas.size() > maximo);
-        problemas.stream().limit(maximo).forEach(i -> {
+        Comparator<Instalacao> ordem = Comparator.comparing((Instalacao i) -> ativos.get(i.ativoId()).getNome(), String.CASE_INSENSITIVE_ORDER)
+                .thenComparing(i -> i.regra().getNome());
+        problemas.sort(ordem);
+        aceitos.sort(ordem);
+        // os aceitos vêm no fim, marcados
+        List<Instalacao> lista = new ArrayList<>(problemas);
+        lista.addAll(aceitos);
+        r.setCortado(lista.size() > maximo);
+        lista.stream().limit(maximo).forEach(i -> {
             AtivoDO a = ativos.get(i.ativoId());
             SoftwareDesatualizadoVOs.Item it = new SoftwareDesatualizadoVOs.Item();
             it.setAtivoId(a.getId());
@@ -218,10 +270,19 @@ public class SoftwareDesatualizadoService {
             it.setSituacao(i.situacao());
             it.setReferencia(i.referencia());
             it.setMotivo(i.regra().getMotivo());
+            it.setDeptId(a.getDeptId());
+            it.setAceite(i.aceite());
             r.getItens().add(it);
         });
-        for (SoftwareRegraDO x : cmdbSoftwareRegraMapper.selectList(new LambdaQueryWrapperX<SoftwareRegraDO>().orderByAsc(SoftwareRegraDO::getNome))) {
+        List<SoftwareRegraDO> todas = cmdbSoftwareRegraMapper.selectList(new LambdaQueryWrapperX<SoftwareRegraDO>().orderByAsc(SoftwareRegraDO::getNome));
+        Map<Long, String> pacotes = new HashMap<>();
+        Set<Long> idsPacotes = todas.stream().map(SoftwareRegraDO::getPacoteRemocaoId).filter(Objects::nonNull).collect(Collectors.toSet());
+        if (!idsPacotes.isEmpty()) {
+            cmdbPacoteMapper.selectByIds(idsPacotes).forEach(p -> pacotes.put(p.getId(), p.getNome()));
+        }
+        for (SoftwareRegraDO x : todas) {
             SoftwareDesatualizadoVOs.Regra vo = converter(x);
+            vo.setPacoteRemocao(x.getPacoteRemocaoId() == null ? null : pacotes.get(x.getPacoteRemocaoId()));
             int[] c = contagem.getOrDefault(x.getId(), new int[2]);
             vo.setInstalacoes(c[0]);
             vo.setProblemas(c[1]);
@@ -231,6 +292,33 @@ public class SoftwareDesatualizadoService {
             r.getRegras().add(vo);
         }
         return r;
+    }
+
+    // ------------------------------------------------------------------ remoção pelo pacote do OCS
+
+    /**
+     * Pede o pacote de remoção da regra para os computadores com o problema (sem exceção) que quem pede enxerga, na
+     * unidade escolhida. Quem cuida da fila, da execução e do resultado é o módulo de Pacotes; o alerta se encerra
+     * quando o próximo inventário mostrar o programa removido.
+     */
+    public cn.iocoder.yudao.module.inventario.controller.admin.vo.PacoteVOs.Resultado remover(Long regraId, Long deptId, Long userId) {
+        SoftwareRegraDO regra = cmdbSoftwareRegraMapper.selectById(regraId);
+        if (regra == null) {
+            throw exception(REGRA_SOFTWARE_INVALIDA, "regra não encontrada");
+        }
+        if (regra.getPacoteRemocaoId() == null) {
+            throw exception(REGRA_SOFTWARE_INVALIDA, "escolha na regra o pacote que remove o programa (Inventário → Pacotes)");
+        }
+        Map<Long, AtivoDO> ativos = ativosVisiveis(deptId);
+        List<Long> alvos = avaliar().instalacoes().stream().filter(i -> i.regra().getId().equals(regraId) && i.situacao() != null
+                && i.aceite() == null && ativos.containsKey(i.ativoId())).map(Instalacao::ativoId).distinct().toList();
+        if (alvos.isEmpty()) {
+            throw exception(REGRA_SOFTWARE_INVALIDA, "nenhum computador com o programa");
+        }
+        var req = new cn.iocoder.yudao.module.inventario.controller.admin.vo.PacoteVOs.ImplantarReq();
+        req.setPacoteId(regra.getPacoteRemocaoId());
+        req.setAtivoIds(alvos);
+        return pacoteService.implantar(req, userId);
     }
 
     // ------------------------------------------------------------------ regras
@@ -245,7 +333,7 @@ public class SoftwareDesatualizadoService {
         boolean recente = SoftwareDesatualizado.RECENTE.equals(req.getTipo());
         SoftwareRegraDO r = SoftwareRegraDO.builder().id(req.getId()).nome(req.getNome().strip()).padrao(req.getPadrao().strip())
                 .excluir(vazioNulo(req.getExcluir())).tipo(req.getTipo()).versaoMinima(minima ? req.getVersaoMinima().strip() : null)
-                .tolerancia(recente ? req.getTolerancia() : 0).motivo(vazioNulo(req.getMotivo()))
+                .tolerancia(recente ? req.getTolerancia() : 0).motivo(vazioNulo(req.getMotivo())).pacoteRemocaoId(req.getPacoteRemocaoId())
                 .ativo(!Boolean.FALSE.equals(req.getAtivo())).build();
         if (req.getId() == null) {
             cmdbSoftwareRegraMapper.insert(r);
@@ -257,7 +345,8 @@ public class SoftwareDesatualizadoService {
             // campos que ficaram vazios também precisam ir para o banco
             cmdbSoftwareRegraMapper.update(null, new com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper<SoftwareRegraDO>()
                     .eq(SoftwareRegraDO::getId, r.getId()).set(SoftwareRegraDO::getExcluir, r.getExcluir())
-                    .set(SoftwareRegraDO::getVersaoMinima, r.getVersaoMinima()).set(SoftwareRegraDO::getMotivo, r.getMotivo()));
+                    .set(SoftwareRegraDO::getVersaoMinima, r.getVersaoMinima()).set(SoftwareRegraDO::getMotivo, r.getMotivo())
+                    .set(SoftwareRegraDO::getPacoteRemocaoId, r.getPacoteRemocaoId()));
         }
         auditoriaService.registrar("inventario.regra_software", userId, null, Map.of("regra", r.getId(), "nome", r.getNome(), "tipo", r.getTipo()));
         return r.getId();
@@ -347,7 +436,7 @@ public class SoftwareDesatualizadoService {
     }
 
     /** Computadores em uso que quem consulta enxerga (escopo de unidade pelo mapper), da unidade pedida. */
-    private Map<Long, AtivoDO> ativosVisiveis(Long deptId) {
+    Map<Long, AtivoDO> ativosVisiveis(Long deptId) {
         LambdaQueryWrapperX<AtivoDO> q = new LambdaQueryWrapperX<>();
         q.eq(AtivoDO::getSituacao, "em_uso").in(AtivoDO::getTipo, AlertaInventarioService.COMPUTADORES).isNull(AtivoDO::getMescladoEm);
         if (deptId != null) {
@@ -375,6 +464,7 @@ public class SoftwareDesatualizadoService {
         vo.setTolerancia(x.getTolerancia());
         vo.setMotivo(x.getMotivo());
         vo.setAtivo(x.getAtivo());
+        vo.setPacoteRemocaoId(x.getPacoteRemocaoId());
         return vo;
     }
 
