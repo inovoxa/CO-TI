@@ -30,8 +30,12 @@
           ><Icon class="mr-4px" icon="ep:edit" />Editar</el-button
         >
         <el-tooltip
-          v-if="remoto.modelo && detalhe.d.ativo.ip"
-          :content="`Abre o programa de acesso remoto do seu computador em ${detalhe.d.ativo.ip}. Fica registrado no histórico.`"
+          v-if="detalhe.d.ativo.ip"
+          :content="
+            remoto.modelo
+              ? `Abre o programa de acesso remoto do seu computador em ${detalhe.d.ativo.ip}. Fica registrado no histórico.`
+              : `Copia o IP ${detalhe.d.ativo.ip} para colar no programa de acesso remoto (ex.: Aspia → Conectar). Fica registrado no histórico.`
+          "
           placement="bottom"
         >
           <el-button :loading="remoto.abrindo" type="primary" @click="acessar(detalhe.d.ativo)"
@@ -40,7 +44,7 @@
         </el-tooltip>
         <el-button v-if="podeConfigurar" link type="primary" @click="configurarRemoto"
           ><Icon class="mr-4px" icon="ep:setting" />{{
-            remoto.modelo ? 'Link do acesso remoto' : 'Configurar acesso remoto'
+            remoto.modelo ? 'Link do acesso remoto' : 'Abrir por link (opcional)'
           }}</el-button
         >
       </div>
@@ -391,6 +395,12 @@ const acessar = async (a: Inv.Ativo) => {
   remoto.abrindo = true
   try {
     const link = await Inv.linkAcessoRemoto(a.id)
+    if (!link) {
+      // sem link (o Aspia não tem): copia o IP para colar no programa
+      await copiarTexto(a.ip!)
+      message.success(`IP ${a.ip} copiado. No programa de acesso remoto (Aspia: Conectar), cole o endereço.`)
+      return
+    }
     // o navegador entrega o link ao programa instalado (pode perguntar se deve abrir)
     const el = document.createElement('a')
     el.href = link
@@ -399,11 +409,25 @@ const acessar = async (a: Inv.Ativo) => {
     remoto.abrindo = false
   }
 }
+/** Área de transferência; em http sem certificado o navegador bloqueia a API e cai no método antigo */
+const copiarTexto = async (texto: string) => {
+  try {
+    await navigator.clipboard.writeText(texto)
+  } catch {
+    const t = document.createElement('textarea')
+    t.value = texto
+    t.style.cssText = 'position:fixed;left:-9999px'
+    document.body.appendChild(t)
+    t.select()
+    document.execCommand('copy')
+    t.remove()
+  }
+}
 const configurarRemoto = async () => {
   let valor: string
   try {
     const r: any = await message.prompt(
-      'Cole o link copiado do programa de acesso remoto (no Aspia: catálogo de endereços → botão direito na máquina → copiar link) e troque o endereço da máquina por {ip}. Ex.: aspia://...{ip}... Deixe vazio para desligar o botão.',
+      'Só para programa que abre por link (ex.: rdp://...{ip}...): troque o endereço da máquina por {ip}. Vazio = o botão copia o IP para colar no programa (é o caso do Aspia, que não tem link).',
       'Link do acesso remoto'
     )
     valor = (r?.value ?? '').trim()
@@ -412,7 +436,7 @@ const configurarRemoto = async () => {
   }
   await Inv.salvarModeloAcessoRemoto(valor)
   remoto.modelo = valor
-  message.success(valor ? 'Acesso remoto configurado' : 'Acesso remoto desligado')
+  message.success(valor ? 'O botão passa a abrir o link' : 'O botão passa a copiar o IP')
 }
 const largura = computed(() => (window.innerWidth < 1100 ? '100%' : '62%'))
 

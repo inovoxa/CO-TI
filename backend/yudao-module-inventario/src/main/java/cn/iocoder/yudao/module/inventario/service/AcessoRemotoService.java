@@ -84,12 +84,12 @@ public class AcessoRemotoService {
         return null;
     }
 
-    /** O link para esta máquina; fica na auditoria e no histórico do ativo. O escopo de unidade vale (mapper). */
+    /**
+     * O link para esta máquina; fica na auditoria e no histórico do ativo. O escopo de unidade vale (mapper). Sem modelo
+     * configurado devolve vazio: a tela copia o IP para o técnico colar no programa (o Aspia não tem link).
+     */
     public String link(Long ativoId, Long userId) {
         String m = modelo();
-        if (m.isEmpty()) {
-            throw exception(ACESSO_REMOTO_INVALIDO, "o acesso remoto ainda não foi configurado");
-        }
         AtivoDO a = cmdbAtivoMapper.selectById(ativoId);
         if (a == null) {
             throw exception(ACESSO_REMOTO_INVALIDO, "máquina não encontrada");
@@ -98,10 +98,11 @@ public class AcessoRemotoService {
         if (!ENDERECO.matcher(ip).matches()) {
             throw exception(ACESSO_REMOTO_INVALIDO, "a máquina não tem IP no inventário");
         }
-        String link = montar(m, ip, a.getNome());
+        String link = m.isEmpty() ? "" : montar(m, ip, a.getNome());
         auditoria.registrar("inventario.acesso_remoto", userId, null, Map.of("ativo", a.getNome(), "ip", ip));
         cmdbHistoricoMapper.insert(HistoricoAtivoDO.builder().ativoId(a.getId()).quando(LocalDateTime.now()).tipo("manual")
-                .campo("acesso_remoto").depois("Acesso remoto pedido (" + ip + ")").userId(userId).build());
+                .campo("acesso_remoto").depois((m.isEmpty() ? "IP copiado para acesso remoto (" : "Acesso remoto pedido (") + ip + ")")
+                .userId(userId).build());
         return link;
     }
 
