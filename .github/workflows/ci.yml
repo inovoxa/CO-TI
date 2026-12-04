@@ -80,6 +80,8 @@ jobs:
             echo "CO_TI_REDIS_PASSWORD=$(openssl rand -hex 16)"
             echo "CO_TI_ADMIN_MONITOR_PASSWORD=$(openssl rand -hex 16)"
             echo "CO_TI_CHAVE_MESTRA=$(openssl rand -base64 32)"
+            # instalação nova: o backend recusa subir com a senha pública do admin
+            echo "CO_TI_ADMIN_SENHA_INICIAL=$(openssl rand -hex 16)"
           } > .env
       - name: Subir banco, Redis e backend e esperar ficar saudável
         run: docker compose --env-file .env up -d --build --wait --wait-timeout 900 postgres redis backend
