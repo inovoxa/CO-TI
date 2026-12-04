@@ -2,7 +2,7 @@
   <ContentWrap>
     <el-tabs v-model="aba" class="-mb-15px" @tab-change="trocarAba">
       <el-tab-pane label="Catálogo" name="catalogo" />
-      <el-tab-pane label="Desatualizados e sem suporte" name="desatualizados" />
+      <el-tab-pane label="Desatualizados, sem suporte e suspeitos" name="desatualizados" />
     </el-tabs>
   </ContentWrap>
 

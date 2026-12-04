@@ -304,12 +304,14 @@ public class AlertaInventarioService {
                 }
             }
             case "peca_retirada" -> l.addAll(pecasRetiradas(ativos, agora.minusDays(regra.getLimite() == null ? 30 : regra.getLimite())));
-            case "software_desatualizado" -> {
-                Map<Long, List<String>> problemas = softwareDesatualizadoService.problemasPorAtivo();
+            case "software_desatualizado", "software_suspeito" -> {
+                boolean suspeitos = "software_suspeito".equals(regra.getCodigo());
+                Map<Long, List<String>> problemas = softwareDesatualizadoService.problemasPorAtivo(suspeitos);
                 for (AtivoDO a : ativos) {
                     List<String> p = problemas.get(a.getId());
                     if (p != null) {
-                        l.add(new Achado("ativo", a.getId(), "Software desatualizado ou sem suporte: " + a.getNome()
+                        l.add(new Achado("ativo", a.getId(), (suspeitos ? "Software suspeito ou não autorizado: "
+                                : "Software desatualizado ou sem suporte: ") + a.getNome()
                                 + " (" + p.size() + ")", String.join("; ", p), a.getDeptId()));
                     }
                 }

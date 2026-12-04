@@ -35,6 +35,15 @@ public class SoftwareDesatualizadoController {
         return success(softwareDesatualizadoService.resultado(deptId, regraId));
     }
 
+    @GetMapping("/recentes")
+    @Operation(summary = "Softwares que apareceram pela primeira vez nos computadores nos últimos dias")
+    @PreAuthorize("@ss.hasPermission('inventario:ativo:query')")
+    public CommonResult<java.util.List<SoftwareDesatualizadoVOs.Recente>> recentes(
+            @RequestParam(value = "deptId", required = false) Long deptId,
+            @RequestParam(value = "dias", required = false, defaultValue = "7") Integer dias) {
+        return success(softwareDesatualizadoService.recentes(deptId, dias));
+    }
+
     @GetMapping("/exportar")
     @Operation(summary = "Planilha com todos os problemas do filtro")
     @PreAuthorize("@ss.hasPermission('inventario:ativo:query')")

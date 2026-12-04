@@ -14,7 +14,10 @@
     </el-select>
     <el-tag v-if="r" disable-transitions type="info">{{ r.computadores }} computadores em uso</el-tag>
     <el-tag v-if="r" :type="r.computadoresComProblema ? 'warning' : 'success'" disable-transitions>
-      {{ r.computadoresComProblema }} com software desatualizado ou sem suporte
+      {{ r.computadoresComProblema }} com algum problema
+    </el-tag>
+    <el-tag v-if="suspeitos" disable-transitions type="danger">
+      {{ suspeitos }} com software suspeito ou não autorizado
     </el-tag>
     <span class="flex-1"></span>
     <el-button :loading="carregando" @click="carregar">
@@ -30,7 +33,7 @@
 
   <div v-loading="carregando" class="regras">
     <div
-      v-for="g in r?.regras ?? []"
+      v-for="g in regrasOrdenadas"
       :key="g.id"
       :class="['regra', { 'regra--escolhida': q.regraId === g.id, 'regra--desligada': !g.ativo }]"
       @click="escolher(g.id!)"
@@ -40,7 +43,7 @@
         <el-tag v-if="!g.ativo" disable-transitions size="small" type="info">desligada</el-tag>
         <el-tag
           v-else
-          :type="g.problemas ? (g.tipo === 'sem_suporte' ? 'danger' : 'warning') : 'success'"
+          :type="g.problemas ? (g.tipo === 'sem_suporte' || g.tipo === 'suspeito' ? 'danger' : 'warning') : 'success'"
           disable-transitions
           size="small"
           >{{ g.problemas }}</el-tag
@@ -95,13 +98,14 @@
     <el-table-column label="Situação" min-width="220">
       <template #default="{ row }">
         <el-tag
-          :type="row.situacao === 'sem_suporte' ? 'danger' : 'warning'"
+          :type="row.situacao === 'desatualizado' ? 'warning' : 'danger'"
+          :effect="row.situacao === 'suspeito' ? 'dark' : 'light'"
           disable-transitions
           size="small"
-          >{{ row.situacao === 'sem_suporte' ? 'Sem suporte' : 'Desatualizado' }}</el-tag
+          >{{ SITUACOES[row.situacao] }}</el-tag
         >
         <div class="text-12px text-[var(--el-text-color-secondary)]">
-          <template v-if="row.situacao === 'sem_suporte'">{{ row.motivo }}</template>
+          <template v-if="row.situacao !== 'desatualizado'">{{ row.motivo }}</template>
           <template v-else>Referência: {{ row.referencia }}</template>
         </div>
       </template>
@@ -113,8 +117,60 @@
   <div class="mt-6px text-12px text-[var(--el-text-color-secondary)]">
     Vem dos softwares que o agente OCS informa nos computadores em uso. "Mais recente do parque" é a maior
     versão vista em todos os computadores. O alerta "Software desatualizado ou sem suporte" (Inventário →
-    Alertas) usa as mesmas regras e pode abrir chamado. Clique numa linha para abrir a ficha do computador.
+    Alertas) usa as mesmas regras e pode abrir chamado; os suspeitos têm alerta próprio, "Software suspeito
+    ou não autorizado". Não substitui o antivírus: o agente só vê o que está instalado. Clique numa linha
+    para abrir a ficha do computador.
   </div>
+
+  <el-divider />
+  <div class="mb-6px flex flex-wrap items-center gap-8px">
+    <span class="font-bold">Instalados recentemente</span>
+    <el-radio-group v-model="recentes.dias" size="small" @change="carregarRecentes">
+      <el-radio-button :value="7">7 dias</el-radio-button>
+      <el-radio-button :value="30">30 dias</el-radio-button>
+    </el-radio-group>
+    <span class="text-12px text-[var(--el-text-color-secondary)]">
+      Programas que apareceram pela primeira vez nos computadores (troca de versão não conta). Muitas
+      máquinas de uma vez: instalação em massa ou algo se espalhando.
+    </span>
+  </div>
+  <el-table v-loading="recentes.carregando" :data="recentes.lista" max-height="420" size="small">
+    <el-table-column label="Software" min-width="230" show-overflow-tooltip>
+      <template #default="{ row }">
+        <b>{{ row.software }}</b>
+        <div v-if="row.editora" class="text-12px text-[var(--el-text-color-secondary)]">
+          {{ row.editora }}
+        </div>
+      </template>
+    </el-table-column>
+    <el-table-column align="right" label="Máquinas" prop="maquinas" width="90" />
+    <el-table-column label="Apareceu" width="150">
+      <template #default="{ row }">{{ dia(row.primeiraVez) }}<template v-if="dia(row.ultimaVez) !== dia(row.primeiraVez)">
+          a {{ dia(row.ultimaVez) }}</template
+        ></template>
+    </el-table-column>
+    <el-table-column label="Onde" min-width="200" show-overflow-tooltip>
+      <template #default="{ row }"
+        >{{ row.exemplos.join(', ') }}<template v-if="row.maquinas > row.exemplos.length">
+          e mais {{ row.maquinas - row.exemplos.length }}</template
+        ></template
+      >
+    </el-table-column>
+    <el-table-column label="Regra" min-width="170">
+      <template #default="{ row }">
+        <el-tag
+          v-if="row.regra"
+          :type="row.regraTipo === 'suspeito' || row.regraTipo === 'sem_suporte' ? 'danger' : 'info'"
+          disable-transitions
+          size="small"
+          >{{ row.regra }}</el-tag
+        >
+        <el-button v-else-if="pode" link size="small" type="danger" @click="marcarSuspeito(row)"
+          >Marcar como não autorizado</el-button
+        >
+      </template>
+    </el-table-column>
+  </el-table>
 
   <Dialog v-model="form.visivel" :title="form.dados.id ? 'Editar regra' : 'Nova regra'" width="620px">
     <el-form label-position="top">
@@ -206,6 +262,48 @@ const unidades = ref<Inv.UnidadeAtivo[]>([])
 const q = reactive({ deptId: undefined as number | undefined, regraId: undefined as number | undefined })
 const fichaRef = ref<InstanceType<typeof FichaAtivo>>()
 const regraEscolhida = computed(() => r.value?.regras.find((g) => g.id === q.regraId))
+const SITUACOES: Record<string, string> = {
+  desatualizado: 'Desatualizado',
+  sem_suporte: 'Sem suporte',
+  suspeito: 'Suspeito ou não autorizado'
+}
+const ORDEM: Record<string, number> = { suspeito: 0, sem_suporte: 1, minima: 2, recente: 3 }
+/** suspeitos primeiro; dentro do tipo, os com problema */
+const regrasOrdenadas = computed(() =>
+  [...(r.value?.regras ?? [])].sort(
+    (a, b) =>
+      (ORDEM[a.tipo] ?? 9) - (ORDEM[b.tipo] ?? 9) ||
+      (b.problemas ?? 0) - (a.problemas ?? 0) ||
+      a.nome.localeCompare(b.nome)
+  )
+)
+const suspeitos = computed(
+  () => new Set(r.value?.itens.filter((i) => i.situacao === 'suspeito').map((i) => i.ativoId)).size
+)
+const dia = (d?: string) => (d ? new Date(d).toLocaleDateString('pt-BR') : '')
+
+const recentes = reactive({ dias: 7, carregando: false, lista: [] as Inv.SoftwareRecente[] })
+const carregarRecentes = async () => {
+  recentes.carregando = true
+  try {
+    recentes.lista = await Inv.getSoftwaresRecentes({ deptId: q.deptId, dias: recentes.dias })
+  } finally {
+    recentes.carregando = false
+  }
+}
+/** Nova regra já preenchida com o nome do software, como suspeito */
+const marcarSuspeito = (s: Inv.SoftwareRecente) => {
+  form.dados = {
+    nome: s.software.slice(0, 100),
+    padrao: s.software.slice(0, 200),
+    excluir: '',
+    tipo: 'suspeito',
+    tolerancia: 0,
+    motivo: 'Não autorizado pela TI',
+    ativo: true
+  }
+  form.visivel = true
+}
 
 const params = () => ({ deptId: q.deptId, regraId: q.regraId })
 const carregar = async () => {
@@ -215,6 +313,7 @@ const carregar = async () => {
   } finally {
     carregando.value = false
   }
+  carregarRecentes()
 }
 const escolher = (id?: number) => {
   q.regraId = q.regraId === id ? undefined : id

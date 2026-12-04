@@ -85,6 +85,20 @@ class SoftwareDesatualizadoTest {
     }
 
     @Test
+    void suspeitoAcusaQualquerVersaoEPegaOsNomesReais() {
+        Regra kms = regra(SUSPEITO, "kmspico", null, null, 0);
+        assertTrue(kms.casa("KMSpico 10.2.0"));
+        assertEquals(SUSPEITO, situacao(kms, "10.2.0", null));
+        assertEquals(SUSPEITO, situacao(kms, "", null));
+        Regra anydesk = regra(SUSPEITO, "anydesk", null, null, 0);
+        assertTrue(anydesk.casa("AnyDesk"));
+        assertFalse(anydesk.casa("Aspia Host"));
+        assertTrue(regra(SUSPEITO, "wave browser", null, null, 0).casa("Wave Browser"));
+        assertFalse(regra(SUSPEITO, "wave browser", null, null, 0).casa("Microsoft Wave Studio"));
+        assertNull(erro("KMSpico", SUSPEITO, "kmspico", null, null));
+    }
+
+    @Test
     void semSuporteAcusaQualquerVersao() {
         assertEquals(SEM_SUPORTE, situacao(regra(SEM_SUPORTE, "flash player", null, null, 0), "", null));
     }

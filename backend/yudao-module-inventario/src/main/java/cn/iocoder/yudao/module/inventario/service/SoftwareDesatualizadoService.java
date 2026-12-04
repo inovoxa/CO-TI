@@ -135,11 +135,15 @@ public class SoftwareDesatualizadoService {
         return new Avaliacao(l, referencias, softwares);
     }
 
-    /** Para o alerta do inventário: computador → os problemas em texto curto. Sem escopo (rotina do sistema). */
-    public Map<Long, List<String>> problemasPorAtivo() {
+    /**
+     * Para os alertas do inventário: computador → os problemas em texto curto. Sem escopo (rotina do sistema).
+     *
+     * @param suspeitos true = só os suspeitos (alerta próprio); false = desatualizados e sem suporte
+     */
+    public Map<Long, List<String>> problemasPorAtivo(boolean suspeitos) {
         Map<Long, List<String>> m = new LinkedHashMap<>();
         for (Instalacao i : avaliar().instalacoes()) {
-            if (i.situacao() != null) {
+            if (i.situacao() != null && suspeitos == SoftwareDesatualizado.SUSPEITO.equals(i.situacao())) {
                 m.computeIfAbsent(i.ativoId(), k -> new ArrayList<>()).add(texto(i));
             }
         }
@@ -148,6 +152,9 @@ public class SoftwareDesatualizadoService {
 
     static String texto(Instalacao i) {
         String v = i.versao() == null || i.versao().isBlank() ? "" : " " + i.versao().strip();
+        if (SoftwareDesatualizado.SUSPEITO.equals(i.situacao())) {
+            return i.regra().getNome() + v + (i.regra().getMotivo() == null ? "" : " (" + i.regra().getMotivo() + ")");
+        }
         return SoftwareDesatualizado.SEM_SUPORTE.equals(i.situacao())
                 ? i.regra().getNome() + v + " (sem suporte" + (i.regra().getMotivo() == null ? "" : ": " + i.regra().getMotivo()) + ")"
                 : i.regra().getNome() + v + " (" + (SoftwareDesatualizado.MINIMA.equals(i.regra().getTipo()) ? "mínima " : "mais recente ")
@@ -164,22 +171,14 @@ public class SoftwareDesatualizadoService {
     public List<Planilha.Aba> planilha(Long deptId, Long regraId) {
         SoftwareDesatualizadoVOs.Resultado r = montar(deptId, regraId, Integer.MAX_VALUE);
         List<List<Object>> linhas = r.getItens().stream().<List<Object>>map(i -> Arrays.asList(i.getAtivo(), i.getUnidade(), i.getUsuario(),
-                i.getSoftware(), i.getVersao(), SoftwareDesatualizado.SEM_SUPORTE.equals(i.getSituacao()) ? "Sem suporte" : "Desatualizado",
+                i.getSoftware(), i.getVersao(), rotuloSituacao(i.getSituacao()),
                 i.getReferencia(), i.getRegra(), i.getMotivo())).toList();
         return List.of(new Planilha.Aba("Softwares desatualizados", List.of("Computador", "Unidade", "Usuário", "Software",
                 "Versão instalada", "Situação", "Versão de referência", "Regra", "Motivo"), linhas));
     }
 
     private SoftwareDesatualizadoVOs.Resultado montar(Long deptId, Long regraId, int maximo) {
-        LambdaQueryWrapperX<AtivoDO> q = new LambdaQueryWrapperX<>();
-        q.eq(AtivoDO::getSituacao, "em_uso").in(AtivoDO::getTipo, AlertaInventarioService.COMPUTADORES).isNull(AtivoDO::getMescladoEm);
-        if (deptId != null) {
-            Set<Long> depts = new HashSet<>(List.of(deptId));
-            deptApi.getChildDeptList(deptId).forEach(d -> depts.add(d.getId()));
-            q.in(AtivoDO::getDeptId, depts);
-        }
-        // pelo mapper: o escopo de unidade de quem consulta vale
-        Map<Long, AtivoDO> ativos = cmdbAtivoMapper.selectList(q).stream().collect(Collectors.toMap(AtivoDO::getId, a -> a));
+        Map<Long, AtivoDO> ativos = ativosVisiveis(deptId);
         Avaliacao av = avaliar();
         SoftwareDesatualizadoVOs.Resultado r = new SoftwareDesatualizadoVOs.Resultado();
         r.setComputadores(ativos.size());
@@ -271,6 +270,92 @@ public class SoftwareDesatualizadoService {
         }
         cmdbSoftwareRegraMapper.deleteById(id);
         auditoriaService.registrar("inventario.regra_software_excluida", userId, null, Map.of("regra", id, "nome", r.getNome()));
+    }
+
+    static String rotuloSituacao(String s) {
+        return SoftwareDesatualizado.SUSPEITO.equals(s) ? "Suspeito ou não autorizado"
+                : SoftwareDesatualizado.SEM_SUPORTE.equals(s) ? "Sem suporte" : "Desatualizado";
+    }
+
+    // ------------------------------------------------------------------ instalados recentemente
+
+    /**
+     * Softwares que apareceram pela primeira vez nos computadores em uso nos últimos {@code dias} (troca de versão não
+     * conta; computador cadastrado no período também não, porque tudo nele seria "novo"). Os suspeitos vêm primeiro,
+     * depois os que surgiram em mais máquinas: instalação em massa ou algo se espalhando.
+     */
+    public List<SoftwareDesatualizadoVOs.Recente> recentes(Long deptId, int dias) {
+        int d = Math.max(1, Math.min(dias, 90));
+        Map<Long, AtivoDO> ativos = ativosVisiveis(deptId);
+        if (ativos.isEmpty()) {
+            return List.of();
+        }
+        java.sql.Timestamp desde = java.sql.Timestamp.valueOf(java.time.LocalDateTime.now().minusDays(d));
+        record Linha(long ativoId, long softwareId, java.time.LocalDateTime primeira) {
+        }
+        List<Linha> linhas = new ArrayList<>();
+        // a primeira vez do software na máquina, contando as versões já trocadas (exclusão lógica)
+        jdbcTemplate.query("SELECT p.ativo_id, p.software_id, p.primeira FROM ("
+                        + " SELECT x.ativo_id, x.software_id, min(x.create_time) AS primeira FROM cmdb.ativo_software x"
+                        + " WHERE x.ativo_id = ANY (?) GROUP BY x.ativo_id, x.software_id) p"
+                        + " JOIN cmdb.ativo a ON a.id = p.ativo_id AND a.create_time < ?"
+                        + " WHERE p.primeira >= ? AND EXISTS (SELECT 1 FROM cmdb.ativo_software y"
+                        + " WHERE y.ativo_id = p.ativo_id AND y.software_id = p.software_id AND y.deleted = 0)",
+                ps -> {
+                    ps.setArray(1, ps.getConnection().createArrayOf("bigint", ativos.keySet().toArray()));
+                    ps.setTimestamp(2, desde);
+                    ps.setTimestamp(3, desde);
+                },
+                (RowCallbackHandler) rs -> linhas.add(new Linha(rs.getLong(1), rs.getLong(2), rs.getTimestamp(3).toLocalDateTime())));
+        if (linhas.isEmpty()) {
+            return List.of();
+        }
+        Map<Long, String[]> nomes = new HashMap<>();
+        jdbcTemplate.query("SELECT id, nome, editora FROM cmdb.software WHERE id = ANY (?)",
+                ps -> ps.setArray(1, ps.getConnection().createArrayOf("bigint", linhas.stream().map(Linha::softwareId).distinct().toArray())),
+                (RowCallbackHandler) rs -> nomes.put(rs.getLong(1), new String[]{rs.getString(2), rs.getString(3)}));
+        // a regra que já pega o software (suspeito, sem suporte...)
+        List<SoftwareDesatualizado.Regra> preparadas = new ArrayList<>();
+        Map<Long, SoftwareRegraDO> regras = new LinkedHashMap<>();
+        cmdbSoftwareRegraMapper.selectList(new LambdaQueryWrapperX<SoftwareRegraDO>().eq(SoftwareRegraDO::getAtivo, true)
+                .orderByAsc(SoftwareRegraDO::getId)).forEach(g -> {
+            regras.put(g.getId(), g);
+            preparadas.add(SoftwareDesatualizado.Regra.de(g.getId(), g.getTipo(), g.getPadrao(), g.getExcluir(), g.getVersaoMinima(),
+                    g.getTolerancia()));
+        });
+        List<SoftwareDesatualizadoVOs.Recente> r = new ArrayList<>();
+        linhas.stream().collect(Collectors.groupingBy(Linha::softwareId)).forEach((sw, l) -> {
+            String[] n = nomes.getOrDefault(sw, new String[]{"#" + sw, null});
+            SoftwareDesatualizadoVOs.Recente x = new SoftwareDesatualizadoVOs.Recente();
+            x.setSoftwareId(sw);
+            x.setSoftware(n[0]);
+            x.setEditora(n[1]);
+            x.setMaquinas((int) l.stream().map(Linha::ativoId).distinct().count());
+            x.setPrimeiraVez(l.stream().map(Linha::primeira).min(Comparator.naturalOrder()).orElse(null));
+            x.setUltimaVez(l.stream().map(Linha::primeira).max(Comparator.naturalOrder()).orElse(null));
+            x.setExemplos(l.stream().map(y -> ativos.get(y.ativoId()).getNome()).distinct().sorted().limit(5).toList());
+            preparadas.stream().filter(g -> g.casa(n[0])).findFirst().ifPresent(g -> {
+                x.setRegra(regras.get(g.id()).getNome());
+                x.setRegraTipo(g.tipo());
+            });
+            r.add(x);
+        });
+        r.sort(Comparator.comparing((SoftwareDesatualizadoVOs.Recente x) -> !SoftwareDesatualizado.SUSPEITO.equals(x.getRegraTipo()))
+                .thenComparing(SoftwareDesatualizadoVOs.Recente::getMaquinas, Comparator.reverseOrder())
+                .thenComparing(SoftwareDesatualizadoVOs.Recente::getSoftware, String.CASE_INSENSITIVE_ORDER));
+        return r.stream().limit(300).toList();
+    }
+
+    /** Computadores em uso que quem consulta enxerga (escopo de unidade pelo mapper), da unidade pedida. */
+    private Map<Long, AtivoDO> ativosVisiveis(Long deptId) {
+        LambdaQueryWrapperX<AtivoDO> q = new LambdaQueryWrapperX<>();
+        q.eq(AtivoDO::getSituacao, "em_uso").in(AtivoDO::getTipo, AlertaInventarioService.COMPUTADORES).isNull(AtivoDO::getMescladoEm);
+        if (deptId != null) {
+            Set<Long> depts = new HashSet<>(List.of(deptId));
+            deptApi.getChildDeptList(deptId).forEach(x -> depts.add(x.getId()));
+            q.in(AtivoDO::getDeptId, depts);
+        }
+        return cmdbAtivoMapper.selectList(q).stream().collect(Collectors.toMap(AtivoDO::getId, a -> a));
     }
 
     /** Até três nomes do catálogo e quantos mais. */

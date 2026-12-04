@@ -224,9 +224,11 @@ public class FerramentasInternas {
                 new String[]{"inventario:ativo:query"}, this::planoRenovacao);
         registrar("softwares_desatualizados", "Softwares desatualizados e sem suporte nos computadores em uso, pelas regras"
                         + " cadastradas (navegadores e utilitários atrás da versão mais recente do parque, abaixo da versão mínima, ou"
-                        + " sem suporte do fabricante como Office 2016/2019, Flash e Java 7). Devolve o resumo por regra e os"
-                        + " computadores com problema. Use para \"quais máquinas têm Office 2016\", \"Chrome desatualizado\" ou"
-                        + " \"software sem suporte por unidade\".",
+                        + " sem suporte do fabricante como Office 2016/2019, Flash e Java 7) e suspeitos ou não autorizados (ativador"
+                        + " pirata, programa indesejado, AnyDesk/TeamViewer instalado fora da TI). Devolve o resumo por regra e os"
+                        + " computadores com problema. Use para \"quais máquinas têm Office 2016\", \"Chrome desatualizado\","
+                        + " \"tem KMSpico em alguma máquina\" ou \"software sem suporte por unidade\". Não é antivírus: só vê o que"
+                        + " está instalado.",
                 props(p("unidade", "string", "Nome (ou parte) da unidade; sem unidade, todas"),
                         p("regra", "string", "Nome (ou parte) da regra, ex.: Chrome, Office 2016; vazio = todas"),
                         p("limite", "integer", "Quantos computadores listar. Padrão 30, máximo 100")),

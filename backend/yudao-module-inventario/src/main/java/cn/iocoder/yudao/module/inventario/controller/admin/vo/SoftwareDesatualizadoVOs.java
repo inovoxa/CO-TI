@@ -49,10 +49,25 @@ public final class SoftwareDesatualizadoVOs {
         /** Nomes do catálogo que caíram na regra neste computador */
         private String software;
         private String versao;
-        /** desatualizado | sem_suporte */
+        /** desatualizado | sem_suporte | suspeito */
         private String situacao;
         private String referencia;
         private String motivo;
+    }
+
+    /** Software que apareceu pela primeira vez em computadores no período */
+    @Data
+    public static class Recente {
+        private Long softwareId;
+        private String software;
+        private String editora;
+        private int maquinas;
+        private java.time.LocalDateTime primeiraVez;
+        private java.time.LocalDateTime ultimaVez;
+        private List<String> exemplos = new ArrayList<>();
+        /** A regra que já pega o software, se houver */
+        private String regra;
+        private String regraTipo;
     }
 
     @Data

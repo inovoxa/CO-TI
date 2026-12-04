@@ -14,7 +14,9 @@ import java.util.regex.Pattern;
  * <ul>
  *   <li><b>minima</b>: versão abaixo da mínima;</li>
  *   <li><b>recente</b>: versão principal (o primeiro número) atrás da mais recente vista no parque por mais que a tolerância;</li>
- *   <li><b>sem_suporte</b>: qualquer instalação.</li>
+ *   <li><b>sem_suporte</b>: qualquer instalação;</li>
+ *   <li><b>suspeito</b>: qualquer instalação, tratada à parte (ativador pirata, programa indesejado, acesso remoto não
+ *   autorizado).</li>
  * </ul>
  * Versão que não começa por número não é avaliada nas duas primeiras (sem como comparar, sem alarme falso).
  */
@@ -23,7 +25,9 @@ public final class SoftwareDesatualizado {
     public static final String MINIMA = "minima";
     public static final String RECENTE = "recente";
     public static final String SEM_SUPORTE = "sem_suporte";
-    public static final List<String> TIPOS = List.of(MINIMA, RECENTE, SEM_SUPORTE);
+    /** Suspeito ou não autorizado: qualquer instalação, com alerta próprio */
+    public static final String SUSPEITO = "suspeito";
+    public static final List<String> TIPOS = List.of(MINIMA, RECENTE, SEM_SUPORTE, SUSPEITO);
 
     /** O que a instalação é diante da regra */
     public static final String DESATUALIZADO = "desatualizado";
@@ -58,7 +62,8 @@ public final class SoftwareDesatualizado {
     }
 
     /**
-     * A situação da instalação: {@link #DESATUALIZADO}, {@link #SEM_SUPORTE} ou nulo (em dia ou sem como comparar).
+     * A situação da instalação: {@link #DESATUALIZADO}, {@link #SEM_SUPORTE}, {@link #SUSPEITO} ou nulo (em dia ou sem
+     * como comparar).
      *
      * @param maisRecente a maior versão desta regra no parque (só para o tipo recente)
      */
@@ -68,6 +73,7 @@ public final class SoftwareDesatualizado {
         }
         return switch (r.tipo()) {
             case SEM_SUPORTE -> SEM_SUPORTE;
+            case SUSPEITO -> SUSPEITO;
             case MINIMA -> {
                 int[] v = numeros(versao), m = numeros(r.versaoMinima());
                 yield v != null && m != null && comparar(v, m) < 0 ? DESATUALIZADO : null;

@@ -917,7 +917,7 @@ export interface RegraSoftware {
   padrao: string
   /** Palavras que descartam o software (no nome ou na versão) */
   excluir?: string
-  tipo: 'minima' | 'recente' | 'sem_suporte'
+  tipo: 'minima' | 'recente' | 'sem_suporte' | 'suspeito'
   versaoMinima?: string
   tolerancia?: number
   motivo?: string
@@ -938,7 +938,7 @@ export interface ItemSoftwareDesatualizado {
   regra: string
   software: string
   versao?: string
-  situacao: 'desatualizado' | 'sem_suporte'
+  situacao: 'desatualizado' | 'sem_suporte' | 'suspeito'
   referencia?: string
   motivo?: string
 }
@@ -953,8 +953,26 @@ export interface SoftwaresDesatualizados {
 export const TIPOS_REGRA_SOFTWARE: Record<string, string> = {
   recente: 'Atrás da mais recente do parque',
   minima: 'Abaixo da versão mínima',
-  sem_suporte: 'Sem suporte ou não permitido'
+  sem_suporte: 'Sem suporte do fabricante',
+  suspeito: 'Suspeito ou não autorizado'
 }
+/** Software que apareceu pela primeira vez em computadores no período */
+export interface SoftwareRecente {
+  softwareId: number
+  software: string
+  editora?: string
+  maquinas: number
+  primeiraVez: string
+  ultimaVez: string
+  exemplos: string[]
+  regra?: string
+  regraTipo?: string
+}
+export const getSoftwaresRecentes = (params: {
+  deptId?: number
+  dias: number
+}): Promise<SoftwareRecente[]> =>
+  request.get({ url: '/inventario/software-desatualizado/recentes', params })
 export const getSoftwaresDesatualizados = (params: {
   deptId?: number
   regraId?: number
