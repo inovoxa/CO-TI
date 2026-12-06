@@ -1,0 +1,66 @@
+package cn.iocoder.yudao.module.inventario.controller.admin.vo;
+
+import lombok.Data;
+
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+
+/** Topologia de uma unidade: a árvore de equipamentos pelas portas dos switches, com o estado dos monitores. */
+public class TopologiaVOs {
+
+    @Data
+    public static class Topologia {
+        private Long deptId;
+        private String unidade;
+        /** O link principal da unidade (Monitoramento → Unidades), quando há */
+        private Estado link;
+        private List<No> nos = new ArrayList<>();
+        private List<Desconhecido> desconhecidos = new ArrayList<>();
+        /** Nenhuma ligação calculada em toda a instalação */
+        private Boolean semDados;
+        /** Leitura mais recente das portas entre os equipamentos da árvore */
+        private LocalDateTime atualizadoEm;
+    }
+
+    @Data
+    public static class No {
+        private Long id;
+        private String nome;
+        private String tipo;
+        private String ip;
+        private String usuario;
+        /** Quem está acima (null = topo da árvore) e em que porta dele */
+        private Long paiId;
+        private String porta;
+        /** Equipamento de outra unidade que está no caminho (o switch central do prédio, por exemplo) */
+        private Boolean foraDaUnidade;
+        /** Estado pelo monitor do CO-TI ou do Kuma ligado a ele; null = sem monitor */
+        private Estado estado;
+        private LocalDateTime vistoEm;
+    }
+
+    @Data
+    public static class Estado {
+        /** 0 fora, 1 no ar, 2 pendente, 3 manutenção; null = ainda não verificado */
+        private Integer estado;
+        /** De onde veio: "Monitor e-SUS" ou "Kuma prefeitura · SW-CORE" */
+        private String origem;
+    }
+
+    @Data
+    public static class Desconhecido {
+        private Long switchId;
+        private String switchNome;
+        private String porta;
+        private String mac;
+        /** O que a descoberta de rede sabe dele (IP e nome), quando viu o MAC */
+        private String ip;
+        private String nome;
+        private String fabricante;
+        /** MAC aleatório: celular ou notebook no Wi-Fi, máquina virtual */
+        private Boolean aleatorio;
+        private LocalDateTime vistoEm;
+    }
+
+}

@@ -295,6 +295,48 @@ export const getImpactoAtivo = (id: number): Promise<Impacto> =>
   request.get({ url: '/inventario/ativo/impacto', params: { id } })
 export const exportarImpactoAtivo = (id: number): Promise<Blob> =>
   request.download({ url: '/inventario/ativo/impacto/exportar', params: { id } })
+/** Topologia da unidade: a árvore pelo mapa de impacto, com o estado dos monitores */
+export interface EstadoTopologia {
+  /** 0 fora, 1 no ar, 2 pendente, 3 manutenção; null = ainda não verificado */
+  estado?: number
+  origem?: string
+}
+export interface NoTopologia {
+  id: number
+  nome: string
+  tipo: string
+  ip?: string
+  usuario?: string
+  paiId?: number
+  porta?: string
+  foraDaUnidade?: boolean
+  estado?: EstadoTopologia
+  vistoEm?: string
+}
+export interface DesconhecidoTopologia {
+  switchId: number
+  switchNome?: string
+  porta?: string
+  mac: string
+  ip?: string
+  nome?: string
+  fabricante?: string
+  aleatorio?: boolean
+  vistoEm?: string
+}
+export interface Topologia {
+  deptId: number
+  unidade?: string
+  link?: EstadoTopologia
+  nos: NoTopologia[]
+  desconhecidos: DesconhecidoTopologia[]
+  semDados: boolean
+  atualizadoEm?: string
+}
+export const getTopologia = (deptId: number): Promise<Topologia> =>
+  request.get({ url: '/inventario/topologia/unidade', params: { deptId } })
+export const exportarTopologia = (deptId: number): Promise<Blob> =>
+  request.download({ url: '/inventario/topologia/exportar', params: { deptId } })
 export const getHistorico = (params: { id: number; pageNo: number; pageSize: number }) =>
   request.get({ url: '/inventario/ativo/historico', params })
 export const getAtivosDoUsuario = (usuarioId: number): Promise<Ativo[]> =>

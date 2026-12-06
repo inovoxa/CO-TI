@@ -479,6 +479,15 @@ depende (o switch dele, o de cima...).
   as portas e o LLDP com a credencial SNMP cadastrada (a comunidade `public`, por exemplo). A ficha do switch mostra
   "Monitorado por" com o estado no Kuma, e a lista de IPs consultados em Inventário → SNMP mostra de onde veio cada um.
   A leitura do Kuma é renovada a cada 5 minutos; se um Kuma não responder, vale a última lista dele.
+- **Topologia da unidade** (Inventário → Topologia, ou o botão no painel da unidade): a árvore desenhada, do link
+  principal aos switches e às máquinas, com a cor e o texto do estado de cada monitor (CO-TI ou Kuma), atualizada a
+  cada minuto. Computadores, telefones e impressoras de um mesmo switch viram um grupo que abre com um clique; o
+  switch central de outra unidade que está no caminho aparece marcado. MACs numa porta de acesso que não são de nenhum
+  ativo aparecem como **desconhecidos** (fora as portas com AP, por causa do Wi-Fi, e os marcados como ignorados em
+  Inventário → Rede). A tabela embaixo tem os mesmos dados, e o Administrador exporta em planilha.
+  O desenho se arrasta com o mouse e tem zoom (botões ou Ctrl + roda do mouse). O ícone de um switch recolhe o que está
+  atrás dele; o nome abre a ficha. **Localizar** procura um equipamento, IP ou MAC: abre o caminho até ele, centraliza e
+  destaca. **Só problemas** deixa apenas o que está fora do ar, pendente ou desconhecido, com o caminho até o link.
 - **Limites:** máquina desligada continua ligada ao último lugar onde foi vista por até 7 dias. Atrás de um switch que
   não responde SNMP (porta com mais de 24 MACs), as máquinas não aparecem. Sem LLDP, os switches ficam sem o de cima.
 

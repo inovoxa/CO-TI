@@ -127,6 +127,9 @@ onActivated(() => {
     echartRef.resize()
   }
 })
+
+// CO-TI: a instância do gráfico, para quem precisa da posição dos elementos (ex.: localizar um nó na topologia)
+defineExpose({ instancia: () => echartRef })
 </script>
 
 <template>

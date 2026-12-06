@@ -137,4 +137,31 @@ class TopologiaTest {
         assertNull(Topologia.normalizarNome("  "));
     }
 
+    @Test
+    void desconhecidosSoNasPortasDeAcesso() {
+        List<Topologia.Porta> p = new ArrayList<>();
+        encher(p, ANDAR, "Gi0/1", 40, 1);                                   // subida: fora
+        p.add(mac(ANDAR, "Gi0/3", "AA:00:00:00:00:10", 1));                 // cadastrado: fora
+        p.add(mac(ANDAR, "Gi0/4", "b8:27:eb:00:00:01", 1));                 // desconhecido
+        p.add(mac(ANDAR, "Gi0/24", "AA:00:00:00:00:99", 3));                // atrás do AP (porta com vizinho LLDP): fora
+        p.add(lldp(ANDAR, "Gi0/24", "AP-SALA", "eth0"));
+        encher(p, ANDAR, "Gi0/9", 30, 2);                                   // porta com switch sem SNMP: fora
+        p.add(mac(CORE, "Gi1/0/5", "AA:00:00:00:00:77", 1));                // outro switch: fora do filtro
+
+        List<Topologia.Desconhecido> d = Topologia.desconhecidos(p, Map.of("AA:00:00:00:00:10", PC), Set.of(ANDAR));
+
+        assertEquals(1, d.size());
+        assertEquals("B8:27:EB:00:00:01", d.get(0).mac());
+        assertEquals("Gi0/4", d.get(0).porta());
+        assertEquals(ANDAR, d.get(0).switchId());
+    }
+
+    @Test
+    void macAleatorio() {
+        assertTrue(Topologia.macAleatorio("DA:A1:19:00:00:01"));
+        assertTrue(Topologia.macAleatorio("02:00:00:00:00:01"));
+        assertFalse(Topologia.macAleatorio("B8:27:EB:00:00:01"));
+        assertFalse(Topologia.macAleatorio(null));
+    }
+
 }

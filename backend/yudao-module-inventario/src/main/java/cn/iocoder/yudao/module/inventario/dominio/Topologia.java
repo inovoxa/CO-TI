@@ -51,30 +51,7 @@ public final class Topologia {
         // ---- porta de subida de cada switch: a com mais MACs (sem empate)
         Map<Long, String> subida = new HashMap<>();
         Map<Long, Integer> macsNaSubida = new HashMap<>();
-        porSwitch.forEach((sw, lista) -> {
-            Map<String, Integer> contagem = new HashMap<>();
-            for (Porta p : lista) {
-                if ("mac".equals(p.tipo()) && p.porta() != null) {
-                    contagem.merge(p.porta(), 1, Integer::sum);
-                }
-            }
-            String melhor = null;
-            int max = 0;
-            boolean empate = false;
-            for (Map.Entry<String, Integer> e : contagem.entrySet()) {
-                if (e.getValue() > max) {
-                    melhor = e.getKey();
-                    max = e.getValue();
-                    empate = false;
-                } else if (e.getValue() == max) {
-                    empate = true;
-                }
-            }
-            if (melhor != null && !empate && max >= 2) {
-                subida.put(sw, melhor);
-                macsNaSubida.put(sw, max);
-            }
-        });
+        subidas(porSwitch, subida, macsNaSubida);
 
         // ---- LLDP
         Map<Long, Ligacao> paiDoSwitch = new HashMap<>();          // switch → ligação de quem está acima
@@ -162,6 +139,86 @@ public final class Topologia {
         });
         melhor.forEach((ativo, p) -> guardar(resultado, new Ligacao(p.switchId(), ativo, "porta", p.porta(), p.vistoEm())));
         return new ArrayList<>(resultado.values());
+    }
+
+    /** MAC numa porta de acesso que não é de nenhum ativo cadastrado */
+    public record Desconhecido(long switchId, String porta, String mac, LocalDateTime vistoEm) {
+    }
+
+    /**
+     * Equipamentos que aparecem numa porta de acesso (até {@link #MAXIMO_MACS_PORTA_DE_ACESSO} MACs, fora a subida e
+     * as portas com vizinho LLDP, como um AP com os celulares do Wi-Fi atrás) e não estão no inventário.
+     *
+     * @param switches só estes switches; null = todos
+     */
+    public static List<Desconhecido> desconhecidos(List<Porta> portas, Map<String, Long> porMac, Set<Long> switches) {
+        Map<Long, List<Porta>> porSwitch = new LinkedHashMap<>();
+        for (Porta p : portas) {
+            if (switches == null || switches.contains(p.switchId())) {
+                porSwitch.computeIfAbsent(p.switchId(), k -> new ArrayList<>()).add(p);
+            }
+        }
+        Map<Long, String> subida = new HashMap<>();
+        subidas(porSwitch, subida, new HashMap<>());
+        List<Desconhecido> res = new ArrayList<>();
+        porSwitch.forEach((sw, lista) -> {
+            Set<String> comVizinho = new HashSet<>();
+            for (Porta p : lista) {
+                if ("lldp".equals(p.tipo()) && p.porta() != null) {
+                    comVizinho.add(p.porta());
+                }
+            }
+            Set<String> vistos = new HashSet<>();
+            for (Porta p : lista) {
+                if (!"mac".equals(p.tipo()) || p.mac() == null || p.porta() == null || p.macsNaPorta() == null
+                        || p.macsNaPorta() > MAXIMO_MACS_PORTA_DE_ACESSO || p.porta().equals(subida.get(sw))
+                        || comVizinho.contains(p.porta())) {
+                    continue;
+                }
+                String mac = p.mac().toUpperCase(Locale.ROOT);
+                if (!porMac.containsKey(mac) && vistos.add(mac)) {
+                    res.add(new Desconhecido(sw, p.porta(), mac, p.vistoEm()));
+                }
+            }
+        });
+        return res;
+    }
+
+    /** MAC administrado localmente (aleatório): celular ou notebook no Wi-Fi, máquina virtual */
+    public static boolean macAleatorio(String mac) {
+        if (mac == null || mac.length() < 2) {
+            return false;
+        }
+        int segundo = Character.digit(mac.charAt(1), 16);
+        return segundo >= 0 && (segundo & 0x2) != 0;
+    }
+
+    /** Porta de subida de cada switch: a com mais MACs, sem empate e com pelo menos 2 */
+    private static void subidas(Map<Long, List<Porta>> porSwitch, Map<Long, String> subida, Map<Long, Integer> macsNaSubida) {
+        porSwitch.forEach((sw, lista) -> {
+            Map<String, Integer> contagem = new HashMap<>();
+            for (Porta p : lista) {
+                if ("mac".equals(p.tipo()) && p.porta() != null) {
+                    contagem.merge(p.porta(), 1, Integer::sum);
+                }
+            }
+            String melhor = null;
+            int max = 0;
+            boolean empate = false;
+            for (Map.Entry<String, Integer> e : contagem.entrySet()) {
+                if (e.getValue() > max) {
+                    melhor = e.getKey();
+                    max = e.getValue();
+                    empate = false;
+                } else if (e.getValue() == max) {
+                    empate = true;
+                }
+            }
+            if (melhor != null && !empate && max >= 2) {
+                subida.put(sw, melhor);
+                macsNaSubida.put(sw, max);
+            }
+        });
     }
 
     /**

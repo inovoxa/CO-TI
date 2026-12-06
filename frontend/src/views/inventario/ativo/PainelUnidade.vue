@@ -168,6 +168,9 @@
           <el-button @click="emit('renovacao', p.deptId)">
             <Icon class="mr-4px" icon="ep:refresh-right" /> Plano de renovação
           </el-button>
+          <el-button @click="router.push({ path: '/inventario/topologia', query: { deptId: p.deptId } })">
+            <Icon class="mr-4px" icon="ep:share" /> Topologia
+          </el-button>
           <el-tooltip
             content="O resumo do mês passado que o responsável da unidade recebe no dia 1 (Configurações de e-mail → Relatório mensal da unidade)"
             placement="top"

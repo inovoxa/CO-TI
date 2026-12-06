@@ -50,33 +50,9 @@ public class ImpactoService {
      */
     @Transactional(rollbackFor = Exception.class)
     public synchronized int recalcular() {
-        List<Topologia.Porta> portas = jdbcTemplate.query(
-                "SELECT p.switch_id, p.porta, p.tipo, p.mac, p.vizinho, p.vizinho_porta, p.macs_na_porta, p.visto_em"
-                        + " FROM cmdb.switch_porta p JOIN cmdb.ativo s ON s.id = p.switch_id AND s.deleted = 0",
-                (rs, i) -> new Topologia.Porta(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5),
-                        rs.getString(6), (Integer) rs.getObject(7), data(rs.getTimestamp(8))));
-        // MAC → ativo: o principal e os das placas de rede (a chave da placa começa pelo MAC); repetido fica o mais antigo
-        Map<String, Long> porMac = new HashMap<>();
-        jdbcTemplate.query("SELECT upper(a.mac), a.id FROM cmdb.ativo a WHERE a.deleted = 0 AND a.situacao <> 'baixado' AND a.mac IS NOT NULL"
-                        + " UNION ALL SELECT upper(left(c.chave, 17)), a.id FROM cmdb.ativo_componente c JOIN cmdb.ativo a ON a.id = c.ativo_id"
-                        + " AND a.deleted = 0 AND a.situacao <> 'baixado' WHERE c.deleted = 0 AND c.tipo = 'rede' ORDER BY 2",
-                rs -> {
-                    porMac.putIfAbsent(rs.getString(1), rs.getLong(2));
-                });
-        // nome (sem domínio) e IP → ativo, para o vizinho LLDP; equipamento de rede tem preferência
-        Map<String, Long> porNome = new HashMap<>();
-        jdbcTemplate.query("SELECT id, nome, ip FROM cmdb.ativo WHERE deleted = 0 AND situacao <> 'baixado'"
-                        + " ORDER BY (tipo = 'rede') DESC, id",
-                rs -> {
-                    String n = Topologia.normalizarNome(rs.getString(2));
-                    if (n != null) {
-                        porNome.putIfAbsent(n, rs.getLong(1));
-                    }
-                    String ip = Topologia.normalizarNome(rs.getString(3));
-                    if (ip != null) {
-                        porNome.putIfAbsent(ip, rs.getLong(1));
-                    }
-                });
+        List<Topologia.Porta> portas = portas();
+        Map<String, Long> porMac = porMac();
+        Map<String, Long> porNome = porNome();
 
         List<Topologia.Ligacao> ligacoes = Topologia.calcular(portas, porMac, porNome);
         Timestamp agora = Timestamp.valueOf(LocalDateTime.now());
@@ -110,6 +86,45 @@ public class ImpactoService {
                 DIAS_SEM_VER);
         log.info("[impacto] {} ligações vistas agora; {} antigas removidas", ligacoes.size(), velhas);
         return ligacoes.size();
+    }
+
+    /** Tudo o que está em cmdb.switch_porta (de switches não excluídos) */
+    List<Topologia.Porta> portas() {
+        return jdbcTemplate.query(
+                "SELECT p.switch_id, p.porta, p.tipo, p.mac, p.vizinho, p.vizinho_porta, p.macs_na_porta, p.visto_em"
+                        + " FROM cmdb.switch_porta p JOIN cmdb.ativo s ON s.id = p.switch_id AND s.deleted = 0",
+                (rs, i) -> new Topologia.Porta(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5),
+                        rs.getString(6), (Integer) rs.getObject(7), data(rs.getTimestamp(8))));
+    }
+
+    /** MAC → ativo: o principal e os das placas de rede (a chave da placa começa pelo MAC); repetido fica o mais antigo */
+    Map<String, Long> porMac() {
+        Map<String, Long> porMac = new HashMap<>();
+        jdbcTemplate.query("SELECT upper(a.mac), a.id FROM cmdb.ativo a WHERE a.deleted = 0 AND a.situacao <> 'baixado' AND a.mac IS NOT NULL"
+                        + " UNION ALL SELECT upper(left(c.chave, 17)), a.id FROM cmdb.ativo_componente c JOIN cmdb.ativo a ON a.id = c.ativo_id"
+                        + " AND a.deleted = 0 AND a.situacao <> 'baixado' WHERE c.deleted = 0 AND c.tipo = 'rede' ORDER BY 2",
+                rs -> {
+                    porMac.putIfAbsent(rs.getString(1), rs.getLong(2));
+                });
+        return porMac;
+    }
+
+    /** Nome (sem domínio) e IP → ativo, para o vizinho LLDP; equipamento de rede tem preferência */
+    Map<String, Long> porNome() {
+        Map<String, Long> porNome = new HashMap<>();
+        jdbcTemplate.query("SELECT id, nome, ip FROM cmdb.ativo WHERE deleted = 0 AND situacao <> 'baixado'"
+                        + " ORDER BY (tipo = 'rede') DESC, id",
+                rs -> {
+                    String n = Topologia.normalizarNome(rs.getString(2));
+                    if (n != null) {
+                        porNome.putIfAbsent(n, rs.getLong(1));
+                    }
+                    String ip = Topologia.normalizarNome(rs.getString(3));
+                    if (ip != null) {
+                        porNome.putIfAbsent(ip, rs.getLong(1));
+                    }
+                });
+        return porNome;
     }
 
     /** Há portas de switch lidas mas nenhuma ligação calculada (a primeira subida depois desta versão) */
