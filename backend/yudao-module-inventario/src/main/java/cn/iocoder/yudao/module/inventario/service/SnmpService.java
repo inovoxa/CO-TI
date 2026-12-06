@@ -64,6 +64,9 @@ public class SnmpService {
     private SwitchPortaService switchPortaService;
     @Resource
     private ImpactoService impactoService;
+    /** Switches que outro módulo conhece (monitores SNMP do Uptime Kuma) */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private List<AlvosSnmpExternos> fontesExternas = List.of();
     @Resource
     private org.springframework.jdbc.core.JdbcTemplate jdbcTemplate;
 
@@ -210,6 +213,11 @@ public class SnmpService {
         try {
             List<SnmpCredencialDO> creds = ativas();
             Set<String> alvos = alvos();
+            for (AlvosSnmpExternos.Alvo e : externos(true)) {
+                if (alvos.add(e.ip())) {
+                    res.setExternos(res.getExternos() + 1);
+                }
+            }
             Set<String> soDaFaixa = new TreeSet<>(ipsDasFaixas(faixasGuardadas()));
             soDaFaixa.removeAll(alvos);
             alvos.addAll(soDaFaixa);
@@ -279,6 +287,23 @@ public class SnmpService {
                 .ne(AtivoDO::getSituacao, "baixado").isNotNull(AtivoDO::getIp))) {
             if (RedeService.ipValido(a.getIp())) {
                 l.add(a.getIp());
+            }
+        }
+        return l;
+    }
+
+    /**
+     * Alvos das outras fontes (Kuma), só com IP válido. Uma fonte que falha fica de fora desta vez.
+     *
+     * @param agora true = lê a fonte (varredura); false = a última leitura guardada (telas)
+     */
+    public List<AlvosSnmpExternos.Alvo> externos(boolean agora) {
+        List<AlvosSnmpExternos.Alvo> l = new ArrayList<>();
+        for (AlvosSnmpExternos f : fontesExternas) {
+            try {
+                (agora ? f.alvos() : f.guardados()).stream().filter(a -> RedeService.ipValido(a.ip())).forEach(l::add);
+            } catch (RuntimeException e) {
+                log.warn("[snmp] alvos de {} ficaram de fora: {}", f.getClass().getSimpleName(), e.getMessage());
             }
         }
         return l;
@@ -548,9 +573,15 @@ public class SnmpService {
         // ativos pela regra de escopo: quem não vê a unidade do ativo não vê o nome
         Map<Long, AtivoDO> ativos = ids.isEmpty() ? Map.of() : cmdbAtivoMapper.selectByIds(ids).stream()
                 .collect(Collectors.toMap(AtivoDO::getId, a -> a));
+        Map<String, AlvosSnmpExternos.Alvo> deFora = new HashMap<>();
+        externos(false).forEach(e -> deFora.putIfAbsent(e.ip(), e));
         return l.stream().map(a -> {
             SnmpVOs.Alvo vo = new SnmpVOs.Alvo();
             vo.setIp(a.getIp());
+            AlvosSnmpExternos.Alvo e = deFora.get(a.getIp());
+            if (e != null) {
+                vo.setOrigem(e.origem() + (e.nome() == null ? "" : " · " + e.nome()));
+            }
             vo.setCredencial(a.getCredencialId() == null ? null : creds.get(a.getCredencialId()));
             AtivoDO at = a.getAtivoId() == null ? null : ativos.get(a.getAtivoId());
             vo.setAtivoId(at == null ? null : at.getId());

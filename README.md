@@ -474,6 +474,11 @@ depende (o switch dele, o de cima...).
   com menos MACs). Recalculado no fim de cada varredura e quando se consulta um switch na hora.
 - **O que mostra:** quantos equipamentos de cada tipo, as pessoas (último usuário de cada máquina), as unidades e os
   monitores cujo alvo (IP ou nome) é o próprio equipamento ou um dos afetados. O Administrador exporta a lista em planilha.
+- **Switches do Uptime Kuma:** os monitores do tipo SNMP de cada Kuma cadastrado em Monitores → "Uptime Kuma ao vivo"
+  entram sozinhos na varredura SNMP, mesmo sem acompanhá-los no CO-TI. O Kuma só diz se o switch está no ar; o CO-TI lê
+  as portas e o LLDP com a credencial SNMP cadastrada (a comunidade `public`, por exemplo). A ficha do switch mostra
+  "Monitorado por" com o estado no Kuma, e a lista de IPs consultados em Inventário → SNMP mostra de onde veio cada um.
+  A leitura do Kuma é renovada a cada 5 minutos; se um Kuma não responder, vale a última lista dele.
 - **Limites:** máquina desligada continua ligada ao último lugar onde foi vista por até 7 dias. Atrás de um switch que
   não responde SNMP (porta com mais de 24 MACs), as máquinas não aparecem. Sem LLDP, os switches ficam sem o de cima.
 

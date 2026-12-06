@@ -133,6 +133,14 @@
           >
         </template>
       </el-table-column>
+      <el-table-column label="De onde veio" min-width="170" show-overflow-tooltip>
+        <template #default="{ row }">
+          <el-tag v-if="row.origem" disable-transitions size="small" type="info">{{
+            row.origem
+          }}</el-tag>
+          <span v-else class="text-[var(--el-text-color-secondary)]">inventário</span>
+        </template>
+      </el-table-column>
       <el-table-column label="Credencial" min-width="130" prop="credencial" />
       <el-table-column label="Última resposta" width="150">
         <template #default="{ row }">{{ quando(row.ultimaResposta) }}</template>
@@ -396,7 +404,7 @@ const varrer = async () => {
   try {
     const r = await Inv.varrerSnmp()
     message.success(
-      `${r.alvos} IPs consultados, ${r.responderam} responderam, ${r.gravados} gravados`
+      `${r.alvos} IPs consultados${r.externos ? ` (${r.externos} dos monitores SNMP do Kuma)` : ''}, ${r.responderam} responderam, ${r.gravados} gravados`
     )
     await carregar()
   } finally {

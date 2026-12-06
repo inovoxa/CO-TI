@@ -38,6 +38,9 @@ public class ImpactoService {
     private JdbcTemplate jdbcTemplate;
     @Resource
     private AuditoriaService auditoriaService;
+    /** Monitores SNMP do Kuma: "monitorado por" na ficha do switch */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private List<AlvosSnmpExternos> fontesExternas = List.of();
 
     // ================================================================================================ cálculo
 
@@ -159,6 +162,7 @@ public class ImpactoService {
         jdbcTemplate.query("SELECT nome, ip, ips FROM cmdb.ativo WHERE id = ?", rs -> {
             guardarEnderecos(rs.getString(1), rs.getString(2), rs.getString(3), ativoDoIp, ativoDoNome);
         }, ativoId);
+        monitoradoPor(r, new HashSet<>(ativoDoIp.keySet()));
         LocalDateTime[] ultimo = {null};
         Map<Long, ImpactoVOs.Pessoa> pessoas = new LinkedHashMap<>();
         jdbcTemplate.query("""
@@ -285,6 +289,28 @@ public class ImpactoService {
     }
 
     // ================================================================================================ apoio
+
+    /** Monitores de fora (Kuma) cujo IP é um dos do ativo. Fonte fora do ar não atrapalha a ficha. */
+    private void monitoradoPor(ImpactoVOs.Impacto r, Set<String> ipsDoAtivo) {
+        if (ipsDoAtivo.isEmpty()) {
+            return;
+        }
+        for (AlvosSnmpExternos f : fontesExternas) {
+            try {
+                for (AlvosSnmpExternos.Alvo a : f.guardados()) {
+                    if (a.ip() != null && ipsDoAtivo.contains(a.ip().toLowerCase(Locale.ROOT))) {
+                        ImpactoVOs.Monitorado m = new ImpactoVOs.Monitorado();
+                        m.setOrigem(a.origem());
+                        m.setNome(a.nome());
+                        m.setEstado(a.estado());
+                        r.getMonitoradoPor().add(m);
+                    }
+                }
+            } catch (RuntimeException e) {
+                log.info("[impacto] {} sem resposta: {}", f.getClass().getSimpleName(), e.getMessage());
+            }
+        }
+    }
 
     /**
      * Host do alvo de um monitor: a URL perde esquema, porta e caminho; "host:porta" perde a porta. Minúsculo.

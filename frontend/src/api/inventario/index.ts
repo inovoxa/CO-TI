@@ -285,6 +285,8 @@ export interface Impacto {
   pessoas: { usuarioId: number; nome?: string; equipamentos: number }[]
   unidades: { nome: string; equipamentos: number }[]
   sistemas: { monitorId: number; nome: string; alvo: string; estado?: number; ativoNome: string }[]
+  /** monitor SNMP do Kuma pelo IP do próprio equipamento */
+  monitoradoPor: { origem: string; nome?: string; estado?: number }[]
   semDados: boolean
   cortado?: boolean
   atualizadoEm?: string
@@ -531,6 +533,8 @@ export interface ResultadoSnmp {
 export interface AlvoSnmp {
   ip: string
   credencial?: string
+  /** IP vindo de outra fonte: "Kuma prefeitura · SW-CORE" */
+  origem?: string
   ativoId?: number
   ativoNome?: string
   ativoTipo?: string
@@ -549,7 +553,13 @@ export const getAlvosSnmp = (): Promise<AlvoSnmp[]> =>
   request.get({ url: '/inventario/snmp/alvos' })
 export const consultarSnmp = (ip: string): Promise<ResultadoSnmp> =>
   request.post({ url: '/inventario/snmp/consultar', params: { ip }, timeout: 120000 })
-export const varrerSnmp = (): Promise<{ alvos: number; responderam: number; gravados: number }> =>
+export const varrerSnmp = (): Promise<{
+  alvos: number
+  responderam: number
+  gravados: number
+  /** IPs que vieram dos monitores SNMP do Kuma */
+  externos: number
+}> =>
   request.post({ url: '/inventario/snmp/varrer', timeout: 600000 })
 
 export interface FaixasSnmp {

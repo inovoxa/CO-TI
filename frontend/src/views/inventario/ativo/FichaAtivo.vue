@@ -321,6 +321,19 @@
                 Cadastre a credencial SNMP e as faixas dos switches em Inventário → SNMP e espere a
                 próxima varredura.</el-alert
               >
+              <div v-if="impacto.d.monitoradoPor?.length" class="mb-6px">
+                <span class="text-12px text-[var(--el-text-color-secondary)]">Monitorado por: </span>
+                <el-tag
+                  v-for="(m, i) in impacto.d.monitoradoPor"
+                  :key="i"
+                  :type="m.estado === 0 ? 'danger' : m.estado === 1 ? 'success' : 'info'"
+                  class="mr-4px"
+                  disable-transitions
+                  size="small"
+                  >{{ m.origem }}<template v-if="m.nome"> · {{ m.nome }}</template> ·
+                  {{ ESTADOS_MONITOR[m.estado ?? -1] ?? 'sem verificação' }}</el-tag
+                >
+              </div>
               <div class="mb-10px">
                 <span class="text-12px text-[var(--el-text-color-secondary)]">Depende de: </span>
                 <template v-if="impacto.d.acima.length">
@@ -705,6 +718,12 @@ const impacto = reactive({
   filtro: '',
   aba: 'equipamentos'
 })
+const ESTADOS_MONITOR: Record<number, string> = {
+  0: 'fora do ar',
+  1: 'no ar',
+  2: 'pendente',
+  3: 'manutenção'
+}
 /** singular e plural de cada tipo, para a frase do resumo */
 const NOMES_TIPO: Record<string, [string, string]> = {
   desktop: ['computador', 'computadores'],

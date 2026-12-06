@@ -73,12 +73,16 @@ public final class SnmpVOs {
         private int responderam;
         private int gravados;
         private long duracaoMs;
+        /** IPs que vieram de outra fonte (monitores SNMP do Kuma) e não estavam entre os alvos */
+        private int externos;
     }
 
     @Data
     public static class Alvo {
         private String ip;
         private String credencial;
+        /** Quando o IP vem de outra fonte: "Kuma prefeitura · SW-CORE" */
+        private String origem;
         private Long ativoId;
         private String ativoNome;
         private String ativoTipo;
