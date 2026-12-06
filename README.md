@@ -464,6 +464,19 @@ Detalhes do protocolo e das regras: `docs/specs/inventario-agentes.md`.
   nome dado.
 - Detalhes: `docs/specs/inventario-snmp.md`.
 
+### Mapa de impacto
+
+Na ficha do ativo, a aba **Impacto** responde "se este equipamento parar, quem fica sem rede?" e mostra de quem ele
+depende (o switch dele, o de cima...).
+
+- **De onde vem:** das portas dos switches lidas pelo SNMP. O LLDP diz que switch está acima de qual (o vizinho na porta
+  com mais MACs, a de subida) e a tabela de MACs diz em que porta está cada computador, impressora ou telefone (a porta
+  com menos MACs). Recalculado no fim de cada varredura e quando se consulta um switch na hora.
+- **O que mostra:** quantos equipamentos de cada tipo, as pessoas (último usuário de cada máquina), as unidades e os
+  monitores cujo alvo (IP ou nome) é o próprio equipamento ou um dos afetados. O Administrador exporta a lista em planilha.
+- **Limites:** máquina desligada continua ligada ao último lugar onde foi vista por até 7 dias. Atrás de um switch que
+  não responde SNMP (porta com mais de 24 MACs), as máquinas não aparecem. Sem LLDP, os switches ficam sem o de cima.
+
 ### Implantação de pacotes (teledeploy do agente OCS)
 
 - **Onde:** Inventário → Pacotes.

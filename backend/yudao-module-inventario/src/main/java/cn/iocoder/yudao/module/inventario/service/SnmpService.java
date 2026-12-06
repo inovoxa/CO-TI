@@ -63,6 +63,8 @@ public class SnmpService {
     @Resource
     private SwitchPortaService switchPortaService;
     @Resource
+    private ImpactoService impactoService;
+    @Resource
     private org.springframework.jdbc.core.JdbcTemplate jdbcTemplate;
 
     /** Cada faixa extra vai até /22 (1.022 IPs) e todas juntas até isto, para a varredura não virar uma varredura da cidade */
@@ -186,7 +188,11 @@ public class SnmpService {
             throw exception(SNMP_SEM_CREDENCIAL);
         }
         try (SnmpCliente cliente = new SnmpCliente(inventarioProperties.getSnmpTempoLimiteMs(), 1)) {
-            return consultar(cliente, ip, creds, true);
+            SnmpVOs.Resultado r = consultar(cliente, ip, creds, true);
+            if (r.getAtivoId() != null && "rede".equals(r.getTipo())) {
+                recalcularImpacto();
+            }
+            return r;
         } catch (java.io.IOException e) {
             throw exception(SNMP_FALHA, e.getMessage());
         }
@@ -244,6 +250,9 @@ public class SnmpService {
         }
         log.info("[snmp] varredura: {} alvos, {} responderam, {} gravados em {} ms", res.getAlvos(), res.getResponderam(), res.getGravados(),
                 res.getDuracaoMs());
+        if (res.getGravados() > 0) {
+            recalcularImpacto();
+        }
         return res;
     }
 
@@ -364,6 +373,15 @@ public class SnmpService {
             log.info("[snmp] {}: {} MACs e {} vizinhos LLDP nas portas", ip, p.macs().size(), p.vizinhos().size());
         } catch (Exception e) {
             log.warn("[snmp] {}: não foi possível ler as portas: {}", ip, e.getMessage());
+        }
+    }
+
+    /** Mapa de impacto: refaz as ligações com as portas recém-lidas. Falhar aqui não atrapalha a varredura. */
+    private void recalcularImpacto() {
+        try {
+            impactoService.recalcular();
+        } catch (RuntimeException e) {
+            log.warn("[snmp] não foi possível recalcular o mapa de impacto: {}", e.getMessage());
         }
     }
 

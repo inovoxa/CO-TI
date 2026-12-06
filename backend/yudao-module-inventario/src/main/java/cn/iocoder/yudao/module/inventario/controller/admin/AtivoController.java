@@ -41,6 +41,8 @@ public class AtivoController {
     @Resource
     private cn.iocoder.yudao.module.inventario.service.SwitchPortaService switchPortaService;
     @Resource
+    private cn.iocoder.yudao.module.inventario.service.ImpactoService impactoService;
+    @Resource
     private AlertaInventarioService alertaInventarioService;
     @Resource
     private LicencaInventarioService licencaInventarioService;
@@ -200,6 +202,20 @@ public class AtivoController {
     @PreAuthorize("@ss.hasPermission('inventario:ativo:query')")
     public CommonResult<AtivoVOs.Conexao> conexao(@RequestParam("id") Long id) {
         return success(switchPortaService.conexao(id));
+    }
+
+    @GetMapping("/impacto")
+    @Operation(summary = "Mapa de impacto: o que fica sem rede se o ativo parar e de quem ele depende (pelas portas dos switches)")
+    @PreAuthorize("@ss.hasPermission('inventario:ativo:query')")
+    public CommonResult<cn.iocoder.yudao.module.inventario.controller.admin.vo.ImpactoVOs.Impacto> impacto(@RequestParam("id") Long id) {
+        return success(impactoService.impacto(id));
+    }
+
+    @GetMapping("/impacto/exportar")
+    @Operation(summary = "Mapa de impacto em planilha: equipamentos, pessoas e sistemas afetados")
+    @PreAuthorize("@ss.hasPermission('inventario:ativo:query')")
+    public void exportarImpacto(@RequestParam("id") Long id, HttpServletResponse resposta) throws IOException {
+        Planilha.responder(resposta, "impacto.xlsx", impactoService.exportar(id, getLoginUserId()));
     }
 
     @GetMapping("/historico")

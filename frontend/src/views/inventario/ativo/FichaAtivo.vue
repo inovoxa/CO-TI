@@ -307,6 +307,150 @@
             Pela tabela de MACs e pelo LLDP do switch, lidos pelo SNMP a cada varredura.
           </div>
         </el-tab-pane>
+        <el-tab-pane :label="rotuloImpacto" name="impacto">
+          <div v-loading="impacto.carregando" class="min-h-80px">
+            <template v-if="impacto.d">
+              <el-alert
+                v-if="impacto.d.semDados"
+                :closable="false"
+                class="mb-8px"
+                show-icon
+                title="O mapa ainda está vazio"
+                type="info"
+                >Ele é montado pelas portas dos switches lidas pelo SNMP (tabela de MACs e LLDP).
+                Cadastre a credencial SNMP e as faixas dos switches em Inventário → SNMP e espere a
+                próxima varredura.</el-alert
+              >
+              <div class="mb-10px">
+                <span class="text-12px text-[var(--el-text-color-secondary)]">Depende de: </span>
+                <template v-if="impacto.d.acima.length">
+                  <template v-for="(x, i) in [...impacto.d.acima].reverse()" :key="x.ativoId">
+                    <el-link type="primary" @click="abrir(x.ativoId)">{{ x.nome }}</el-link>
+                    <span v-if="x.porta" class="text-12px text-[var(--el-text-color-secondary)]">
+                      ({{ x.porta }})</span
+                    >
+                    <Icon
+                      v-if="i < impacto.d.acima.length - 1"
+                      class="mx-4px align-middle"
+                      icon="ep:arrow-right"
+                    />
+                  </template>
+                  <Icon class="mx-4px align-middle" icon="ep:arrow-right" /><b>{{ a.nome }}</b>
+                </template>
+                <span v-else class="text-[var(--el-text-color-secondary)]"
+                  >nenhum switch lido pelo SNMP mostra onde ele está ligado</span
+                >
+              </div>
+              <el-alert
+                :closable="false"
+                :type="impacto.d.afetados.length ? 'warning' : 'success'"
+                class="mb-10px"
+                :title="resumoImpacto"
+              >
+                <div v-if="impacto.d.unidades.length" class="mt-4px">
+                  Unidades:
+                  <el-tag
+                    v-for="u in impacto.d.unidades"
+                    :key="u.nome"
+                    class="mr-4px"
+                    disable-transitions
+                    size="small"
+                    type="info"
+                    >{{ u.nome }} · {{ u.equipamentos }}</el-tag
+                  >
+                </div>
+                <div v-if="impacto.d.sistemas.length" class="mt-4px">
+                  Sistemas monitorados:
+                  <el-tag
+                    v-for="m in impacto.d.sistemas"
+                    :key="m.monitorId"
+                    :title="`${m.alvo} · em ${m.ativoNome}`"
+                    :type="m.estado === 0 ? 'danger' : m.estado === 1 ? 'success' : 'info'"
+                    class="mr-4px"
+                    disable-transitions
+                    size="small"
+                    >{{ m.nome }}</el-tag
+                  >
+                </div>
+              </el-alert>
+              <template v-if="impacto.d.afetados.length">
+                <div class="mb-8px flex flex-wrap items-center gap-8px">
+                  <el-input
+                    v-model="impacto.filtro"
+                    class="!w-260px"
+                    clearable
+                    placeholder="Filtrar por nome, IP, usuário ou unidade"
+                    size="small"
+                  />
+                  <el-radio-group v-model="impacto.aba" size="small">
+                    <el-radio-button value="equipamentos">Equipamentos</el-radio-button>
+                    <el-radio-button value="pessoas"
+                      >Pessoas ({{ impacto.d.pessoas.length }})</el-radio-button
+                    >
+                  </el-radio-group>
+                  <div class="flex-1"></div>
+                  <el-button
+                    v-hasRole="['super_admin']"
+                    :loading="impacto.exportando"
+                    plain
+                    size="small"
+                    @click="exportarImpacto"
+                    ><Icon class="mr-4px" icon="ep:download" />Excel</el-button
+                  >
+                </div>
+                <el-table
+                  v-if="impacto.aba === 'equipamentos'"
+                  :data="afetadosFiltrados"
+                  max-height="460"
+                  size="small"
+                >
+                  <el-table-column label="Equipamento" min-width="170" show-overflow-tooltip>
+                    <template #default="{ row }">
+                      <Icon :icon="icone(row.tipo)" class="mr-4px align-middle" />
+                      <el-link type="primary" @click="abrir(row.ativoId)">{{ row.nome }}</el-link>
+                    </template>
+                  </el-table-column>
+                  <el-table-column label="IP" prop="ip" width="120" />
+                  <el-table-column
+                    label="Usuário"
+                    min-width="130"
+                    prop="usuario"
+                    show-overflow-tooltip
+                  />
+                  <el-table-column
+                    label="Unidade"
+                    min-width="130"
+                    prop="unidade"
+                    show-overflow-tooltip
+                  />
+                  <el-table-column label="Ligado em" min-width="160" show-overflow-tooltip>
+                    <template #default="{ row }">
+                      {{ row.paiNome
+                      }}<span
+                        v-if="row.porta"
+                        class="text-12px text-[var(--el-text-color-secondary)]"
+                      >
+                        · {{ row.porta }}</span
+                      >
+                    </template>
+                  </el-table-column>
+                  <el-table-column label="Visto em" width="130">
+                    <template #default="{ row }">{{ quando(row.vistoEm) }}</template>
+                  </el-table-column>
+                </el-table>
+                <el-table v-else :data="pessoasFiltradas" max-height="460" size="small">
+                  <el-table-column label="Pessoa" min-width="220" prop="nome" />
+                  <el-table-column label="Equipamentos" prop="equipamentos" width="120" />
+                </el-table>
+                <div class="mt-4px text-12px text-[var(--el-text-color-secondary)]">
+                  <template v-if="impacto.d.cortado">Lista cortada nos primeiros 5.000. </template>
+                  Calculado pelas portas dos switches (SNMP). Máquina desligada continua na lista
+                  por até 7 dias; atrás de switch que não responde SNMP, não aparece.
+                </div>
+              </template>
+            </template>
+          </div>
+        </el-tab-pane>
         <el-tab-pane label="Histórico" name="historico">
           <el-table v-loading="hist.carregando" :data="hist.lista" size="small">
             <el-table-column label="Quando" width="150">
@@ -331,7 +475,7 @@
 
 <script lang="ts" setup>
 /**
- * Ficha do ativo (painel lateral): dados, alertas, peças, softwares, chamados, portas do switch e histórico. Usada
+ * Ficha do ativo (painel lateral): dados, alertas, peças, softwares, chamados, portas do switch, impacto e histórico. Usada
  * pelas telas Ativos e Telefones; "Editar" devolve o ativo para a tela abrir o formulário dela.
  */
 import Pecas from './Pecas.vue'
@@ -349,6 +493,7 @@ import {
   rotulo
 } from '@/api/inventario'
 import { checkPermi } from '@/utils/permission'
+import download from '@/utils/download'
 
 defineOptions({ name: 'FichaAtivo' })
 const emit = defineEmits<{ editar: [ativo: Inv.Ativo] }>()
@@ -524,6 +669,9 @@ const abrir = async (id: number) => {
   filtroSoftware.value = ''
   hist.pageNo = 1
   hist.lista = []
+  impacto.d = undefined
+  impacto.filtro = ''
+  impacto.aba = 'equipamentos'
   detalhe.visivel = true
 }
 /** Depois de salvar na tela: atualiza a ficha se ela está aberta neste ativo */
@@ -532,6 +680,7 @@ const recarregar = async (id: number) => {
 }
 const trocarAba = (nome: string | number) => {
   if (nome === 'historico' && !hist.lista.length) carregarHistorico()
+  if (nome === 'impacto' && !impacto.d) carregarImpacto()
 }
 const carregarHistorico = async () => {
   hist.carregando = true
@@ -545,6 +694,85 @@ const carregarHistorico = async () => {
     hist.total = r.total
   } finally {
     hist.carregando = false
+  }
+}
+
+// ---------- mapa de impacto (carrega ao abrir a aba) ----------
+const impacto = reactive({
+  carregando: false,
+  exportando: false,
+  d: undefined as Inv.Impacto | undefined,
+  filtro: '',
+  aba: 'equipamentos'
+})
+/** singular e plural de cada tipo, para a frase do resumo */
+const NOMES_TIPO: Record<string, [string, string]> = {
+  desktop: ['computador', 'computadores'],
+  notebook: ['notebook', 'notebooks'],
+  servidor: ['servidor', 'servidores'],
+  virtual: ['máquina virtual', 'máquinas virtuais'],
+  impressora: ['impressora', 'impressoras'],
+  monitor: ['monitor', 'monitores'],
+  rede: ['equipamento de rede', 'equipamentos de rede'],
+  telefone: ['telefone', 'telefones'],
+  outro: ['outro equipamento', 'outros equipamentos']
+}
+const contagem = (n: number, tipo: string) => {
+  const [um, varios] = NOMES_TIPO[tipo] ?? [tipo, tipo]
+  return `${n.toLocaleString('pt-BR')} ${n === 1 ? um : varios}`
+}
+const rotuloImpacto = computed(() =>
+  impacto.d && impacto.d.afetados.length ? `Impacto (${impacto.d.afetados.length})` : 'Impacto'
+)
+const resumoImpacto = computed(() => {
+  const d = impacto.d
+  if (!d) return ''
+  if (!d.afetados.length) return 'Nada depende deste equipamento na rede, pelo que o SNMP viu.'
+  const partes = Object.entries(d.porTipo)
+    .sort((x, y) => y[1] - x[1])
+    .map(([t, n]) => contagem(n, t))
+  const pessoas = d.pessoas.length
+  const lista =
+    partes.length > 1
+      ? `${partes.slice(0, -1).join(', ')} e ${partes[partes.length - 1]}`
+      : partes[0]
+  return `Se este equipamento parar: ${lista} sem rede${
+    pessoas
+      ? `, afetando ${pessoas.toLocaleString('pt-BR')} ${pessoas === 1 ? 'pessoa' : 'pessoas'}`
+      : ''
+  }.`
+})
+const afetadosFiltrados = computed(() => {
+  const f = impacto.filtro.trim().toLowerCase()
+  const l = impacto.d?.afetados ?? []
+  return f
+    ? l.filter((x) =>
+        `${x.nome} ${x.ip ?? ''} ${x.usuario ?? ''} ${x.unidade ?? ''}`.toLowerCase().includes(f)
+      )
+    : l
+})
+const pessoasFiltradas = computed(() => {
+  const f = impacto.filtro.trim().toLowerCase()
+  const l = impacto.d?.pessoas ?? []
+  return f ? l.filter((p) => (p.nome ?? '').toLowerCase().includes(f)) : l
+})
+const carregarImpacto = async () => {
+  const id = a.value.id
+  impacto.carregando = true
+  try {
+    const d = await Inv.getImpactoAtivo(id)
+    // a ficha pode ter trocado de ativo enquanto carregava
+    if (detalhe.d?.ativo.id === id) impacto.d = d
+  } finally {
+    impacto.carregando = false
+  }
+}
+const exportarImpacto = async () => {
+  impacto.exportando = true
+  try {
+    download.excel(await Inv.exportarImpactoAtivo(a.value.id), `impacto-${a.value.nome}.xlsx`)
+  } finally {
+    impacto.exportando = false
   }
 }
 

@@ -23,11 +23,26 @@ public class SnmpJob {
     private SnmpService snmpService;
     @Resource
     private ExecucaoUnica execucaoUnica;
+    @Resource
+    private ImpactoService impactoService;
+
+    /** Na primeira passada depois de subir, calcula o mapa de impacto se as portas já existem e ele não */
+    private boolean impactoConferido;
 
     private long ultima = System.currentTimeMillis();
 
     @Scheduled(fixedDelay = 60_000, initialDelay = 180_000)
     public void executar() {
+        if (!impactoConferido) {
+            impactoConferido = true;
+            try {
+                if (impactoService.semLigacoesComPortas()) {
+                    impactoService.recalcular();
+                }
+            } catch (RuntimeException e) {
+                log.warn("[impacto] cálculo inicial não rodou: {}", e.getMessage());
+            }
+        }
         long intervalo = inventarioProperties.getSnmpIntervaloMs();
         if (intervalo <= 0 || System.currentTimeMillis() - ultima < intervalo) {
             return;

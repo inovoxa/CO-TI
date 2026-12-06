@@ -255,6 +255,44 @@ export interface Conexao {
 }
 export const getConexaoAtivo = (id: number): Promise<Conexao> =>
   request.get({ url: '/inventario/ativo/conexao', params: { id } })
+/** Mapa de impacto: o que fica sem rede se o ativo parar e de quem ele depende */
+export interface ImpactoAcima {
+  ativoId: number
+  nome: string
+  tipo: string
+  ip?: string
+  porta?: string
+  nivel: number
+}
+export interface ImpactoAfetado {
+  ativoId: number
+  nome: string
+  tipo: string
+  ip?: string
+  situacao: string
+  usuario?: string
+  unidade?: string
+  paiId: number
+  paiNome?: string
+  porta?: string
+  nivel: number
+  vistoEm?: string
+}
+export interface Impacto {
+  acima: ImpactoAcima[]
+  afetados: ImpactoAfetado[]
+  porTipo: Record<string, number>
+  pessoas: { usuarioId: number; nome?: string; equipamentos: number }[]
+  unidades: { nome: string; equipamentos: number }[]
+  sistemas: { monitorId: number; nome: string; alvo: string; estado?: number; ativoNome: string }[]
+  semDados: boolean
+  cortado?: boolean
+  atualizadoEm?: string
+}
+export const getImpactoAtivo = (id: number): Promise<Impacto> =>
+  request.get({ url: '/inventario/ativo/impacto', params: { id } })
+export const exportarImpactoAtivo = (id: number): Promise<Blob> =>
+  request.download({ url: '/inventario/ativo/impacto/exportar', params: { id } })
 export const getHistorico = (params: { id: number; pageNo: number; pageSize: number }) =>
   request.get({ url: '/inventario/ativo/historico', params })
 export const getAtivosDoUsuario = (usuarioId: number): Promise<Ativo[]> =>
