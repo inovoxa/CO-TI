@@ -52,6 +52,7 @@ public class ImpactoVOs {
         private String ip;
         private String situacao;
         private String usuario;
+        private Long usuarioId;
         private String unidade;
         /** Por onde chega: o equipamento logo acima e a porta */
         private Long paiId;

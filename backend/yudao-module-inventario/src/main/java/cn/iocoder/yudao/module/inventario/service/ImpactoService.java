@@ -219,6 +219,7 @@ public class ImpactoService {
                 ultimo[0] = f.getVistoEm();
             }
             Object uid = rs.getObject("usuario_id");
+            f.setUsuarioId(uid == null ? null : ((Number) uid).longValue());
             if (uid != null) {
                 ImpactoVOs.Pessoa p = pessoas.computeIfAbsent(((Number) uid).longValue(), id -> {
                     ImpactoVOs.Pessoa n = new ImpactoVOs.Pessoa();

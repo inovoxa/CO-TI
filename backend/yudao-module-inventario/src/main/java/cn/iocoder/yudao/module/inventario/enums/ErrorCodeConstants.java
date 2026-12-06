@@ -38,6 +38,7 @@ public interface ErrorCodeConstants {
     ErrorCode REGRA_SOFTWARE_INVALIDA = new ErrorCode(1_103_000_030, "Regra de software: {}");
     ErrorCode CONFERENCIA_INVALIDA = new ErrorCode(1_103_000_028, "Conferência: {}");
     ErrorCode TOPOLOGIA_INVALIDA = new ErrorCode(1_103_000_031, "Topologia: {}");
+    ErrorCode MUDANCA_IMPACTO_INVALIDA = new ErrorCode(1_103_000_032, "Mudança: {}");
     ErrorCode RELATORIO_GRANDE_DEMAIS = new ErrorCode(1_103_000_022, "O relatório teria {} linhas e o limite é {}. Use mais filtros e tente de novo");
 
 }

@@ -493,6 +493,11 @@ depende (o switch dele, o de cima...).
   **Localizar** procura um equipamento, IP ou MAC (abre o caminho, centraliza e destaca); **Só problemas** deixa apenas
   o que está fora do ar, pendente ou desconhecido. O Administrador exporta e importa as posições em planilha, com
   prévia do que entra, muda e volta para a arrumação automática.
+- **Mudança com itens afetados** (Service Desk → Mudanças, aba Itens afetados): inclua os equipamentos em que a
+  mudança mexe e ela mostra o que fica sem rede, em quais unidades, quantas pessoas e quais monitores do CO-TI apontam
+  para eles. Na janela prevista, com a mudança aberta (nem aplicada nem encerrada), esses monitores entram em
+  manutenção sozinhos: não avisam nem abrem chamado, e voltam quando a janela acaba ou a mudança é aplicada. Incluir e
+  tirar equipamentos fica no histórico da mudança. Os monitores do Uptime Kuma continuam avisando pelo próprio Kuma.
 - **Limites:** máquina desligada continua ligada ao último lugar onde foi vista por até 7 dias. Atrás de um switch que
   não responde SNMP (porta com mais de 24 MACs), as máquinas não aparecem. Sem LLDP, os switches ficam sem o de cima.
 

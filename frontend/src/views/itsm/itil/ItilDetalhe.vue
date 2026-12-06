@@ -289,6 +289,14 @@
             </el-table>
           </el-tab-pane>
 
+          <el-tab-pane v-if="ehMudanca && item" label="Itens afetados" lazy name="impacto">
+            <ImpactoMudanca
+              :key="`${item.id}:${item.status}:${item.inicioPrevisto}:${item.fimPrevisto}`"
+              :mudanca-id="item.id"
+              @alterado="recarregar"
+            />
+          </el-tab-pane>
+
           <el-tab-pane
             v-if="ehMudanca"
             :label="`Aprovações (${aprovacoes.length})`"
@@ -497,6 +505,7 @@ import {
   type ObjetoItil
 } from '@/api/itsm'
 import LinhaDoTempo from '../components/LinhaDoTempo.vue'
+import ImpactoMudanca from './ImpactoMudanca.vue'
 
 defineOptions({ name: 'ItilDetalhe' })
 const props = defineProps<{ objeto: ObjetoItil }>()

@@ -295,6 +295,43 @@ export const getImpactoAtivo = (id: number): Promise<Impacto> =>
   request.get({ url: '/inventario/ativo/impacto', params: { id } })
 export const exportarImpactoAtivo = (id: number): Promise<Blob> =>
   request.download({ url: '/inventario/ativo/impacto/exportar', params: { id } })
+/** Mudança com itens afetados: os equipamentos em que ela mexe e o impacto somado */
+export interface EquipamentoMudanca {
+  ativoId: number
+  nome: string
+  tipo: string
+  ip?: string
+  unidade?: string
+  incluidoPor?: string
+  incluidoEm?: string
+}
+export interface ImpactoMudanca {
+  mudancaId: number
+  equipamentos: EquipamentoMudanca[]
+  afetados: ImpactoAfetado[]
+  porTipo: Record<string, number>
+  pessoas: Impacto['pessoas']
+  unidades: Impacto['unidades']
+  /** monitores dos escolhidos e dos afetados: ficam em manutenção durante a janela */
+  sistemas: Impacto['sistemas']
+  cortado?: boolean
+  semDados: boolean
+  atualizadoEm?: string
+  inicioPrevisto?: string
+  fimPrevisto?: string
+  emJanela: boolean
+  /** por que os monitores não vão entrar em manutenção; vazio = vão entrar */
+  semManutencao?: string
+  podeEditar: boolean
+}
+export const getImpactoMudanca = (mudancaId: number): Promise<ImpactoMudanca> =>
+  request.get({ url: '/inventario/mudanca-impacto/get', params: { mudancaId } })
+export const incluirEquipamentoMudanca = (mudancaId: number, ativoId: number) =>
+  request.post({ url: '/inventario/mudanca-impacto/equipamento', data: { mudancaId, ativoId } })
+export const tirarEquipamentoMudanca = (mudancaId: number, ativoId: number) =>
+  request.delete({ url: '/inventario/mudanca-impacto/equipamento', params: { mudancaId, ativoId } })
+export const exportarImpactoMudanca = (mudancaId: number): Promise<Blob> =>
+  request.download({ url: '/inventario/mudanca-impacto/exportar', params: { mudancaId } })
 /** Topologia da unidade: a árvore pelo mapa de impacto, com o estado dos monitores */
 export interface EstadoTopologia {
   /** 0 fora, 1 no ar, 2 pendente, 3 manutenção; null = ainda não verificado */

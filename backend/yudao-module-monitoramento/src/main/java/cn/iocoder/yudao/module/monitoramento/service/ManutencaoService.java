@@ -3,6 +3,7 @@ package cn.iocoder.yudao.module.monitoramento.service;
 import cn.iocoder.yudao.framework.excel.core.util.Planilha;
 import cn.iocoder.yudao.framework.datapermission.core.annotation.DataPermission;
 import cn.iocoder.yudao.framework.mybatis.core.query.LambdaQueryWrapperX;
+import cn.iocoder.yudao.module.inventario.service.MudancaImpactoService;
 import cn.iocoder.yudao.module.monitoramento.controller.admin.vo.MonitorVOs;
 import cn.iocoder.yudao.module.monitoramento.dal.dataobject.ManutencaoDO;
 import cn.iocoder.yudao.module.monitoramento.dal.dataobject.ManutencaoMonitorDO;
@@ -42,6 +43,9 @@ public class ManutencaoService {
     private MonMonitorMapper monMonitorMapper;
     @Resource
     private MonitorUnitMapper monitorUnitMapper;
+    /** Mudanças com equipamentos afetados: na janela prevista, os monitores deles e do que fica sem rede param de avisar */
+    @Resource
+    private MudancaImpactoService mudancaImpactoService;
 
     private volatile Set<Long> emManutencao = Set.of();
     private volatile long calculadoEm;
@@ -143,6 +147,7 @@ public class ManutencaoService {
                         .forEach(m -> ids.add(m.getId()));
             }
         }
+        ids.addAll(mudancaImpactoService.monitoresEmMudanca().keySet());
         emManutencao = Set.copyOf(ids);
         calculadoEm = System.currentTimeMillis();
         return emManutencao;
@@ -151,15 +156,20 @@ public class ManutencaoService {
     /** Títulos das janelas que valem agora para um monitor. */
     public List<String> valendoPara(MonitorDO monitor) {
         LocalDateTime agora = LocalDateTime.now();
+        List<String> r = new ArrayList<>();
         List<ManutencaoDO> todas = monManutencaoMapper.selectList(new LambdaQueryWrapperX<ManutencaoDO>().eq(ManutencaoDO::getAtiva, true));
-        if (todas.isEmpty()) {
-            return List.of();
+        if (!todas.isEmpty()) {
+            Map<Long, List<Long>> monitores = monitoresDe(todas.stream().map(ManutencaoDO::getId).toList());
+            todas.stream().filter(m -> valendo(m, agora))
+                    .filter(m -> monitores.getOrDefault(m.getId(), List.of()).contains(monitor.getId())
+                            || (m.getUnidadeId() != null && m.getUnidadeId().equals(monitor.getUnidadeId())))
+                    .map(ManutencaoDO::getTitulo).forEach(r::add);
         }
-        Map<Long, List<Long>> monitores = monitoresDe(todas.stream().map(ManutencaoDO::getId).toList());
-        return todas.stream().filter(m -> valendo(m, agora))
-                .filter(m -> monitores.getOrDefault(m.getId(), List.of()).contains(monitor.getId())
-                        || (m.getUnidadeId() != null && m.getUnidadeId().equals(monitor.getUnidadeId())))
-                .map(ManutencaoDO::getTitulo).toList();
+        String mudanca = mudancaImpactoService.monitoresEmMudanca().get(monitor.getId());
+        if (mudanca != null) {
+            r.add(mudanca);
+        }
+        return r;
     }
 
     public void esquecer() {
