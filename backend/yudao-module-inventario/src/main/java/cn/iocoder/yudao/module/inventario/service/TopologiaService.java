@@ -2,6 +2,7 @@ package cn.iocoder.yudao.module.inventario.service;
 
 import cn.iocoder.yudao.framework.excel.core.util.Planilha;
 import cn.iocoder.yudao.module.identidade.service.AuditoriaService;
+import cn.iocoder.yudao.module.inventario.config.InventarioProperties;
 import cn.iocoder.yudao.module.inventario.controller.admin.vo.TopologiaVOs;
 import cn.iocoder.yudao.module.inventario.dominio.FabricanteMac;
 import cn.iocoder.yudao.module.inventario.dominio.Topologia;
@@ -37,6 +38,8 @@ public class TopologiaService {
     private ImpactoService impactoService;
     @Resource
     private AuditoriaService auditoriaService;
+    @Resource
+    private InventarioProperties inventarioProperties;
     @Autowired(required = false)
     private List<AlvosSnmpExternos> fontesExternas = List.of();
 
@@ -83,6 +86,7 @@ public class TopologiaService {
         }, deptId, MAXIMO_NOS);
         if (ids.isEmpty()) {
             t.setLink(link(unidadeId));
+            t.setDiagnostico(diagnostico());
             return t;
         }
 
@@ -199,7 +203,37 @@ public class TopologiaService {
             }
         }
         t.setLink(link(unidadeId));
+        if (Boolean.TRUE.equals(t.getSemDados()) || t.getNos().isEmpty()) {
+            t.setDiagnostico(diagnostico());
+        }
         return t;
+    }
+
+    /** Onde a corrente parou quando não há nenhuma ligação: credencial, Kuma, resposta do SNMP, portas lidas */
+    TopologiaVOs.Diagnostico diagnostico() {
+        TopologiaVOs.Diagnostico d = new TopologiaVOs.Diagnostico();
+        d.setCredenciais(jdbcTemplate.queryForObject("SELECT count(*) FROM cmdb.snmp_credencial WHERE deleted = 0 AND ativo", Integer.class));
+        d.setServidoresKuma(jdbcTemplate.queryForObject("SELECT count(*) FROM monitor.kuma_servidor WHERE deleted = 0", Integer.class));
+        int kuma = 0;
+        for (AlvosSnmpExternos f : fontesExternas) {
+            try {
+                kuma += f.guardados().size();
+            } catch (RuntimeException e) {
+                log.debug("[topologia] fonte externa sem lista: {}", e.getMessage());
+            }
+        }
+        d.setSwitchesDoKuma(kuma);
+        jdbcTemplate.query("SELECT count(*), count(ultima_resposta), max(ultima_tentativa) FROM cmdb.snmp_alvo WHERE deleted = 0", rs -> {
+            d.setTentados(rs.getInt(1));
+            d.setResponderam(rs.getInt(2));
+            Timestamp u = rs.getTimestamp(3);
+            d.setUltimaVarredura(u == null ? null : u.toLocalDateTime());
+        });
+        d.setComPortas(jdbcTemplate.queryForObject("SELECT count(DISTINCT switch_id) FROM cmdb.switch_porta", Integer.class));
+        d.setIntervaloHoras(inventarioProperties.getSnmpIntervaloMs() / 3_600_000.0);
+        d.setErros(jdbcTemplate.queryForList("SELECT ip || ': ' || erro FROM cmdb.snmp_alvo WHERE deleted = 0 AND erro IS NOT NULL"
+                + " ORDER BY ultima_tentativa DESC NULLS LAST LIMIT 5", String.class));
+        return d;
     }
 
     /** Planilha da topologia: equipamentos (com quem está acima e o estado) e desconhecidos. */

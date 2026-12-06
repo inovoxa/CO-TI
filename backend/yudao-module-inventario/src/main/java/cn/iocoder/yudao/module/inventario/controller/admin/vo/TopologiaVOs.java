@@ -29,6 +29,28 @@ public class TopologiaVOs {
         private LocalDateTime atualizadoEm;
         /** Posições arrumadas à mão no desenho; quem não está aqui entra na arrumação automática */
         private List<Posicao> posicoes = new ArrayList<>();
+        /** Por que o mapa está vazio (só quando semDados) */
+        private Diagnostico diagnostico;
+    }
+
+    /** Onde a corrente Kuma/descoberta → SNMP → portas → ligações parou */
+    @Data
+    public static class Diagnostico {
+        /** Credenciais SNMP ativas cadastradas; 0 = a varredura usa a comunidade public padrão */
+        private Integer credenciais;
+        private Integer servidoresKuma;
+        /** Switches (monitores SNMP) que o Kuma informou na última leitura */
+        private Integer switchesDoKuma;
+        /** IPs tentados pelo SNMP e quantos responderam */
+        private Integer tentados;
+        private Integer responderam;
+        /** Equipamentos com a tabela de MACs/LLDP lida */
+        private Integer comPortas;
+        private LocalDateTime ultimaVarredura;
+        /** Intervalo da varredura automática, em horas (0 = só manual) */
+        private Double intervaloHoras;
+        /** Os últimos erros das tentativas (IP: erro), para o técnico conferir */
+        private List<String> erros = new ArrayList<>();
     }
 
     @Data

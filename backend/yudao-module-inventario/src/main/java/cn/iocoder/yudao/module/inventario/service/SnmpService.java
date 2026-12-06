@@ -169,7 +169,17 @@ public class SnmpService {
         cmdbSnmpCredencialMapper.deleteById(id);
     }
 
+    /**
+     * Sem nenhuma credencial cadastrada, a varredura usa a comunidade padrão da rede (v2c "public"), para os switches do
+     * Kuma e da descoberta serem lidos sem passo extra. Cadastrar uma credencial na tela substitui esta.
+     */
+    static final SnmpCredencialDO PADRAO = SnmpCredencialDO.builder().nome("public (padrão)").versao("v2c").porta(161).ordem(0)
+            .ativo(true).build();
+
     private SnmpCliente.Credencial decifrar(SnmpCredencialDO c) {
+        if (c == PADRAO) {
+            return new SnmpCliente.Credencial("v2c", "public", null, null, null, null, null, null, 161);
+        }
         return new SnmpCliente.Credencial(c.getVersao(),
                 c.getComunidadeCifrada() == null ? null : cifradorSegredos.decifrar(c.getComunidadeCifrada(), CONTEXTO),
                 c.getUsuario(), c.getNivel(), c.getAuthProtocolo(),
@@ -187,12 +197,10 @@ public class SnmpService {
             throw exception(SNMP_IP_INVALIDO);
         }
         List<SnmpCredencialDO> creds = ativas();
-        if (creds.isEmpty()) {
-            throw exception(SNMP_SEM_CREDENCIAL);
-        }
+        boolean doKuma = externos(false).stream().anyMatch(e -> ip.equals(e.ip()));
         try (SnmpCliente cliente = new SnmpCliente(inventarioProperties.getSnmpTempoLimiteMs(), 1)) {
-            SnmpVOs.Resultado r = consultar(cliente, ip, creds, true);
-            if (r.getAtivoId() != null && "rede".equals(r.getTipo())) {
+            SnmpVOs.Resultado r = consultar(cliente, ip, creds, true, doKuma);
+            if (r.getAtivoId() != null && ("rede".equals(r.getTipo()) || doKuma)) {
                 recalcularImpacto();
             }
             return r;
@@ -213,7 +221,9 @@ public class SnmpService {
         try {
             List<SnmpCredencialDO> creds = ativas();
             Set<String> alvos = alvos();
+            Set<String> deFora = new HashSet<>();
             for (AlvosSnmpExternos.Alvo e : externos(true)) {
+                deFora.add(e.ip());
                 if (alvos.add(e.ip())) {
                     res.setExternos(res.getExternos() + 1);
                 }
@@ -230,7 +240,8 @@ public class SnmpService {
                 List<Future<SnmpVOs.Resultado>> fs = new ArrayList<>();
                 for (String ip : alvos) {
                     boolean registrarSemResposta = !soDaFaixa.contains(ip);
-                    fs.add(pool.submit(() -> consultar(cliente, ip, creds, registrarSemResposta)));
+                    boolean doKuma = deFora.contains(ip);
+                    fs.add(pool.submit(() -> consultar(cliente, ip, creds, registrarSemResposta, doKuma)));
                 }
                 for (Future<SnmpVOs.Resultado> f : fs) {
                     try {
@@ -265,8 +276,9 @@ public class SnmpService {
     }
 
     private List<SnmpCredencialDO> ativas() {
-        return cmdbSnmpCredencialMapper.selectList(new LambdaQueryWrapperX<SnmpCredencialDO>().eq(SnmpCredencialDO::getAtivo, true)
-                .orderByAsc(SnmpCredencialDO::getOrdem).orderByAsc(SnmpCredencialDO::getId));
+        List<SnmpCredencialDO> l = cmdbSnmpCredencialMapper.selectList(new LambdaQueryWrapperX<SnmpCredencialDO>()
+                .eq(SnmpCredencialDO::getAtivo, true).orderByAsc(SnmpCredencialDO::getOrdem).orderByAsc(SnmpCredencialDO::getId));
+        return l.isEmpty() ? List.of(PADRAO) : l;
     }
 
     /**
@@ -310,14 +322,19 @@ public class SnmpService {
     }
 
     /** @param registrarSemResposta false = IP só da faixa extra: sem resposta, não entra na lista de consultados */
-    private SnmpVOs.Resultado consultar(SnmpCliente cliente, String ip, List<SnmpCredencialDO> creds, boolean registrarSemResposta) {
+    /**
+     * @param doKuma veio de um monitor SNMP do Kuma: é switch para quem o monitora, então as portas são lidas mesmo que a
+     *               descrição não diga (switch que se apresenta só como "Linux", de fabricante que o CO-TI não conhece)
+     */
+    private SnmpVOs.Resultado consultar(SnmpCliente cliente, String ip, List<SnmpCredencialDO> creds, boolean registrarSemResposta,
+                                        boolean doKuma) {
         SnmpVOs.Resultado res = new SnmpVOs.Resultado();
         res.setIp(ip);
         SnmpAlvoDO alvo = cmdbSnmpAlvoMapper.selectOne(SnmpAlvoDO::getIp, ip);
         // a credencial que respondeu da última vez primeiro
         List<SnmpCredencialDO> ordem = new ArrayList<>(creds);
         if (alvo != null && alvo.getCredencialId() != null) {
-            ordem.sort(Comparator.comparing(c -> !c.getId().equals(alvo.getCredencialId())));
+            ordem.sort(Comparator.comparing(c -> !Objects.equals(c.getId(), alvo.getCredencialId())));
         }
         LocalDateTime agora = LocalDateTime.now();
         SnmpLeitura.Dados dados = null;
@@ -355,7 +372,7 @@ public class SnmpService {
                 log.warn("[snmp] {} respondeu mas não foi gravado: {}", ip, e.getMessage());
                 erro = "não gravado: " + e.getMessage();
             }
-            if (ativoId != null && "rede".equals(r.resumo().tipo())) {
+            if (ativoId != null && ("rede".equals(r.resumo().tipo()) || doKuma)) {
                 portas(cliente, ip, decifrar(usada), dados, ativoId);
             }
         } else if (erro == null) {

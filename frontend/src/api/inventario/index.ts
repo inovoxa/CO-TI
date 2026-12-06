@@ -371,6 +371,18 @@ export interface Topologia {
   atualizadoEm?: string
   /** Posições arrumadas à mão; quem não está aqui entra na arrumação automática */
   posicoes: PosicaoTopologia[]
+  /** Por que o mapa está vazio (só quando semDados) */
+  diagnostico?: {
+    credenciais: number
+    servidoresKuma: number
+    switchesDoKuma: number
+    tentados: number
+    responderam: number
+    comPortas: number
+    ultimaVarredura?: string
+    intervaloHoras: number
+    erros: string[]
+  }
 }
 /** chave: link | a:<id do ativo> | g:<id do switch>:<tipo> | d:<id do switch>:<MAC> */
 export interface PosicaoTopologia {

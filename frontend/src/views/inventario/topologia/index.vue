@@ -57,22 +57,52 @@
     <div v-loading="carregando && !t" class="min-h-200px">
       <el-empty v-if="!deptId" :image-size="80" description="Escolha uma unidade" />
       <template v-else-if="t">
-        <el-alert
-          v-if="t.semDados"
-          :closable="false"
-          class="mb-8px"
-          show-icon
-          title="O mapa ainda está vazio"
-          type="info"
-          >Ele é montado pelas portas dos switches lidas pelo SNMP (tabela de MACs e LLDP). Cadastre
-          a credencial SNMP em Inventário → SNMP; os switches dos monitores SNMP do Uptime Kuma
-          entram sozinhos na varredura.</el-alert
-        >
-        <el-empty
-          v-else-if="!t.nos.length"
-          :image-size="80"
-          description="Nenhum equipamento desta unidade aparece nas portas dos switches lidos pelo SNMP"
-        />
+        <div v-if="t.semDados" class="vazio">
+          <div class="mb-6px text-15px font-600">O mapa ainda está vazio</div>
+          <div class="mb-10px text-13px text-[var(--el-text-color-secondary)]">
+            Ele é montado pelas portas dos switches lidas pelo SNMP (tabela de MACs e LLDP). Veja
+            onde parou:
+          </div>
+          <ul v-if="t.diagnostico" class="passos">
+            <li v-for="p in passos" :key="p.texto" :class="p.ok ? 'ok' : 'falta'">
+              <Icon
+                :color="p.ok ? 'var(--el-color-success)' : 'var(--el-color-warning)'"
+                :icon="p.ok ? 'ep:circle-check-filled' : 'ep:warning-filled'"
+                class="mr-6px"
+              />
+              <span>{{ p.texto }}</span>
+            </li>
+          </ul>
+          <div v-if="t.diagnostico?.erros.length" class="mt-8px text-12px">
+            <div class="text-[var(--el-text-color-secondary)]">Últimos erros do SNMP:</div>
+            <div v-for="e in t.diagnostico.erros" :key="e" class="font-mono">{{ e }}</div>
+          </div>
+          <el-button class="mt-10px" type="primary" @click="router.push('/inventario/snmp')">
+            <Icon class="mr-4px" icon="ep:connection" />Abrir Inventário → SNMP (Varrer agora)
+          </el-button>
+        </div>
+        <div v-else-if="!t.nos.length" class="vazio">
+          <div class="mb-6px text-15px font-600">
+            Nenhum equipamento desta unidade aparece nas portas dos switches lidos
+          </div>
+          <div class="mb-10px text-13px text-[var(--el-text-color-secondary)]">
+            Os switches que atendem esta unidade ainda não tiveram as portas lidas pelo SNMP, ou os
+            equipamentos dela estão cadastrados em outra unidade. Como está a leitura:
+          </div>
+          <ul v-if="t.diagnostico" class="passos">
+            <li v-for="p in passos" :key="p.texto" :class="p.ok ? 'ok' : 'falta'">
+              <Icon
+                :color="p.ok ? 'var(--el-color-success)' : 'var(--el-color-warning)'"
+                :icon="p.ok ? 'ep:circle-check-filled' : 'ep:warning-filled'"
+                class="mr-6px"
+              />
+              <span>{{ p.texto }}</span>
+            </li>
+          </ul>
+          <el-button class="mt-10px" type="primary" @click="router.push('/inventario/snmp')">
+            <Icon class="mr-4px" icon="ep:connection" />Abrir Inventário → SNMP (Varrer agora)
+          </el-button>
+        </div>
         <DesenhoTopologia
           v-else
           :key="t.deptId"
@@ -242,6 +272,50 @@ const tipoTag = (estado?: number, sem = false) =>
         : estado === 2
           ? 'warning'
           : 'info'
+/** A corrente do mapa, passo a passo, para a tela de mapa vazio */
+const passos = computed(() => {
+  const d = t.value?.diagnostico
+  if (!d) return []
+  const quando = (x?: string) =>
+    x ? new Date(x).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : ''
+  return [
+    {
+      ok: true,
+      texto: d.credenciais
+        ? `${d.credenciais} credencial(is) SNMP ativa(s)`
+        : 'Sem credencial cadastrada: a varredura usa a comunidade public'
+    },
+    {
+      ok: d.switchesDoKuma > 0 || !d.servidoresKuma,
+      texto: !d.servidoresKuma
+        ? 'Nenhum Uptime Kuma cadastrado (os switches vêm só da descoberta e dos ativos com IP)'
+        : d.switchesDoKuma
+          ? `O Kuma informou ${d.switchesDoKuma} switch(es) com monitor SNMP`
+          : 'O Kuma não informou nenhum monitor SNMP: confira se ele responde em Monitoramento → Uptime Kuma e se os switches estão lá como monitor do tipo SNMP'
+    },
+    {
+      ok: d.tentados > 0,
+      texto: d.tentados
+        ? `Última varredura em ${quando(d.ultimaVarredura)}: ${d.tentados} IPs tentados`
+        : d.intervaloHoras
+          ? `A varredura ainda não rodou (automática a cada ${d.intervaloHoras.toLocaleString('pt-BR')} h): use Varrer agora`
+          : 'A varredura automática está desligada: use Varrer agora'
+    },
+    {
+      ok: d.responderam > 0,
+      texto: d.responderam
+        ? `${d.responderam} responderam ao SNMP`
+        : 'Nenhum respondeu ao SNMP: confira a comunidade e se o servidor do CO-TI alcança os switches na porta 161/UDP'
+    },
+    {
+      ok: d.comPortas > 0,
+      texto: d.comPortas
+        ? `${d.comPortas} switch(es) com as portas lidas`
+        : 'Nenhum switch teve a tabela de MACs lida (o switch precisa responder a BRIDGE-MIB/Q-BRIDGE-MIB)'
+    }
+  ]
+})
+
 const porId = computed(() => new Map((t.value?.nos ?? []).map((n) => [n.id, n])))
 const foraDoAr = computed(() => (t.value?.nos ?? []).filter((n) => n.estado?.estado === 0))
 
@@ -321,6 +395,33 @@ onBeforeUnmount(() => relogio && clearInterval(relogio))
 </script>
 
 <style scoped>
+.vazio {
+  padding: 14px 16px;
+  border-radius: 6px;
+  background: var(--el-fill-color-light);
+}
+.passos {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.passos li {
+  display: flex;
+  align-items: flex-start;
+  padding: 3px 0;
+  font-size: 13px;
+}
+.passos li .el-icon,
+.passos li svg {
+  flex: none;
+  margin-top: 2px;
+}
+.passos li.ok svg {
+  color: var(--el-color-success);
+}
+.passos li.falta svg {
+  color: var(--el-color-warning);
+}
 .legenda {
   display: inline-flex;
   align-items: center;

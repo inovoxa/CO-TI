@@ -5,6 +5,14 @@
         <Icon class="mr-5px" icon="ep:plus" /> Nova credencial
       </el-button>
     </template>
+    <el-alert
+      v-if="!credenciais.some((c) => c.ativo)"
+      :closable="false"
+      class="mb-8px"
+      show-icon
+      title="Sem credencial ativa, a varredura usa a comunidade padrão da rede (v2c public). Cadastre uma credencial para usar outra."
+      type="info"
+    />
     <el-table :data="credenciais" size="small">
       <el-table-column label="Ordem" prop="ordem" width="70" />
       <el-table-column label="Nome" min-width="160" prop="nome" />
