@@ -173,12 +173,15 @@ public class SnmpService {
      * Sem nenhuma credencial cadastrada, a varredura usa a comunidade padrão da rede (v2c "public"), para os switches do
      * Kuma e da descoberta serem lidos sem passo extra. Cadastrar uma credencial na tela substitui esta.
      */
-    static final SnmpCredencialDO PADRAO = SnmpCredencialDO.builder().nome("public (padrão)").versao("v2c").porta(161).ordem(0)
+    static final SnmpCredencialDO PADRAO = SnmpCredencialDO.builder().nome("public v2c (padrão)").versao("v2c").porta(161).ordem(0)
+            .ativo(true).build();
+    /** Switch antigo que só fala SNMP v1 */
+    static final SnmpCredencialDO PADRAO_V1 = SnmpCredencialDO.builder().nome("public v1 (padrão)").versao("v1").porta(161).ordem(1)
             .ativo(true).build();
 
     private SnmpCliente.Credencial decifrar(SnmpCredencialDO c) {
-        if (c == PADRAO) {
-            return new SnmpCliente.Credencial("v2c", "public", null, null, null, null, null, null, 161);
+        if (c == PADRAO || c == PADRAO_V1) {
+            return new SnmpCliente.Credencial(c.getVersao(), "public", null, null, null, null, null, null, 161);
         }
         return new SnmpCliente.Credencial(c.getVersao(),
                 c.getComunidadeCifrada() == null ? null : cifradorSegredos.decifrar(c.getComunidadeCifrada(), CONTEXTO),
@@ -278,7 +281,7 @@ public class SnmpService {
     private List<SnmpCredencialDO> ativas() {
         List<SnmpCredencialDO> l = cmdbSnmpCredencialMapper.selectList(new LambdaQueryWrapperX<SnmpCredencialDO>()
                 .eq(SnmpCredencialDO::getAtivo, true).orderByAsc(SnmpCredencialDO::getOrdem).orderByAsc(SnmpCredencialDO::getId));
-        return l.isEmpty() ? List.of(PADRAO) : l;
+        return l.isEmpty() ? List.of(PADRAO, PADRAO_V1) : l;
     }
 
     /**
@@ -375,8 +378,12 @@ public class SnmpService {
             if (ativoId != null && ("rede".equals(r.resumo().tipo()) || doKuma)) {
                 portas(cliente, ip, decifrar(usada), dados, ativoId);
             }
-        } else if (erro == null) {
-            erro = "sem resposta (nenhuma credencial funcionou)";
+        } else {
+            // em SNMP, comunidade errada, versão errada e bloqueio de rede dão o mesmo silêncio: diz o que foi tentado
+            String tentadas = ordem.stream().map(c -> c.getNome() + (c.getPorta() == null || c.getPorta() == 161 ? "" : " porta " + c.getPorta()))
+                    .collect(Collectors.joining(", "));
+            erro = "sem resposta em " + inventarioProperties.getSnmpTempoLimiteMs() + " ms com " + tentadas
+                    + (erro == null ? "" : " (" + erro + ")");
         }
         if (dados == null && !registrarSemResposta && alvo == null) {
             res.setErro(erro);

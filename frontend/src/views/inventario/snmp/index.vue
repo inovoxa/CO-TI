@@ -10,7 +10,7 @@
       :closable="false"
       class="mb-8px"
       show-icon
-      title="Sem credencial ativa, a varredura usa a comunidade padrão da rede (v2c public). Cadastre uma credencial para usar outra."
+      title="Sem credencial ativa, a varredura usa a comunidade padrão da rede (public, em v2c e depois v1). Cadastre uma credencial para usar outra."
       type="info"
     />
     <el-table :data="credenciais" size="small">
