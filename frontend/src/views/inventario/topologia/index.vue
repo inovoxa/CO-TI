@@ -73,80 +73,13 @@
           :image-size="80"
           description="Nenhum equipamento desta unidade aparece nas portas dos switches lidos pelo SNMP"
         />
-        <template v-else>
-          <div class="mb-6px flex flex-wrap items-center gap-8px">
-            <el-button-group>
-              <el-button
-                size="small"
-                title="Diminuir (Ctrl + roda do mouse)"
-                @click="zoom(1 / 1.25)"
-              >
-                <Icon icon="ep:zoom-out" />
-              </el-button>
-              <el-button size="small" title="Voltar ao tamanho normal" @click="centralizar"
-                >{{ Math.round(escala * 100) }}%</el-button
-              >
-              <el-button size="small" title="Aumentar (Ctrl + roda do mouse)" @click="zoom(1.25)">
-                <Icon icon="ep:zoom-in" />
-              </el-button>
-            </el-button-group>
-            <el-button size="small" @click="centralizar">
-              <Icon class="mr-4px" icon="ep:aim" />Centralizar
-            </el-button>
-            <el-button size="small" @click="expandirTudo">
-              <Icon class="mr-4px" icon="ep:expand" />Expandir tudo
-            </el-button>
-            <el-button size="small" @click="recolherTudo">
-              <Icon class="mr-4px" icon="ep:fold" />Recolher switches
-            </el-button>
-            <el-checkbox v-model="soProblemas" size="small">Só problemas</el-checkbox>
-            <div class="flex-1"></div>
-            <el-select
-              v-model="achado"
-              class="!w-300px"
-              clearable
-              default-first-option
-              filterable
-              placeholder="Localizar equipamento, IP ou MAC"
-              size="small"
-              @change="localizar"
-            >
-              <template #prefix><Icon icon="ep:search" /></template>
-              <el-option
-                v-for="o in opcoesLocalizar"
-                :key="o.valor"
-                :label="o.rotulo"
-                :value="o.valor"
-              />
-            </el-select>
-          </div>
-          <div class="mb-4px text-12px text-[var(--el-text-color-secondary)]">
-            Arraste para mover · Ctrl + roda do mouse para zoom · no ícone de um switch, recolhe ou
-            expande o que está atrás dele; no nome, abre a ficha · num grupo, abre um por um.
-          </div>
-          <el-empty
-            v-if="soProblemas && !temProblemas"
-            :image-size="60"
-            description="Nada fora do ar, pendente ou desconhecido nesta unidade"
-          />
-          <div
-            v-else
-            ref="quadro"
-            :class="{ arrastando: arraste.ativo }"
-            class="quadro"
-            @pointerdown="iniciarArraste"
-            @wheel="rodaDoMouse"
-          >
-            <Echart
-              ref="grafico"
-              :height="altura"
-              :options="opcoes"
-              :width="largura"
-              not-merge
-              @click="clicar"
-            />
-          </div>
-        </template>
+        <DesenhoTopologia
+          v-else
+          :key="t.deptId"
+          :topologia="t"
+          @abrir="(id: number) => fichaRef?.abrir(id)"
+          @recarregar="carregar(true)"
+        />
       </template>
     </div>
   </ContentWrap>
@@ -247,18 +180,16 @@
 </template>
 
 <script lang="ts" setup>
-import type { EChartsOption } from 'echarts'
 import * as Inv from '@/api/inventario'
 import { TIPOS_ATIVO } from '@/api/inventario'
 import download from '@/utils/download'
-import { useAppStore } from '@/store/modules/app'
 import FichaAtivo from '../ativo/FichaAtivo.vue'
+import DesenhoTopologia from './DesenhoTopologia.vue'
 
 defineOptions({ name: 'InventarioTopologia' })
 
 const route = useRoute()
 const router = useRouter()
-const appStore = useAppStore()
 
 // cores de status (paleta validada): o estado vai sempre junto em texto, nunca só na cor
 const COR = {
@@ -275,17 +206,6 @@ const LEGENDA = [
   { rotulo: 'Manutenção', cor: COR.manutencao, borda: COR.manutencao },
   { rotulo: 'Sem monitor', cor: 'transparent', borda: COR.sem }
 ]
-/** Tipos que viram grupo quando há mais de LIMITE_GRUPO no mesmo switch */
-const AGRUPAVEIS: Record<string, [string, string]> = {
-  desktop: ['computador', 'computadores'],
-  notebook: ['notebook', 'notebooks'],
-  impressora: ['impressora', 'impressoras'],
-  telefone: ['telefone', 'telefones'],
-  monitor: ['monitor', 'monitores'],
-  outro: ['outro', 'outros']
-}
-const LIMITE_GRUPO = 3
-const ALTURA_LINHA = 30
 
 const unidades = ref<Inv.UnidadeAtivo[]>([])
 const deptId = ref<number>()
@@ -295,20 +215,7 @@ const exportando = ref(false)
 const horaCarga = ref('')
 const aba = ref('equipamentos')
 const filtro = ref('')
-/** Grupos abertos (chave: pai + tipo), mantidos entre as atualizações */
-const abertos = reactive(new Set<string>())
 const fichaRef = ref<InstanceType<typeof FichaAtivo>>()
-/** Switches recolhidos (id do ativo): o que está atrás deles some até expandir */
-const recolhidos = reactive(new Set<number>())
-const soProblemas = ref(false)
-const achado = ref<string>()
-/** Zoom: tudo (espaçamento, ícones e letras) cresce junto */
-const escala = ref(1)
-const ESCALA_MIN = 0.4
-const ESCALA_MAX = 2.5
-const quadro = ref<HTMLElement>()
-const grafico = ref<{ instancia: () => any }>()
-const larguraBase = ref(0)
 
 const icone = (tipo: string) => TIPOS_ATIVO.find((x) => x.valor === tipo)?.icone ?? 'ep:box'
 const quando = (d?: string) =>
@@ -335,500 +242,8 @@ const tipoTag = (estado?: number, sem = false) =>
         : estado === 2
           ? 'warning'
           : 'info'
-const corEstado = (e?: Inv.EstadoTopologia) =>
-  !e || e.estado === undefined || e.estado === null
-    ? undefined
-    : [COR.fora, COR.noAr, COR.pendente, COR.manutencao][e.estado]
-
-const problema = (n: Inv.NoTopologia) => n.estado?.estado === 0 || n.estado?.estado === 2
-const temProblemas = computed(
-  () => !!t.value && (t.value.nos.some(problema) || t.value.desconhecidos.length > 0)
-)
 const porId = computed(() => new Map((t.value?.nos ?? []).map((n) => [n.id, n])))
 const foraDoAr = computed(() => (t.value?.nos ?? []).filter((n) => n.estado?.estado === 0))
-
-// ---------------------------------------------------------------- árvore
-interface NoArvore {
-  name: string
-  value?: number
-  ativoId?: number
-  grupo?: string
-  /** Chave para localizar: a:<id do ativo> ou d:<switch>:<mac> */
-  busca?: string
-  /** Switch com coisas atrás: o ícone recolhe ou expande */
-  recolhivel?: boolean
-  children?: NoArvore[]
-  itemStyle?: Record<string, any>
-  label?: Record<string, any>
-  symbol?: string
-  symbolSize?: number | number[]
-  tooltipTexto?: string
-}
-
-const simbolo = (tipo: string) =>
-  tipo === 'rede' ? 'roundRect' : tipo === 'servidor' || tipo === 'virtual' ? 'rect' : 'circle'
-
-const noDoAtivo = (n: Inv.NoTopologia, filhos: NoArvore[]): NoArvore => {
-  const cor = corEstado(n.estado)
-  const estado = n.estado ? ` · ${textoEstado(n.estado).toLowerCase()}` : ''
-  return {
-    name: n.nome,
-    ativoId: n.id,
-    busca: `a:${n.id}`,
-    symbol: simbolo(n.tipo),
-    symbolSize: (n.tipo === 'rede' ? 14 : 10) * escala.value,
-    itemStyle: cor
-      ? { color: cor, borderColor: cor }
-      : { color: 'transparent', borderColor: COR.sem, borderWidth: 2 },
-    label: {
-      formatter: `{nome|${r(n.nome)}}${n.porta ? `{porta|  ${r(n.porta)}}` : ''}${
-        n.estado && n.estado.estado !== 1 ? `{estado|${estado}}` : ''
-      }${n.foraDaUnidade ? '{porta|  (outra unidade)}' : ''}`
-    },
-    tooltipTexto: [
-      `<b>${esc(n.nome)}</b>`,
-      [TIPOS_ATIVO.find((x) => x.valor === n.tipo)?.rotulo, n.ip].filter(Boolean).join(' · '),
-      n.usuario ? `Usuário: ${esc(n.usuario)}` : '',
-      n.porta ? `Porta no equipamento acima: ${esc(n.porta)}` : '',
-      `Estado: ${textoEstado(n.estado)}${n.estado?.origem ? ` (${esc(n.estado.origem)})` : ''}`,
-      n.foraDaUnidade ? 'De outra unidade: está no caminho até esta' : ''
-    ]
-      .filter(Boolean)
-      .join('<br>'),
-    children: filhos
-  }
-}
-
-const noGrupo = (
-  chave: string,
-  rotulo: string,
-  filhos: NoArvore[],
-  cor: string,
-  tracejado = false
-): NoArvore => {
-  const aberto = abertos.has(chave)
-  return {
-    name: rotulo,
-    grupo: chave,
-    symbol: 'diamond',
-    symbolSize: 12 * escala.value,
-    itemStyle: tracejado
-      ? { color: 'transparent', borderColor: COR.sem, borderWidth: 2, borderType: 'dashed' }
-      : { color: cor, borderColor: cor },
-    label: {
-      formatter: `{grupo|${r(rotulo)}}{porta|  ${aberto ? '▾ fechar' : '▸ abrir'}}`,
-      // aberto ele vira galho: embaixo do ícone, para não encostar no nome do switch ao lado
-      ...(aberto ? { position: 'bottom', distance: 8 * escala.value } : {})
-    },
-    tooltipTexto: aberto ? 'Clique para fechar o grupo' : 'Clique para ver um por um',
-    children: aberto ? filhos : []
-  }
-}
-
-/** Monta a árvore: um topo (o link da unidade), switches como galhos e grupos para os muitos iguais */
-const arvore = computed<NoArvore | undefined>(() => {
-  const d = t.value
-  if (!d?.nos.length) return undefined
-  const filhosDe = new Map<number | undefined, Inv.NoTopologia[]>()
-  for (const n of d.nos) {
-    const pai = n.paiId && porId.value.has(n.paiId) ? n.paiId : undefined
-    if (!filhosDe.has(pai)) filhosDe.set(pai, [])
-    filhosDe.get(pai)!.push(n)
-  }
-  const desconhecidosDe = new Map<number, Inv.DesconhecidoTopologia[]>()
-  for (const x of d.desconhecidos) {
-    if (!desconhecidosDe.has(x.switchId)) desconhecidosDe.set(x.switchId, [])
-    desconhecidosDe.get(x.switchId)!.push(x)
-  }
-
-  // "só problemas": fica o que está fora do ar ou pendente, o que tem desconhecido atrás e o caminho até eles
-  const mantido = new Map<number, boolean>()
-  const manter = (n: Inv.NoTopologia, vistos = new Set<number>()): boolean => {
-    if (mantido.has(n.id)) return mantido.get(n.id)!
-    vistos.add(n.id)
-    const r =
-      problema(n) ||
-      desconhecidosDe.has(n.id) ||
-      (filhosDe.get(n.id) ?? []).some((f) => !vistos.has(f.id) && manter(f, vistos))
-    mantido.set(n.id, r)
-    return r
-  }
-  const filtrar = (l: Inv.NoTopologia[]) => (soProblemas.value ? l.filter((f) => manter(f)) : l)
-  const contarAtras = (id: number, vistos = new Set<number>()): number => {
-    vistos.add(id)
-    return (
-      (desconhecidosDe.get(id)?.length ?? 0) +
-      (filhosDe.get(id) ?? [])
-        .filter((f) => !vistos.has(f.id))
-        .reduce((s, f) => s + 1 + contarAtras(f.id, vistos), 0)
-    )
-  }
-
-  const montar = (n: Inv.NoTopologia, vistos: Set<number>): NoArvore => {
-    vistos.add(n.id)
-    const filhos = filtrar((filhosDe.get(n.id) ?? []).filter((f) => !vistos.has(f.id)))
-    if (filhos.length || desconhecidosDe.has(n.id)) {
-      if (recolhidos.has(n.id)) {
-        const no = noDoAtivo(n, [])
-        const qtd = contarAtras(n.id)
-        no.recolhivel = true
-        no.label!.formatter += `{porta|  ▸ ${qtd} atrás}`
-        // sem filhos ele vira "folha" para o ECharts: o rótulo fica acima, como nos outros switches
-        Object.assign(no.label!, { position: 'top', distance: 8 * escala.value })
-        no.tooltipTexto += '<br><i>Clique no ícone para expandir; no nome, para abrir a ficha</i>'
-        return no
-      }
-    }
-    const comFilhos = filhos.filter(
-      (f) => (filhosDe.get(f.id) ?? []).length || desconhecidosDe.has(f.id)
-    )
-    const folhas = filhos.filter((f) => !comFilhos.includes(f))
-    const galhos: NoArvore[] = []
-    // primeiro o que tem coisa atrás (switches), depois as folhas, agrupadas por tipo quando são muitas
-    for (const f of comFilhos) galhos.push(montar(f, vistos))
-    const porTipo = new Map<string, Inv.NoTopologia[]>()
-    for (const f of folhas) {
-      const k = AGRUPAVEIS[f.tipo] ? f.tipo : `_${f.id}`
-      if (!porTipo.has(k)) porTipo.set(k, [])
-      porTipo.get(k)!.push(f)
-    }
-    for (const [tipo, lista] of porTipo) {
-      if (lista.length > LIMITE_GRUPO && AGRUPAVEIS[tipo]) {
-        const algumFora = lista.some((x) => x.estado?.estado === 0)
-        const [, varios] = AGRUPAVEIS[tipo]
-        const rotulo = `${lista.length} ${varios}${algumFora ? ' · algum fora do ar' : ''}`
-        galhos.push(
-          noGrupo(
-            `${n.id}:${tipo}`,
-            rotulo,
-            lista.map((x) => noDoAtivo(x, [])),
-            algumFora ? COR.fora : COR.sem
-          )
-        )
-      } else {
-        lista.forEach((x) => galhos.push(noDoAtivo(x, [])))
-      }
-    }
-    const desc = desconhecidosDe.get(n.id)
-    if (desc?.length) {
-      galhos.push(
-        noGrupo(
-          `${n.id}:desconhecidos`,
-          `${desc.length} ${desc.length === 1 ? 'desconhecido' : 'desconhecidos'}`,
-          desc.map((x) => ({
-            name: x.mac,
-            busca: `d:${x.switchId}:${x.mac}`,
-            symbol: 'circle',
-            symbolSize: 8 * escala.value,
-            itemStyle: {
-              color: 'transparent',
-              borderColor: COR.sem,
-              borderWidth: 2,
-              borderType: 'dashed'
-            },
-            label: {
-              formatter: `{nome|${r(x.nome || x.ip || x.mac)}}{porta|  ${r(x.porta ?? '')}${
-                x.aleatorio ? ' · MAC aleatório' : ''
-              }}`
-            },
-            tooltipTexto: [
-              `<b>Não está no inventário</b>`,
-              `MAC ${x.mac}${x.aleatorio ? ' (aleatório: Wi-Fi ou máquina virtual)' : ''}`,
-              x.ip ? `IP ${esc(x.ip)}` : '',
-              x.nome ? `Nome: ${esc(x.nome)}` : '',
-              x.fabricante ? `Fabricante: ${esc(x.fabricante)}` : '',
-              `Porta ${esc(x.porta ?? '—')} de ${esc(x.switchNome ?? '')}`
-            ]
-              .filter(Boolean)
-              .join('<br>')
-          })),
-          COR.sem,
-          true
-        )
-      )
-    }
-    const no = noDoAtivo(n, galhos)
-    if (galhos.length) {
-      no.recolhivel = true
-      no.tooltipTexto += '<br><i>Clique no ícone para recolher; no nome, para abrir a ficha</i>'
-    }
-    return no
-  }
-
-  const vistos = new Set<number>()
-  const topos = filtrar(filhosDe.get(undefined) ?? []).map((n) => montar(n, vistos))
-  const link = d.link
-  const corLink = corEstado(link)
-  return {
-    name: link?.origem ?? d.unidade ?? 'Unidade',
-    symbol: 'pin',
-    symbolSize: 22 * escala.value,
-    itemStyle: corLink ? { color: corLink } : { color: COR.sem },
-    label: {
-      formatter: `{grupo|${r(link ? rotuloLink(link.origem ?? '') : (d.unidade ?? 'Unidade'))}}${
-        link && link.estado !== 1 ? `{estado| · ${textoEstado(link).toLowerCase()}}` : ''
-      }`
-    },
-    tooltipTexto: link
-      ? `<b>Link principal</b><br>${esc(link.origem ?? '')}<br>Estado: ${textoEstado(link)}`
-      : `<b>${esc(d.unidade ?? '')}</b><br>Sem link principal em Monitoramento → Unidades`,
-    children: topos
-  }
-})
-
-const contarFolhas = (n?: NoArvore): number =>
-  !n ? 0 : !n.children?.length ? 1 : n.children.reduce((s, c) => s + contarFolhas(c), 0)
-const altura = computed(
-  () =>
-    `${Math.round(Math.max(360, contarFolhas(arvore.value) * ALTURA_LINHA + 60) * escala.value)}px`
-)
-const largura = computed(() =>
-  escala.value === 1 || !larguraBase.value
-    ? '100%'
-    : `${Math.round(larguraBase.value * escala.value)}px`
-)
-
-const opcoes = computed<EChartsOption>(() => {
-  const texto = appStore.getIsDark ? '#e5eaf3' : '#303133'
-  const secundario = appStore.getIsDark ? '#a3a6ad' : '#909399'
-  const e = escala.value
-  const rich = {
-    nome: { color: texto, fontSize: 12 * e },
-    grupo: { color: texto, fontSize: 12 * e, fontWeight: 'bold' },
-    porta: { color: secundario, fontSize: 11 * e },
-    estado: { color: COR.fora, fontSize: 11 * e, fontWeight: 'bold' }
-  }
-  return {
-    tooltip: {
-      trigger: 'item',
-      confine: true,
-      formatter: (p: any) => p.data?.tooltipTexto ?? esc(p.name)
-    },
-    series: [
-      {
-        type: 'tree',
-        data: arvore.value ? [arvore.value as any] : [],
-        orient: 'LR',
-        top: 20,
-        bottom: 20,
-        // o rótulo do topo fica centrado acima dele: espaço para o nome do link
-        left: 160 * e,
-        // a última coluna tem o rótulo à direita do nó: espaço para o nome, a porta e o estado
-        right: 300 * e,
-        roam: false,
-        expandAndCollapse: false,
-        initialTreeDepth: -1,
-        animationDuration: 300,
-        lineStyle: { color: secundario, width: 1, curveness: 0.4 },
-        // galhos (switches, link): rótulo acima do nó, para não ficar em cima das linhas
-        label: {
-          position: 'top',
-          distance: 8 * e,
-          color: texto,
-          rich
-        },
-        // folhas: rótulo à direita, onde não há linha
-        leaves: {
-          label: { position: 'right', verticalAlign: 'middle', distance: 6 * e, color: texto, rich }
-        },
-        emphasis: { focus: 'ancestor' }
-      } as any
-    ]
-  }
-})
-
-const clicar = (p: any) => {
-  const d = p?.data as NoArvore | undefined
-  if (!d || arraste.acabou) return
-  // no ícone de um switch recolhe ou expande; no nome (o texto do rótulo) abre a ficha
-  const noTexto = p.event?.target?.type === 'text'
-  if (d.recolhivel && d.ativoId && !noTexto) {
-    if (recolhidos.has(d.ativoId)) recolhidos.delete(d.ativoId)
-    else recolhidos.add(d.ativoId)
-  } else if (d.grupo) {
-    if (abertos.has(d.grupo)) abertos.delete(d.grupo)
-    else abertos.add(d.grupo)
-  } else if (d.ativoId) {
-    fichaRef.value?.abrir(d.ativoId)
-  }
-}
-
-// ---------------------------------------------------------------- zoom, arraste, localizar
-const medirBase = () => {
-  if (quadro.value && escala.value === 1) larguraBase.value = quadro.value.clientWidth
-}
-/** Zoom mantendo parado o ponto (px dentro do quadro); sem ponto, o centro do que está à vista */
-const zoom = async (fator: number, ponto?: { x: number; y: number }) => {
-  const q = quadro.value
-  medirBase()
-  const antes = escala.value
-  const depois = Math.min(ESCALA_MAX, Math.max(ESCALA_MIN, +(antes * fator).toFixed(3)))
-  if (depois === antes) return
-  const px = ponto?.x ?? (q ? q.clientWidth / 2 : 0)
-  const py = ponto?.y ?? (q ? q.clientHeight / 2 : 0)
-  const cx = (q?.scrollLeft ?? 0) + px
-  const cy = (q?.scrollTop ?? 0) + py
-  escala.value = Math.abs(depois - 1) < 0.01 ? 1 : depois
-  await nextTick()
-  if (q) {
-    const k = escala.value / antes
-    q.scrollLeft = cx * k - px
-    q.scrollTop = cy * k - py
-  }
-}
-const centralizar = async () => {
-  escala.value = 1
-  await nextTick()
-  quadro.value?.scrollTo({ left: 0, top: 0 })
-}
-const rodaDoMouse = (ev: WheelEvent) => {
-  if (!ev.ctrlKey && !ev.metaKey) return
-  ev.preventDefault()
-  const r = quadro.value!.getBoundingClientRect()
-  zoom(ev.deltaY < 0 ? 1.15 : 1 / 1.15, { x: ev.clientX - r.left, y: ev.clientY - r.top })
-}
-
-/** Arrastar o desenho com o botão esquerdo; um arraste não conta como clique */
-const arraste = reactive({ ativo: false, acabou: false, x: 0, y: 0, sl: 0, st: 0 })
-const moverArraste = (ev: PointerEvent) => {
-  const q = quadro.value
-  if (!q) return
-  const dx = ev.clientX - arraste.x
-  const dy = ev.clientY - arraste.y
-  if (!arraste.ativo && Math.hypot(dx, dy) < 5) return
-  arraste.ativo = true
-  q.scrollLeft = arraste.sl - dx
-  q.scrollTop = arraste.st - dy
-}
-const soltarArraste = () => {
-  window.removeEventListener('pointermove', moverArraste)
-  window.removeEventListener('pointerup', soltarArraste)
-  if (arraste.ativo) {
-    arraste.acabou = true
-    setTimeout(() => (arraste.acabou = false), 0)
-  }
-  arraste.ativo = false
-}
-const iniciarArraste = (ev: PointerEvent) => {
-  if (ev.button !== 0 || !quadro.value) return
-  Object.assign(arraste, {
-    ativo: false,
-    x: ev.clientX,
-    y: ev.clientY,
-    sl: quadro.value.scrollLeft,
-    st: quadro.value.scrollTop
-  })
-  window.addEventListener('pointermove', moverArraste)
-  window.addEventListener('pointerup', soltarArraste)
-}
-
-/** Chaves de todos os grupos, para "Expandir tudo" */
-const chavesGrupos = () => {
-  const l: string[] = []
-  const andar = (n?: NoArvore) => {
-    if (!n) return
-    if (n.grupo) l.push(n.grupo)
-    n.children?.forEach(andar)
-  }
-  // a árvore com os grupos fechados não tem os filhos deles, mas grupo não tem grupo dentro
-  andar(arvore.value)
-  return l
-}
-const expandirTudo = () => {
-  recolhidos.clear()
-  chavesGrupos().forEach((k) => abertos.add(k))
-}
-/** Recolhe os switches do segundo nível para baixo (o topo fica aberto, para ver os andares) */
-const recolherTudo = () => {
-  abertos.clear()
-  recolhidos.clear()
-  const nivel = new Map<number, number>()
-  const d = t.value
-  if (!d) return
-  const nivelDe = (n: Inv.NoTopologia, vistos = new Set<number>()): number => {
-    if (nivel.has(n.id)) return nivel.get(n.id)!
-    vistos.add(n.id)
-    const pai = n.paiId ? porId.value.get(n.paiId) : undefined
-    const v = pai && !vistos.has(pai.id) ? nivelDe(pai, vistos) + 1 : 1
-    nivel.set(n.id, v)
-    return v
-  }
-  const temAtras = new Set<number>([
-    ...d.nos.filter((n) => n.paiId).map((n) => n.paiId!),
-    ...d.desconhecidos.map((x) => x.switchId)
-  ])
-  const candidatos = d.nos.filter((n) => temAtras.has(n.id))
-  const fundo = candidatos.filter((n) => nivelDe(n) >= 2)
-  ;(fundo.length ? fundo : candidatos).forEach((n) => recolhidos.add(n.id))
-}
-
-const opcoesLocalizar = computed(() => [
-  ...(t.value?.nos ?? []).map((n) => ({
-    valor: `a:${n.id}`,
-    rotulo: [n.nome, n.ip, n.usuario].filter(Boolean).join(' · ')
-  })),
-  ...(t.value?.desconhecidos ?? []).map((x) => ({
-    valor: `d:${x.switchId}:${x.mac}`,
-    rotulo: [x.mac, x.ip, x.nome, '(desconhecido)'].filter(Boolean).join(' · ')
-  }))
-])
-/** Abre o caminho até o item (switches recolhidos e grupo), centraliza nele e o destaca */
-const localizar = async (valor?: string) => {
-  const inst = grafico.value?.instancia()
-  inst?.dispatchAction({ type: 'downplay', seriesIndex: 0 })
-  inst?.dispatchAction({ type: 'hideTip' })
-  if (!valor || !t.value) return
-  // a:<id> ou d:<switch>:<mac> (o MAC também tem dois-pontos: só os dois primeiros pedaços importam)
-  const [tipo, a] = valor.split(':')
-  const switchId = tipo === 'd' ? Number(a) : porId.value.get(Number(a))?.paiId
-  const alvo = tipo === 'a' ? porId.value.get(Number(a)) : undefined
-  if (
-    soProblemas.value &&
-    alvo &&
-    !problema(alvo) &&
-    !t.value.desconhecidos.some((x) => x.switchId === alvo.id)
-  )
-    soProblemas.value = false
-  if (tipo === 'd') abertos.add(`${a}:desconhecidos`)
-  else if (alvo && switchId) abertos.add(`${switchId}:${alvo.tipo}`)
-  if (tipo === 'a') recolhidos.delete(Number(a))
-  for (let id = switchId, n = 0; id && n < 50; id = porId.value.get(id)?.paiId, n++) {
-    recolhidos.delete(id)
-  }
-  // espera o desenho novo (a animação da árvore leva 300 ms)
-  await nextTick()
-  setTimeout(() => {
-    const i2 = grafico.value?.instancia()
-    const dados = i2?.getModel?.().getSeriesByIndex(0)?.getData()
-    if (!dados || !quadro.value) return
-    for (let i = 0; i < dados.count(); i++) {
-      if ((dados.getRawDataItem(i) as NoArvore)?.busca !== valor) continue
-      const el = dados.getItemGraphicEl(i)
-      const [x, y] = el?.transformCoordToGlobal ? el.transformCoordToGlobal(0, 0) : [0, 0]
-      const q = quadro.value
-      q.scrollTo({
-        left: x - q.clientWidth / 2,
-        top: y - q.clientHeight / 2,
-        behavior: 'smooth'
-      })
-      // a página também rola até o desenho, quando ele está fora da vista
-      q.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
-      i2.dispatchAction({ type: 'highlight', seriesIndex: 0, dataIndex: i })
-      i2.dispatchAction({ type: 'showTip', seriesIndex: 0, dataIndex: i })
-      return
-    }
-  }, 400)
-}
-
-/** Nome do link no topo: sem repetir "Link" quando o monitor já se chama assim */
-const rotuloLink = (nome: string) => (/^link(\s|$)/i.test(nome) ? nome : `Link: ${nome}`)
-/** Texto dentro do rótulo rico do ECharts: chaves e barra quebrariam a marcação */
-const r = (s: string) => s.replace(/[{}|]/g, ' ')
-const esc = (s: string) =>
-  s.replace(
-    /[&<>"']/g,
-    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!
-  )
 
 // ---------------------------------------------------------------- tabela
 const nosFiltrados = computed(() => {
@@ -872,11 +287,6 @@ const carregar = async (silencioso = false) => {
 }
 const trocarUnidade = () => {
   t.value = undefined
-  abertos.clear()
-  recolhidos.clear()
-  achado.value = undefined
-  soProblemas.value = false
-  escala.value = 1
   filtro.value = ''
   router.replace({ query: { ...route.query, deptId: deptId.value } })
   carregar()
@@ -907,32 +317,10 @@ onMounted(async () => {
     if (!document.hidden && deptId.value) carregar(true)
   }, 60_000)
 })
-let observador: ResizeObserver | undefined
-watch(quadro, (q) => {
-  observador?.disconnect()
-  if (q && typeof ResizeObserver !== 'undefined') {
-    observador = new ResizeObserver(medirBase)
-    observador.observe(q)
-  }
-})
-onBeforeUnmount(() => {
-  relogio && clearInterval(relogio)
-  observador?.disconnect()
-  soltarArraste()
-})
+onBeforeUnmount(() => relogio && clearInterval(relogio))
 </script>
 
 <style scoped>
-.quadro {
-  max-height: 75vh;
-  overflow: auto;
-  cursor: grab;
-  user-select: none;
-  touch-action: none;
-}
-.quadro.arrastando {
-  cursor: grabbing;
-}
 .legenda {
   display: inline-flex;
   align-items: center;

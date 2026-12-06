@@ -8,8 +8,7 @@ import {
   MapChart,
   PictorialBarChart,
   PieChart,
-  RadarChart,
-  TreeChart
+  RadarChart
 } from 'echarts/charts'
 
 import {
@@ -46,8 +45,7 @@ echarts.use([
   PictorialBarChart,
   RadarChart,
   GaugeChart,
-  FunnelChart,
-  TreeChart
+  FunnelChart
 ])
 
 export default echarts

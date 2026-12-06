@@ -332,11 +332,35 @@ export interface Topologia {
   desconhecidos: DesconhecidoTopologia[]
   semDados: boolean
   atualizadoEm?: string
+  /** Posições arrumadas à mão; quem não está aqui entra na arrumação automática */
+  posicoes: PosicaoTopologia[]
+}
+/** chave: link | a:<id do ativo> | g:<id do switch>:<tipo> | d:<id do switch>:<MAC> */
+export interface PosicaoTopologia {
+  chave: string
+  x: number
+  y: number
 }
 export const getTopologia = (deptId: number): Promise<Topologia> =>
   request.get({ url: '/inventario/topologia/unidade', params: { deptId } })
 export const exportarTopologia = (deptId: number): Promise<Blob> =>
   request.download({ url: '/inventario/topologia/exportar', params: { deptId } })
+export const salvarPosicoesTopologia = (deptId: number, posicoes: PosicaoTopologia[]) =>
+  request.put({ url: '/inventario/topologia/posicoes', data: { deptId, posicoes } })
+export const reorganizarTopologia = (deptId: number): Promise<number> =>
+  request.delete({ url: '/inventario/topologia/posicoes', params: { deptId } })
+export const exportarPosicoesTopologia = (deptId: number): Promise<Blob> =>
+  request.download({ url: '/inventario/topologia/posicoes/exportar', params: { deptId } })
+export const analisarPosicoesTopologia = (deptId: number, arquivo: File) =>
+  enviarPlanilha<ImportacaoPrevia>(
+    `/inventario/topologia/posicoes/importar/analisar?deptId=${deptId}`,
+    { arquivo }
+  )
+export const importarPosicoesTopologia = (deptId: number, arquivo: File, removerIds: number[]) =>
+  enviarPlanilha<ImportacaoResultado>(`/inventario/topologia/posicoes/importar?deptId=${deptId}`, {
+    arquivo,
+    removerIds: removerIds.join(',')
+  })
 export const getHistorico = (params: { id: number; pageNo: number; pageSize: number }) =>
   request.get({ url: '/inventario/ativo/historico', params })
 export const getAtivosDoUsuario = (usuarioId: number): Promise<Ativo[]> =>

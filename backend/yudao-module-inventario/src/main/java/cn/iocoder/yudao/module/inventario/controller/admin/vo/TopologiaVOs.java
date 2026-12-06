@@ -1,6 +1,12 @@
 package cn.iocoder.yudao.module.inventario.controller.admin.vo;
 
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
+import lombok.AllArgsConstructor;
 import lombok.Data;
+import lombok.NoArgsConstructor;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -21,6 +27,32 @@ public class TopologiaVOs {
         private Boolean semDados;
         /** Leitura mais recente das portas entre os equipamentos da árvore */
         private LocalDateTime atualizadoEm;
+        /** Posições arrumadas à mão no desenho; quem não está aqui entra na arrumação automática */
+        private List<Posicao> posicoes = new ArrayList<>();
+    }
+
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class Posicao {
+        /** link | a:<id do ativo> | g:<id do switch>:<tipo> | d:<id do switch>:<MAC> */
+        @NotBlank
+        @Size(max = 160)
+        private String chave;
+        @NotNull
+        private Double x;
+        @NotNull
+        private Double y;
+    }
+
+    @Data
+    public static class SalvarPosicoes {
+        @NotNull
+        private Long deptId;
+        @NotNull
+        @Size(max = 5000)
+        @Valid
+        private List<Posicao> posicoes;
     }
 
     @Data

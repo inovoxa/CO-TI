@@ -485,9 +485,14 @@ depende (o switch dele, o de cima...).
   switch central de outra unidade que está no caminho aparece marcado. MACs numa porta de acesso que não são de nenhum
   ativo aparecem como **desconhecidos** (fora as portas com AP, por causa do Wi-Fi, e os marcados como ignorados em
   Inventário → Rede). A tabela embaixo tem os mesmos dados, e o Administrador exporta em planilha.
-  O desenho se arrasta com o mouse e tem zoom (botões ou Ctrl + roda do mouse). O ícone de um switch recolhe o que está
-  atrás dele; o nome abre a ficha. **Localizar** procura um equipamento, IP ou MAC: abre o caminho até ele, centraliza e
-  destaca. **Só problemas** deixa apenas o que está fora do ar, pendente ou desconhecido, com o caminho até o link.
+  O desenho é um canvas, como o do n8n: cada equipamento é um cartão que se **arrasta** (os de trás vão junto; com
+  Shift, só ele), com zoom (Ctrl + roda do mouse), minimapa e o fundo que se arrasta. A arrumação fica gravada por
+  unidade, a mesma para toda a equipe; quem nunca foi arrumado entra na arrumação automática, e **Reorganizar** volta
+  tudo para ela. Arrastar não muda as ligações, que continuam vindo do SNMP. Linhas vermelhas tracejadas mostram o que
+  está sem rede porque um equipamento acima parou. O botão do cartão de um switch recolhe o que está atrás dele;
+  **Localizar** procura um equipamento, IP ou MAC (abre o caminho, centraliza e destaca); **Só problemas** deixa apenas
+  o que está fora do ar, pendente ou desconhecido. O Administrador exporta e importa as posições em planilha, com
+  prévia do que entra, muda e volta para a arrumação automática.
 - **Limites:** máquina desligada continua ligada ao último lugar onde foi vista por até 7 dias. Atrás de um switch que
   não responde SNMP (porta com mais de 24 MACs), as máquinas não aparecem. Sem LLDP, os switches ficam sem o de cima.
 
