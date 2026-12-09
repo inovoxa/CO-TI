@@ -83,8 +83,7 @@ public class ChatService {
                 .eq(AdminUserDO::getStatus, CommonStatusEnum.ENABLE.getStatus()).ne(AdminUserDO::getId, userId)
                 .and(w -> w.apply("nickname ILIKE {0}", padrao).or().apply("username ILIKE {0}", padrao))
                 .orderByAsc(AdminUserDO::getNickname).last("LIMIT 20"));
-        Map<Long, DeptRespDTO> unidades = deptApi.getDeptMap(l.stream().map(AdminUserDO::getDeptId).filter(Objects::nonNull)
-                .collect(Collectors.toSet()));
+        Map<Long, String> unidades = unidades(l);
         Map<Long, Boolean> online = presencas(l.stream().map(AdminUserDO::getId).toList());
         // só o necessário para reconhecer a pessoa: e-mail e celular ficam de fora
         return l.stream().map(u -> {
@@ -92,8 +91,7 @@ public class ChatService {
             p.setId(u.getId());
             p.setNome(u.getNickname());
             p.setAvatar(u.getAvatar());
-            DeptRespDTO d = unidades.get(u.getDeptId());
-            p.setUnidade(d == null ? null : d.getName());
+            p.setUnidade(unidades.get(u.getId()));
             p.setOnline(Boolean.TRUE.equals(online.get(u.getId())));
             p.setInativo(Boolean.FALSE.equals(online.get(u.getId())));
             return p;
@@ -672,16 +670,27 @@ public class ChatService {
         return u == null ? "Alguém" : u.getNickname();
     }
 
-    /** Pessoa → nome da unidade (setor) em que está lotada, para saber de onde fala quem escreve */
+    /**
+     * Pessoa → unidade em que está lotada e a secretaria acima dela ("UBS Vila Xavier · Saúde"), para saber de onde
+     * fala quem escreve. Quem está lotado direto numa secretaria mostra só ela: o órgão (raiz) não entra no rótulo.
+     */
     private Map<Long, String> unidades(Collection<AdminUserDO> us) {
-        Map<Long, DeptRespDTO> deps = deptApi.getDeptMap(us.stream().map(AdminUserDO::getDeptId).filter(Objects::nonNull)
-                .collect(Collectors.toSet()));
+        Map<Long, DeptRespDTO> deps = new HashMap<>(deptApi.getDeptMap(us.stream().map(AdminUserDO::getDeptId)
+                .filter(Objects::nonNull).collect(Collectors.toSet())));
+        Set<Long> pais = deps.values().stream().map(DeptRespDTO::getParentId)
+                .filter(p -> p != null && p != 0 && !deps.containsKey(p)).collect(Collectors.toSet());
+        if (!pais.isEmpty()) {
+            deps.putAll(deptApi.getDeptMap(pais));
+        }
         Map<Long, String> r = new HashMap<>();
         us.forEach(u -> {
             DeptRespDTO d = u.getDeptId() == null ? null : deps.get(u.getDeptId());
-            if (d != null) {
-                r.put(u.getId(), d.getName());
+            if (d == null) {
+                return;
             }
+            DeptRespDTO pai = d.getParentId() == null ? null : deps.get(d.getParentId());
+            boolean paiEhSecretaria = pai != null && pai.getParentId() != null && pai.getParentId() != 0;
+            r.put(u.getId(), paiEhSecretaria ? d.getName() + " · " + pai.getName() : d.getName());
         });
         return r;
     }
