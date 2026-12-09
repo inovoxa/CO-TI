@@ -125,7 +125,7 @@ public final class ChatVOs {
         private String avatar;
         /** Na conversa direta, a outra pessoa */
         private Long outroId;
-        /** Na conversa direta: a unidade (setor) da outra pessoa */
+        /** Na conversa direta: a unidade (Unidades e endereços) da outra pessoa */
         private String unidade;
         private Boolean online;
         private Boolean inativo;
@@ -180,7 +180,7 @@ public final class ChatVOs {
         private Long seq;
         private Long remetenteId;
         private String remetente;
-        /** Unidade (setor) de quem escreveu */
+        /** Unidade (Unidades e endereços) de quem escreveu */
         private String unidade;
         private String avatar;
         private String tipo;

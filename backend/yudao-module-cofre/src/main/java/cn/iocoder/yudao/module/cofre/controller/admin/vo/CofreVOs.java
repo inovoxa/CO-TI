@@ -4,6 +4,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.ToString;
 
@@ -13,6 +14,14 @@ import java.util.List;
 public final class CofreVOs {
 
     private CofreVOs() {
+    }
+
+    /** Unidade de Unidades e endereços, identificada pelo departamento a que está ligada */
+    @Data
+    @AllArgsConstructor
+    public static class Unidade {
+        private Long id;
+        private String nome;
     }
 
     @Data

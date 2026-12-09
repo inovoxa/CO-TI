@@ -359,17 +359,15 @@
         <el-input v-model="formPasta.descricao" maxlength="500" />
       </el-form-item>
       <el-form-item label="Unidade">
-        <el-tree-select
+        <el-select
           v-model="formPasta.unidadeId"
-          :data="arvoreUnidades"
-          :props="defaultProps"
-          check-strictly
           class="w-full"
           clearable
           filterable
-          node-key="id"
           placeholder="Geral (sem unidade)"
-        />
+        >
+          <el-option v-for="u in listaUnidades" :key="u.id" :label="u.nome" :value="u.id" />
+        </el-select>
         <div class="nota"
           >Serve para filtrar. Quem vê as senhas continua sendo só quem é membro da pasta.</div
         >
@@ -433,8 +431,6 @@
 import UsuarioSelect from '@/components/UsuarioSelect/index.vue'
 import * as CofreApi from '@/api/cofre'
 import { formatDate } from '@/utils/formatTime'
-import * as DeptApi from '@/api/system/dept'
-import { defaultProps, handleTree } from '@/utils/tree'
 
 defineOptions({ name: 'CofreSenhas' })
 
@@ -481,10 +477,10 @@ const conferirUnidade = () => {
   if (!existe) unidadeId.value = TODAS
 }
 
-const arvoreUnidades = ref<any[]>([])
-const carregarArvoreUnidades = async () => {
-  if (!arvoreUnidades.value.length)
-    arvoreUnidades.value = handleTree(await DeptApi.getSimpleDeptList())
+// as unidades de Monitoramento → Unidades e endereços
+const listaUnidades = ref<CofreApi.Unidade[]>([])
+const carregarUnidades = async () => {
+  if (!listaUnidades.value.length) listaUnidades.value = await CofreApi.getUnidades()
 }
 
 // ------------------------------------------------------------ cofre aberto com código
@@ -758,7 +754,7 @@ const abrirPasta = (p?: CofreApi.Pasta) => {
   // pasta nova já vem na unidade escolhida no topo
   formPasta.unidadeId = p ? p.unidadeId : unidadeId.value > 0 ? unidadeId.value : undefined
   formPasta.visivel = true
-  carregarArvoreUnidades()
+  carregarUnidades()
 }
 
 const gravarPasta = async () => {

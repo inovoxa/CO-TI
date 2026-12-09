@@ -7,10 +7,9 @@ import cn.iocoder.yudao.module.chat.controller.admin.vo.ChatVOs;
 import cn.iocoder.yudao.module.chat.dal.dataobject.*;
 import cn.iocoder.yudao.module.chat.dal.mysql.ChatMappers;
 import cn.iocoder.yudao.module.chat.dominio.ChatRegras;
-import cn.iocoder.yudao.module.system.api.dept.DeptApi;
-import cn.iocoder.yudao.module.system.api.dept.dto.DeptRespDTO;
 import cn.iocoder.yudao.module.system.dal.dataobject.user.AdminUserDO;
 import cn.iocoder.yudao.module.system.dal.mysql.user.AdminUserMapper;
+import cn.iocoder.yudao.module.system.service.monitor.UnidadeDoSetorService;
 import cn.iocoder.yudao.module.system.service.retencao.RetencaoService;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
@@ -63,7 +62,7 @@ public class ChatService {
     @Resource
     private AdminUserMapper adminUserMapper;
     @Resource
-    private DeptApi deptApi;
+    private UnidadeDoSetorService unidadeDoSetorService;
     @Resource
     private StringRedisTemplate redis;
     @Resource
@@ -671,26 +670,18 @@ public class ChatService {
     }
 
     /**
-     * Pessoa → unidade em que está lotada e a secretaria acima dela ("UBS Vila Xavier · Saúde"), para saber de onde
-     * fala quem escreve. Quem está lotado direto numa secretaria mostra só ela: o órgão (raiz) não entra no rótulo.
+     * Pessoa → unidade (Monitoramento → Unidades e endereços) em que trabalha, achada pelo setor em que está lotada.
+     * Quem está num setor fora de qualquer unidade fica sem: o departamento não aparece no lugar da unidade.
      */
     private Map<Long, String> unidades(Collection<AdminUserDO> us) {
-        Map<Long, DeptRespDTO> deps = new HashMap<>(deptApi.getDeptMap(us.stream().map(AdminUserDO::getDeptId)
-                .filter(Objects::nonNull).collect(Collectors.toSet())));
-        Set<Long> pais = deps.values().stream().map(DeptRespDTO::getParentId)
-                .filter(p -> p != null && p != 0 && !deps.containsKey(p)).collect(Collectors.toSet());
-        if (!pais.isEmpty()) {
-            deps.putAll(deptApi.getDeptMap(pais));
-        }
+        Map<Long, String> porSetor = unidadeDoSetorService.nomeDaUnidade(us.stream().map(AdminUserDO::getDeptId)
+                .filter(Objects::nonNull).collect(Collectors.toSet()));
         Map<Long, String> r = new HashMap<>();
         us.forEach(u -> {
-            DeptRespDTO d = u.getDeptId() == null ? null : deps.get(u.getDeptId());
-            if (d == null) {
-                return;
+            String n = u.getDeptId() == null ? null : porSetor.get(u.getDeptId());
+            if (n != null) {
+                r.put(u.getId(), n);
             }
-            DeptRespDTO pai = d.getParentId() == null ? null : deps.get(d.getParentId());
-            boolean paiEhSecretaria = pai != null && pai.getParentId() != null && pai.getParentId() != 0;
-            r.put(u.getId(), paiEhSecretaria ? d.getName() + " · " + pai.getName() : d.getName());
         });
         return r;
     }

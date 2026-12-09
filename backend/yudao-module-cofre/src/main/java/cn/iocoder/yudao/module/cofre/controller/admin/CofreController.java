@@ -40,6 +40,13 @@ public class CofreController {
         return success(cofreService.resumo(getLoginUserId()));
     }
 
+    @GetMapping("/unidades")
+    @Operation(summary = "Unidades para escolher na pasta")
+    @PreAuthorize("@ss.hasPermission('cofre:segredo:usar')")
+    public CommonResult<List<CofreVOs.Unidade>> unidades() {
+        return success(cofreService.unidades());
+    }
+
     @PostMapping("/pasta/salvar")
     @Operation(summary = "Criar ou alterar pasta")
     @PreAuthorize("@ss.hasPermission('cofre:segredo:usar')")

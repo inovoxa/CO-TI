@@ -11,7 +11,7 @@ import cn.iocoder.yudao.module.cofre.dal.mysql.SegredoMapper;
 import cn.iocoder.yudao.module.identidade.seguranca.CifradorSegredos;
 import cn.iocoder.yudao.module.identidade.service.AuditoriaService;
 import cn.iocoder.yudao.module.identidade.service.MfaService;
-import cn.iocoder.yudao.module.system.api.dept.DeptApi;
+import cn.iocoder.yudao.module.system.service.monitor.UnidadeDoSetorService;
 import cn.iocoder.yudao.module.system.api.permission.PermissionApi;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
@@ -63,7 +63,7 @@ public class CofreService {
     private AdminUserApi adminUserApi;
 
     @Resource
-    private DeptApi deptApi;
+    private UnidadeDoSetorService unidadeDoSetorService;
     @Resource
     private StringRedisTemplate redis;
 
@@ -153,8 +153,8 @@ public class CofreService {
         String nome = req.getNome().trim();
         String descricao = vazioNulo(req.getDescricao());
         Long unidadeId = req.getUnidadeId();
-        if (unidadeId != null) {
-            deptApi.validateDeptList(List.of(unidadeId));
+        if (unidadeId != null && !unidadeDoSetorService.unidades().containsKey(unidadeId)) {
+            throw exception(COFRE_UNIDADE_INVALIDA);
         }
         Map<String, Object> det = new HashMap<>();
         det.put("nome", nome);
@@ -387,7 +387,8 @@ public class CofreService {
         Set<Long> pessoas = linhas.stream().map(l -> (Number) l.get("userId")).filter(Objects::nonNull)
                 .map(Number::longValue).collect(Collectors.toSet());
         Map<Long, AdminUserRespDTO> us = adminUserApi.getUserMap(pessoas);
-        Map<Long, String> unidades = nomesUnidades(us.values().stream().map(AdminUserRespDTO::getDeptId).toList());
+        Map<Long, String> unidades = unidadeDoSetorService.nomeDaUnidade(us.values().stream()
+                .map(AdminUserRespDTO::getDeptId).filter(Objects::nonNull).collect(Collectors.toSet()));
         Set<Long> membrosHoje = membroMapper.selectList(PastaMembroDO::getPastaId, s.getPastaId()).stream()
                 .map(PastaMembroDO::getUserId).collect(Collectors.toSet());
         return linhas.stream().map(l -> {
@@ -411,15 +412,22 @@ public class CofreService {
 
     // ------------------------------------------------------------------ internos
 
-    /** Nome atual de cada unidade, lido do cadastro (a pasta guarda só o id). */
+    /**
+     * Nome atual de cada unidade, lido do cadastro de unidades (a pasta guarda só o departamento da unidade, como as
+     * faixas de rede do inventário).
+     */
     private Map<Long, String> nomesUnidades(Collection<Long> ids) {
-        Set<Long> v = ids.stream().filter(Objects::nonNull).collect(Collectors.toSet());
-        if (v.isEmpty()) {
+        if (ids.stream().noneMatch(Objects::nonNull)) {
             return Map.of();
         }
-        Map<Long, String> r = new HashMap<>();
-        deptApi.getDeptMap(v).forEach((k, d) -> r.put(k, d.getName()));
-        return r;
+        return unidadeDoSetorService.unidades();
+    }
+
+    /** Unidades para escolher na pasta: todas as de Unidades e endereços, pelo nome. */
+    public List<CofreVOs.Unidade> unidades() {
+        return unidadeDoSetorService.unidades().entrySet().stream()
+                .map(e -> new CofreVOs.Unidade(e.getKey(), e.getValue()))
+                .sorted(Comparator.comparing(CofreVOs.Unidade::getNome, String.CASE_INSENSITIVE_ORDER)).toList();
     }
 
     /** Para a tela: se o Redis cair, o cofre aparece fechado em vez de a tela inteira falhar. */

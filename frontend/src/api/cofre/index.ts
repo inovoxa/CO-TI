@@ -1,5 +1,11 @@
 import request from '@/config/axios'
 
+/** Unidade de Unidades e endereços; o id é o do departamento ligado a ela */
+export interface Unidade {
+  id: number
+  nome: string
+}
+
 export interface Pasta {
   id: number
   nome: string
@@ -137,5 +143,7 @@ export interface Evento {
 export const abrirCofre = (codigo: string): Promise<number | null> =>
   request.post({ url: '/cofre/abrir', data: { codigo } })
 export const fecharCofre = () => request.post({ url: '/cofre/fechar' })
+export const getUnidades = (): Promise<Unidade[]> => request.get({ url: '/cofre/unidades' })
+
 export const getHistorico = (id: number): Promise<Evento[]> =>
   request.get({ url: '/cofre/segredo/historico', params: { id } })

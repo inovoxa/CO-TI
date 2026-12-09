@@ -12,7 +12,7 @@ import cn.iocoder.yudao.module.cofre.enums.ErrorCodeConstants;
 import cn.iocoder.yudao.module.identidade.seguranca.CifradorSegredos;
 import cn.iocoder.yudao.module.identidade.service.AuditoriaService;
 import cn.iocoder.yudao.module.identidade.service.MfaService;
-import cn.iocoder.yudao.module.system.api.dept.DeptApi;
+import cn.iocoder.yudao.module.system.service.monitor.UnidadeDoSetorService;
 import cn.iocoder.yudao.module.system.api.permission.PermissionApi;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import com.baomidou.mybatisplus.core.toolkit.support.SFunction;
@@ -60,7 +60,7 @@ class CofreServiceTest {
     @Mock
     private AdminUserApi adminUserApi;
     @Mock
-    private DeptApi deptApi;
+    private UnidadeDoSetorService unidadeDoSetorService;
     @Mock
     private StringRedisTemplate redis;
     @Mock
