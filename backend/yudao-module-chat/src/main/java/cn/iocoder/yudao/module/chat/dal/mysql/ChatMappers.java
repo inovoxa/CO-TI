@@ -2,6 +2,7 @@ package cn.iocoder.yudao.module.chat.dal.mysql;
 
 import cn.iocoder.yudao.framework.mybatis.core.mapper.BaseMapperX;
 import cn.iocoder.yudao.module.chat.dal.dataobject.*;
+import org.apache.ibatis.annotations.Delete;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
@@ -29,7 +30,8 @@ public final class ChatMappers {
         int marcarLida(@Param("conversaId") Long conversaId, @Param("userId") Long userId, @Param("seq") Long seq);
 
         @Select("SELECT COALESCE(SUM(GREATEST(c.ultima_seq - GREATEST(p.ultima_lida_seq, p.desde_seq), 0)), 0) FROM chat.participante p"
-                + " JOIN chat.conversa c ON c.id = p.conversa_id AND c.deleted = 0 WHERE p.user_id = #{userId} AND p.deleted = 0")
+                + " JOIN chat.conversa c ON c.id = p.conversa_id AND c.deleted = 0 WHERE p.user_id = #{userId} AND p.deleted = 0"
+                + " AND NOT p.silenciada")
         long totalNaoLidas(@Param("userId") Long userId);
     }
 
@@ -56,6 +58,13 @@ public final class ChatMappers {
 
     @Mapper
     public interface Anexo extends BaseMapperX<ChatAnexoDO> {
+    }
+
+    @Mapper
+    public interface Reacao extends BaseMapperX<ChatReacaoDO> {
+        /** Tirar a reação apaga a linha de verdade: pôr de novo não esbarra na linha antiga */
+        @Delete("DELETE FROM chat.reacao WHERE mensagem_id = #{mensagemId} AND user_id = #{userId} AND emoji = #{emoji}")
+        int tirar(@Param("mensagemId") Long mensagemId, @Param("userId") Long userId, @Param("emoji") String emoji);
     }
 
 }

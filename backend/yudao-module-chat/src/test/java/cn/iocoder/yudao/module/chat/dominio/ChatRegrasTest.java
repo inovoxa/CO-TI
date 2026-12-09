@@ -69,4 +69,18 @@ class ChatRegrasTest {
         assertEquals(List.of(), ChatRegras.separar(null));
     }
 
+    @Test
+    void soReacoesDaLista() {
+        assertTrue(ChatRegras.reacaoValida("👍"));
+        assertTrue(ChatRegras.reacaoValida("❤️"));
+        assertFalse(ChatRegras.reacaoValida("<script>"));
+        assertFalse(ChatRegras.reacaoValida(""));
+        assertFalse(ChatRegras.reacaoValida(null));
+    }
+
+    @Test
+    void segundoPlanoTemPrazoMaior() {
+        assertTrue(ChatRegras.prazoPresenca(false).compareTo(ChatRegras.prazoPresenca(true)) > 0);
+    }
+
 }

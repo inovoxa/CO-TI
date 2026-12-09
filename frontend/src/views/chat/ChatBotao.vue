@@ -1,17 +1,16 @@
 <template>
   <el-badge :hidden="!naoLidas" :max="99" :value="naoLidas" class="chat-botao">
-    <div title="Chat" @click="router.push('/chat')">
+    <div :title="janela.aberta ? 'Fechar o chat' : 'Chat'" @click="alternarJanela">
       <Icon color="var(--top-header-text-color)" icon="ep:chat-dot-round" :size="18" />
     </div>
   </el-badge>
 </template>
 
 <script lang="ts" setup>
-import { iniciarChat, useChat } from './useChat'
+import { alternarJanela, iniciarChat, useChat } from './useChat'
 
-/** Botão do cabeçalho: mantém o contador e os avisos do chat em qualquer tela. */
-const router = useRouter()
-const { naoLidas } = useChat()
+/** Botão do cabeçalho: abre e fecha a janela do chat e mantém o contador e os avisos em qualquer tela. */
+const { naoLidas, janela } = useChat()
 onMounted(iniciarChat)
 </script>
 

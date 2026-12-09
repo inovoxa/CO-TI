@@ -27,5 +27,9 @@ public class ChatParticipanteDO extends BaseDO {
     private Long ultimaLidaSeq;
     /** Só vê as mensagens depois deste número */
     private Long desdeSeq;
+    /** Sem aviso, sem janela e fora do contador; menção ainda avisa */
+    private Boolean silenciada;
+    /** No topo da lista */
+    private Boolean fixada;
 
 }

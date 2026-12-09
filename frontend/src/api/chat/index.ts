@@ -6,14 +6,20 @@ export interface Pessoa {
   unidade?: string
   avatar?: string
   online?: boolean
+  /** portal aberto, mas em segundo plano */
+  inativo?: boolean
 }
 
 export interface Membro {
   id: number
   nome: string
+  unidade?: string
   avatar?: string
   papel: 'admin' | 'membro'
   online?: boolean
+  inativo?: boolean
+  /** até onde a pessoa leu: é o "visto por" */
+  ultimaLidaSeq?: number
 }
 
 export interface Conversa {
@@ -22,7 +28,14 @@ export interface Conversa {
   nome: string
   avatar?: string
   outroId?: number
+  /** conversa direta: unidade (setor) da outra pessoa */
+  unidade?: string
   online?: boolean
+  inativo?: boolean
+  /** conversa direta com pessoa desativada no sistema */
+  desativado?: boolean
+  silenciada?: boolean
+  fixada?: boolean
   ausente?: boolean
   ausenteAte?: string
   papel: 'admin' | 'membro'
@@ -59,6 +72,8 @@ export interface Mensagem {
   seq: number
   remetenteId: number
   remetente: string
+  /** unidade (setor) de quem escreveu */
+  unidade?: string
   avatar?: string
   tipo: 'texto' | 'sistema' | 'auto'
   conteudo?: string
@@ -69,7 +84,16 @@ export interface Mensagem {
   mencoes: Pessoa[]
   anexos: Anexo[]
   criadaEm: number
+  reacoes?: Reacao[]
 }
+
+export interface Reacao {
+  emoji: string
+  pessoas: Pessoa[]
+}
+
+/** Reações rápidas aceitas pelo servidor, na mesma ordem */
+export const REACOES = ['👍', '✅', '❤️', '😂', '😮', '🙏']
 
 export interface Ausencia {
   ativa: boolean
@@ -87,7 +111,14 @@ export const getPessoas = (busca: string): Promise<Pessoa[]> =>
   request.get({ url: '/chat/pessoas', params: { busca } })
 export const getAusencia = (): Promise<Ausencia> => request.get({ url: '/chat/ausencia' })
 export const salvarAusencia = (data: Ausencia) => request.post({ url: '/chat/ausencia', data })
-export const presenca = () => request.post({ url: '/chat/presenca' })
+export const presenca = (ativo: boolean) =>
+  request.post({ url: '/chat/presenca', params: { ativo } })
+export const preferencia = (data: { conversaId: number; silenciada?: boolean; fixada?: boolean }) =>
+  request.post({ url: '/chat/conversa/preferencia', data })
+export const digitando = (conversaId: number) =>
+  request.post({ url: '/chat/digitando', params: { conversaId } })
+export const reagir = (mensagemId: number, emoji: string) =>
+  request.post({ url: '/chat/reagir', data: { mensagemId, emoji } })
 export const getConversas = (): Promise<Conversa[]> => request.get({ url: '/chat/conversas' })
 export const getConversa = (id: number): Promise<Conversa> =>
   request.get({ url: '/chat/conversa', params: { id } })

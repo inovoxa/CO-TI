@@ -148,9 +148,13 @@ const vazio = () => ({
 const form = ref(vazio())
 const regras = { titulo: [{ required: true, message: 'Informe o título', trigger: 'blur' }] }
 
-const open = async () => {
+/**
+ * @param inicial campos já preenchidos (ex.: chamado aberto a partir de uma mensagem do chat)
+ * @param origemNome escolhe a origem pelo nome, se ela existir e estiver ativa
+ */
+const open = async (inicial?: Partial<ReturnType<typeof vazio>>, origemNome?: string) => {
   visivel.value = true
-  form.value = vazio()
+  form.value = { ...vazio(), ...inicial }
   carregando.value = true
   try {
     ;[categorias.value, equipes.value, origens.value] = await Promise.all([
@@ -158,6 +162,9 @@ const open = async () => {
       ItsmApi.getEquipes(true),
       ItsmApi.getOrigens(true)
     ])
+    if (origemNome && !form.value.origemId) {
+      form.value.origemId = origens.value.find((o) => o.nome === origemNome)?.id
+    }
   } finally {
     carregando.value = false
   }

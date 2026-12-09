@@ -5,6 +5,7 @@ import { Backtop } from '@/components/Backtop'
 import { Setting } from '@/layout/components/Setting'
 import AssistenteFlutuante from '@/components/AssistenteFlutuante/index.vue'
 import RecadosAoEntrar from '@/components/RecadosAoEntrar/index.vue'
+import ChatJanela from '@/views/chat/ChatJanela.vue'
 import { checkPermi } from '@/utils/permission'
 import { useRenderLayout } from './components/useRenderLayout'
 import { useDesign } from '@/hooks/web/useDesign'
@@ -73,6 +74,8 @@ export default defineComponent({
         <Setting></Setting>
 
         {checkPermi(['assistente:usar']) ? <AssistenteFlutuante /> : undefined}
+
+        {checkPermi(['chat:usar']) ? <ChatJanela /> : undefined}
 
         {checkPermi(['calendario:usar']) ? <RecadosAoEntrar /> : undefined}
       </section>

@@ -44,10 +44,10 @@ public class ChatController {
     }
 
     @PostMapping("/presenca")
-    @Operation(summary = "Avisa que a tela está aberta")
+    @Operation(summary = "Avisa que o portal está aberto: à vista (ativo) ou em segundo plano")
     @PreAuthorize(USAR)
-    public CommonResult<Boolean> presenca() {
-        chatService.presenca(getLoginUserId());
+    public CommonResult<Boolean> presenca(@RequestParam(value = "ativo", defaultValue = "true") boolean ativo) {
+        chatService.presenca(getLoginUserId(), ativo);
         return success(true);
     }
 
@@ -78,6 +78,23 @@ public class ChatController {
     @PreAuthorize(USAR)
     public CommonResult<ChatVOs.ConversaResp> conversa(@RequestParam("id") Long id) {
         return success(chatService.conversa(id, getLoginUserId()));
+    }
+
+    @PostMapping("/conversa/preferencia")
+    @Operation(summary = "Silencia ou fixa a conversa, só para mim")
+    @PreAuthorize(USAR)
+    public CommonResult<Boolean> preferencia(@Valid @RequestBody ChatVOs.PreferenciaReq req) {
+        chatService.preferencia(req, getLoginUserId());
+        return success(true);
+    }
+
+    @PostMapping("/digitando")
+    @Operation(summary = "Avisa os outros membros que estou digitando")
+    @PreAuthorize(USAR)
+    @RateLimiter(time = 60, count = 40, keyResolver = PessoaRateLimiterKeyResolver.class, message = "Aguarde um instante.")
+    public CommonResult<Boolean> digitando(@RequestParam("conversaId") Long conversaId) {
+        chatService.digitando(conversaId, getLoginUserId());
+        return success(true);
     }
 
     @GetMapping("/nao-lidas")
@@ -164,6 +181,15 @@ public class ChatController {
     @PreAuthorize(USAR)
     public CommonResult<Boolean> apagar(@RequestParam("mensagemId") Long mensagemId) {
         chatService.apagar(mensagemId, getLoginUserId());
+        return success(true);
+    }
+
+    @PostMapping("/reagir")
+    @Operation(summary = "Põe ou tira uma reação rápida na mensagem")
+    @PreAuthorize(USAR)
+    @RateLimiter(time = 60, count = 120, keyResolver = PessoaRateLimiterKeyResolver.class, message = "Muitas reações em pouco tempo. Aguarde um instante.")
+    public CommonResult<Boolean> reagir(@Valid @RequestBody ChatVOs.ReagirReq req) {
+        chatService.reagir(req, getLoginUserId());
         return success(true);
     }
 

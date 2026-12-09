@@ -45,7 +45,6 @@ import static cn.iocoder.yudao.module.chat.enums.ErrorCodeConstants.*;
 public class ChatService {
 
     private static final int LIMITE_PAGINA = 100;
-    private static final Duration ONLINE = Duration.ofSeconds(90);
 
     @Resource
     private ChatMappers.Conversa chatConversaMapper;
@@ -59,6 +58,8 @@ public class ChatService {
     private ChatMappers.Anexo chatAnexoMapper;
     @Resource
     private ChatMappers.Ausencia chatAusenciaMapper;
+    @Resource
+    private ChatMappers.Reacao chatReacaoMapper;
     @Resource
     private AdminUserMapper adminUserMapper;
     @Resource
@@ -84,7 +85,7 @@ public class ChatService {
                 .orderByAsc(AdminUserDO::getNickname).last("LIMIT 20"));
         Map<Long, DeptRespDTO> unidades = deptApi.getDeptMap(l.stream().map(AdminUserDO::getDeptId).filter(Objects::nonNull)
                 .collect(Collectors.toSet()));
-        Set<Long> online = online(l.stream().map(AdminUserDO::getId).toList());
+        Map<Long, Boolean> online = presencas(l.stream().map(AdminUserDO::getId).toList());
         // só o necessário para reconhecer a pessoa: e-mail e celular ficam de fora
         return l.stream().map(u -> {
             ChatVOs.Pessoa p = new ChatVOs.Pessoa();
@@ -93,38 +94,43 @@ public class ChatService {
             p.setAvatar(u.getAvatar());
             DeptRespDTO d = unidades.get(u.getDeptId());
             p.setUnidade(d == null ? null : d.getName());
-            p.setOnline(online.contains(u.getId()));
+            p.setOnline(Boolean.TRUE.equals(online.get(u.getId())));
+            p.setInativo(Boolean.FALSE.equals(online.get(u.getId())));
             return p;
         }).toList();
     }
 
-    /** A tela avisa a cada minuto enquanto está aberta; sem aviso por 90 s, a pessoa fica fora. */
-    public void presenca(Long userId) {
+    /**
+     * O portal avisa a cada minuto enquanto está aberto, dizendo se está à vista ou em segundo plano. Sem aviso dentro do
+     * prazo, a pessoa fica fora do chat.
+     */
+    public void presenca(Long userId, boolean ativo) {
         try {
-            redis.opsForValue().set("chat:online:" + userId, "1", ONLINE);
+            redis.opsForValue().set("chat:online:" + userId, ativo ? "1" : "0", ChatRegras.prazoPresenca(ativo));
         } catch (RuntimeException e) {
             log.warn("[presenca][{}: {}]", userId, e.getMessage());
         }
     }
 
-    private Set<Long> online(Collection<Long> ids) {
+    /** Pessoa → true (portal à vista) ou false (em segundo plano); quem está fora do chat não entra no mapa. */
+    private Map<Long, Boolean> presencas(Collection<Long> ids) {
         if (ids.isEmpty()) {
-            return Set.of();
+            return Map.of();
         }
         try {
             List<Long> lista = new ArrayList<>(ids);
             List<String> v = redis.opsForValue().multiGet(lista.stream().map(i -> "chat:online:" + i).toList());
-            Set<Long> r = new HashSet<>();
+            Map<Long, Boolean> r = new HashMap<>();
             for (int i = 0; v != null && i < lista.size(); i++) {
                 if (v.get(i) != null) {
-                    r.add(lista.get(i));
+                    r.put(lista.get(i), !"0".equals(v.get(i)));
                 }
             }
             return r;
         } catch (RuntimeException e) {
             // presença é um detalhe: sem o Redis, a conversa continua
             log.warn("[online][{}]", e.getMessage());
-            return Set.of();
+            return Map.of();
         }
     }
 
@@ -193,9 +199,35 @@ public class ChatService {
             return List.of();
         }
         List<ChatConversaDO> cs = chatConversaMapper.selectByIds(meus.stream().map(ChatParticipanteDO::getConversaId).toList());
+        // fixadas no topo; dentro de cada parte, a mais recente primeiro
         return converter(cs, meus, userId, false).stream()
-                .sorted(Comparator.comparing((ChatVOs.ConversaResp c) -> c.getUltimaMensagemEm() == null ? LocalDateTime.MIN : c.getUltimaMensagemEm()).reversed())
+                .sorted(Comparator.comparing((ChatVOs.ConversaResp c) -> !Boolean.TRUE.equals(c.getFixada()))
+                        .thenComparing(Comparator.comparing((ChatVOs.ConversaResp c) -> c.getUltimaMensagemEm() == null
+                                ? LocalDateTime.MIN : c.getUltimaMensagemEm()).reversed()))
                 .toList();
+    }
+
+    /** Silenciar e fixar valem só para quem pediu; as outras abas da pessoa atualizam a lista. */
+    @Transactional(rollbackFor = Exception.class)
+    public void preferencia(ChatVOs.PreferenciaReq req, Long userId) {
+        ChatParticipanteDO eu = participacao(req.getConversaId(), userId);
+        if (req.getSilenciada() == null && req.getFixada() == null) {
+            return;
+        }
+        chatParticipanteMapper.updateById(ChatParticipanteDO.builder().id(eu.getId()).silenciada(req.getSilenciada())
+                .fixada(req.getFixada()).build());
+        eventos.publishEvent(new ChatTempoReal.Evento("chat-conversa", Map.of("conversaId", req.getConversaId()), List.of(userId)));
+    }
+
+    /** "Fulano está digitando…": só o aviso em tempo real, nada vai para o banco. */
+    public void digitando(Long conversaId, Long userId) {
+        participacao(conversaId, userId);
+        Set<Long> outros = membrosIds(conversaId);
+        outros.remove(userId);
+        if (!outros.isEmpty()) {
+            eventos.publishEvent(new ChatTempoReal.Evento("chat-digitando",
+                    Map.of("conversaId", conversaId, "userId", userId, "nome", nome(userId)), outros));
+        }
     }
 
     public ChatVOs.ConversaResp conversa(Long conversaId, Long userId) {
@@ -346,6 +378,15 @@ public class ChatService {
         if (repetida != null) {
             return converterMensagens(List.of(repetida)).get(0);
         }
+        Set<Long> membros = membrosIds(c.getId());
+        if (ChatConversaDO.DIRETA.equals(c.getTipo())) {
+            // a outra pessoa foi desativada: a mensagem ficaria sem ninguém para ler
+            for (Long outro : membros) {
+                if (!outro.equals(userId) && !ativa(outro)) {
+                    throw exception(MENSAGEM_INVALIDA, "Esta pessoa foi desativada no sistema e não recebe mais mensagens");
+                }
+            }
+        }
         Long resposta = req.getRespostaId();
         if (resposta != null) {
             ChatMensagemDO r = chatMensagemMapper.selectById(resposta);
@@ -353,7 +394,6 @@ public class ChatService {
                 throw exception(MENSAGEM_NAO_EXISTE);
             }
         }
-        Set<Long> membros = membrosIds(c.getId());
         ChatMensagemDO m = gravar(c, userId, ChatMensagemDO.TEXTO, texto, resposta, mencoesValidas(req.getMencoes(), membros), req.getClienteId());
         vincularAnexos(req.getAnexoIds(), c.getId(), m.getId(), userId);
         chatParticipanteMapper.marcarLida(c.getId(), userId, m.getSeq());
@@ -404,8 +444,34 @@ public class ChatService {
         // não deixa marcar além do que existe, para não esconder a próxima mensagem
         long seq = Math.min(req.getSeq(), c.getUltimaSeq());
         chatParticipanteMapper.marcarLida(c.getId(), userId, seq);
-        // as outras abertas da mesma pessoa zeram o contador
-        eventos.publishEvent(new ChatTempoReal.Evento("chat-lida", Map.of("conversaId", c.getId(), "seq", seq), List.of(userId)));
+        // as outras abas da mesma pessoa zeram o contador; os outros membros atualizam o "visto por"
+        eventos.publishEvent(new ChatTempoReal.Evento("chat-lida", Map.of("conversaId", c.getId(), "seq", seq, "userId", userId),
+                membrosIds(c.getId())));
+    }
+
+    /** Põe a reação, ou tira se a pessoa já tinha reagido com o mesmo emoji. */
+    @Transactional(rollbackFor = Exception.class)
+    public void reagir(ChatVOs.ReagirReq req, Long userId) {
+        if (!ChatRegras.reacaoValida(req.getEmoji())) {
+            throw exception(MENSAGEM_INVALIDA, "Reação não aceita");
+        }
+        ChatMensagemDO m = chatMensagemMapper.selectById(req.getMensagemId());
+        if (m == null || !ChatMensagemDO.TEXTO.equals(m.getTipo()) || m.getApagadaEm() != null) {
+            throw exception(MENSAGEM_NAO_EXISTE);
+        }
+        ChatParticipanteDO eu = participacao(m.getConversaId(), userId);
+        if (m.getSeq() <= eu.getDesdeSeq()) {
+            throw exception(MENSAGEM_NAO_EXISTE);
+        }
+        if (chatReacaoMapper.tirar(m.getId(), userId, req.getEmoji()) == 0) {
+            try {
+                chatReacaoMapper.insert(ChatReacaoDO.builder().mensagemId(m.getId()).userId(userId).emoji(req.getEmoji()).build());
+            } catch (DuplicateKeyException ignorado) {
+                // duplo clique: a outra chamada já pôs
+            }
+        }
+        eventos.publishEvent(new ChatTempoReal.Evento("chat-atualizada", converterMensagens(List.of(m)).get(0),
+                membrosIds(m.getConversaId())));
     }
 
     public List<ChatVOs.Achado> buscar(String texto, Long conversaId, Long userId) {
@@ -591,15 +657,33 @@ public class ChatService {
     }
 
     private void pessoaAtiva(Long id) {
-        AdminUserDO u = adminUserMapper.selectById(id);
-        if (u == null || !CommonStatusEnum.isEnable(u.getStatus())) {
+        if (!ativa(id)) {
             throw exception(GRUPO_INVALIDO, "Pessoa não encontrada ou desativada");
         }
+    }
+
+    private boolean ativa(Long id) {
+        AdminUserDO u = adminUserMapper.selectById(id);
+        return u != null && CommonStatusEnum.isEnable(u.getStatus());
     }
 
     private String nome(Long id) {
         AdminUserDO u = adminUserMapper.selectById(id);
         return u == null ? "Alguém" : u.getNickname();
+    }
+
+    /** Pessoa → nome da unidade (setor) em que está lotada, para saber de onde fala quem escreve */
+    private Map<Long, String> unidades(Collection<AdminUserDO> us) {
+        Map<Long, DeptRespDTO> deps = deptApi.getDeptMap(us.stream().map(AdminUserDO::getDeptId).filter(Objects::nonNull)
+                .collect(Collectors.toSet()));
+        Map<Long, String> r = new HashMap<>();
+        us.forEach(u -> {
+            DeptRespDTO d = u.getDeptId() == null ? null : deps.get(u.getDeptId());
+            if (d != null) {
+                r.put(u.getId(), d.getName());
+            }
+        });
+        return r;
     }
 
     private Map<Long, AdminUserDO> usuarios(Collection<Long> ids) {
@@ -623,7 +707,8 @@ public class ChatService {
         }
         Set<Long> pessoas = todos.stream().map(ChatParticipanteDO::getUserId).collect(Collectors.toSet());
         Map<Long, AdminUserDO> us = usuarios(pessoas);
-        Set<Long> online = online(pessoas);
+        Map<Long, Boolean> online = presencas(pessoas);
+        Map<Long, String> unidades = unidades(us.values());
         Map<Long, ChatAusenciaDO> ausencias = chatAusenciaMapper.selectList(new LambdaQueryWrapperX<ChatAusenciaDO>()
                         .in(ChatAusenciaDO::getUserId, pessoas).eq(ChatAusenciaDO::getAtiva, true)).stream()
                 .filter(a -> ChatRegras.ausenciaVale(a.getAtiva(), a.getInicio(), a.getFim(), LocalDate.now()))
@@ -635,6 +720,8 @@ public class ChatService {
             r.setTipo(c.getTipo());
             r.setNome(c.getNome());
             r.setPapel(eu.getPapel());
+            r.setSilenciada(Boolean.TRUE.equals(eu.getSilenciada()));
+            r.setFixada(Boolean.TRUE.equals(eu.getFixada()));
             long base = Math.max(eu.getUltimaLidaSeq(), eu.getDesdeSeq());
             r.setNaoLidas(Math.max(0, c.getUltimaSeq() - base));
             r.setUltimaSeq(c.getUltimaSeq());
@@ -646,9 +733,12 @@ public class ChatService {
                 deles.stream().filter(p -> !p.getUserId().equals(userId)).findFirst().ifPresent(o -> {
                     AdminUserDO u = us.get(o.getUserId());
                     r.setOutroId(o.getUserId());
+                    r.setUnidade(unidades.get(o.getUserId()));
                     r.setNome(u == null ? "Pessoa removida" : u.getNickname());
                     r.setAvatar(u == null ? null : u.getAvatar());
-                    r.setOnline(online.contains(o.getUserId()));
+                    r.setOnline(Boolean.TRUE.equals(online.get(o.getUserId())));
+                    r.setInativo(Boolean.FALSE.equals(online.get(o.getUserId())));
+                    r.setDesativado(u == null || !CommonStatusEnum.isEnable(u.getStatus()));
                     ChatAusenciaDO aus = ausencias.get(o.getUserId());
                     r.setAusente(aus != null);
                     r.setAusenteAte(aus == null ? null : aus.getFim());
@@ -667,7 +757,10 @@ public class ChatService {
                     m.setNome(u == null ? "Pessoa removida" : u.getNickname());
                     m.setAvatar(u == null ? null : u.getAvatar());
                     m.setPapel(p.getPapel());
-                    m.setOnline(online.contains(p.getUserId()));
+                    m.setUnidade(unidades.get(p.getUserId()));
+                    m.setOnline(Boolean.TRUE.equals(online.get(p.getUserId())));
+                    m.setInativo(Boolean.FALSE.equals(online.get(p.getUserId())));
+                    m.setUltimaLidaSeq(Math.max(p.getUltimaLidaSeq(), p.getDesdeSeq()));
                     return m;
                 }).sorted(Comparator.comparing(ChatVOs.Membro::getNome)).toList());
             }
@@ -688,7 +781,12 @@ public class ChatService {
             pessoas.addAll(ChatRegras.separar(m.getMencoes()));
         });
         citadas.values().forEach(m -> pessoas.add(m.getRemetenteId()));
+        Map<Long, List<ChatReacaoDO>> reacoes = chatReacaoMapper.selectList(new LambdaQueryWrapperX<ChatReacaoDO>()
+                        .in(ChatReacaoDO::getMensagemId, l.stream().map(ChatMensagemDO::getId).toList()).orderByAsc(ChatReacaoDO::getId))
+                .stream().collect(Collectors.groupingBy(ChatReacaoDO::getMensagemId));
+        reacoes.values().forEach(rs -> rs.forEach(x -> pessoas.add(x.getUserId())));
         Map<Long, AdminUserDO> us = usuarios(pessoas);
+        Map<Long, String> unidades = unidades(us.values());
         Map<Long, List<ChatAnexoDO>> anexos = chatAnexoMapper.selectList(new LambdaQueryWrapperX<ChatAnexoDO>().in(ChatAnexoDO::getMensagemId, l.stream().map(ChatMensagemDO::getId).toList()))
                 .stream().collect(Collectors.groupingBy(ChatAnexoDO::getMensagemId));
         return l.stream().map(m -> {
@@ -700,6 +798,7 @@ public class ChatService {
             r.setSeq(m.getSeq());
             r.setRemetenteId(m.getRemetenteId());
             r.setRemetente(u == null ? "Pessoa removida" : u.getNickname());
+            r.setUnidade(unidades.get(m.getRemetenteId()));
             r.setAvatar(u == null ? null : u.getAvatar());
             r.setTipo(m.getTipo());
             r.setApagada(apagada);
@@ -716,6 +815,23 @@ public class ChatService {
                 return p;
             }).toList());
             r.setAnexos(apagada ? List.of() : anexos.getOrDefault(m.getId(), List.of()).stream().map(ChatService::anexoResp).toList());
+            // na ordem da lista fixa, para os botões não trocarem de lugar a cada reação
+            Map<String, ChatVOs.Reacao> porEmoji = new LinkedHashMap<>();
+            if (!apagada) {
+                for (ChatReacaoDO x : reacoes.getOrDefault(m.getId(), List.of())) {
+                    ChatVOs.Pessoa p = new ChatVOs.Pessoa();
+                    AdminUserDO quem = us.get(x.getUserId());
+                    p.setId(x.getUserId());
+                    p.setNome(quem == null ? "Pessoa removida" : quem.getNickname());
+                    porEmoji.computeIfAbsent(x.getEmoji(), e -> {
+                        ChatVOs.Reacao nova = new ChatVOs.Reacao();
+                        nova.setEmoji(e);
+                        return nova;
+                    }).getPessoas().add(p);
+                }
+            }
+            r.setReacoes(porEmoji.values().stream()
+                    .sorted(Comparator.comparingInt((ChatVOs.Reacao x) -> ChatRegras.REACOES.indexOf(x.getEmoji()))).toList());
             ChatMensagemDO c = m.getRespostaId() == null || apagada ? null : citadas.get(m.getRespostaId());
             if (c != null) {
                 ChatVOs.Referencia ref = new ChatVOs.Referencia();

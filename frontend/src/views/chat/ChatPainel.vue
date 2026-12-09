@@ -1,0 +1,916 @@
+<!-- Uma conversa aberta: topo, mensagens e caixa de escrever. Serve à tela do chat e à janela flutuante (compacto). -->
+<template>
+  <div
+    class="painel"
+    :class="{ compacto, arrastando }"
+    @dragenter.prevent="aoArrastar"
+    @dragover.prevent="aoArrastar"
+    @dragleave="aoSairArrasto"
+    @drop.prevent="aoSoltar"
+  >
+    <el-empty
+      v-if="!atual"
+      :description="carregandoConversa ? 'Carregando…' : 'Conversa não encontrada'"
+    />
+    <template v-else>
+      <header class="topo">
+        <div class="flex min-w-0 items-center gap-6px">
+          <el-button v-if="compacto" link title="Voltar para a lista" @click="$emit('voltar')">
+            <Icon icon="ep:arrow-left" />
+          </el-button>
+          <div class="min-w-0">
+            <div class="nome-conversa">
+              <Icon v-if="atual.fixada" class="mr-2px" icon="fa:thumb-tack" :size="12" />
+              {{ atual.nome }}
+              <Icon
+                v-if="atual.silenciada"
+                class="ml-2px"
+                icon="fa:bell-slash-o"
+                :size="12"
+                title="Silenciada"
+              />
+            </div>
+            <div class="sub">
+              <template v-if="digitandoAgora">
+                <span class="digitando">{{ digitandoAgora }}</span>
+              </template>
+              <template v-else-if="atual.tipo === 'direta'">
+                <span v-if="atual.unidade" class="unidade" :title="atual.unidade"
+                  ><Icon class="mr-2px" icon="ep:office-building" :size="11" />{{ atual.unidade }} ·
+                </span>
+                {{ atual.desativado ? 'Desativada no sistema' : presenca(atual) }}
+                <el-tag v-if="atual.ausente" class="ml-4px" size="small" type="warning">
+                  Ausente{{ atual.ausenteAte ? ` até ${dataBr(atual.ausenteAte)}` : '' }}
+                </el-tag>
+              </template>
+              <template v-else>{{ atual.membros?.length }} pessoas</template>
+            </div>
+          </div>
+        </div>
+        <div class="flex shrink-0 items-center">
+          <el-tooltip
+            :content="atual.fixada ? 'Desafixar' : 'Fixar no topo da lista'"
+            placement="bottom"
+          >
+            <el-button link @click="alternar('fixada')">
+              <Icon icon="fa:thumb-tack" :class="{ 'opacity-40': !atual.fixada }" />
+            </el-button>
+          </el-tooltip>
+          <el-tooltip
+            :content="
+              atual.silenciada
+                ? 'Voltar a avisar'
+                : 'Silenciar: sem aviso e sem janela (menção ainda avisa)'
+            "
+            placement="bottom"
+          >
+            <el-button link @click="alternar('silenciada')">
+              <Icon :icon="atual.silenciada ? 'fa:bell-slash-o' : 'fa:bell-o'" />
+            </el-button>
+          </el-tooltip>
+          <el-button v-if="atual.tipo === 'grupo'" link title="Grupo" @click="abrirGrupo">
+            <Icon icon="ep:setting" /><span v-if="!compacto" class="ml-4px">Grupo</span>
+          </el-button>
+        </div>
+      </header>
+
+      <div v-if="desconectado" class="aviso">Sem conexão em tempo real. Tentando reconectar…</div>
+
+      <div ref="rolagem" class="mensagens" @scroll.passive="aoRolar">
+        <div v-if="temMais" class="text-center">
+          <el-button link :loading="carregandoMais" @click="carregarAntigas"
+            >Mensagens anteriores</el-button
+          >
+        </div>
+        <ChatMensagem
+          v-for="m in mensagens"
+          :key="m.clienteId || m.id"
+          :admin="atual.papel === 'admin'"
+          :grupo="atual.tipo === 'grupo'"
+          :leitura="leitura(m)"
+          :m="m"
+          :meu-id="meuId"
+          :minha="m.remetenteId === meuId"
+          :pode-chamado="podeChamado"
+          @apagar="apagar"
+          @chamado="abrirChamado"
+          @editar="iniciarEdicao"
+          @reagir="reagir"
+          @reenviar="reenviar"
+          @responder="(x: any) => responder(x)"
+        />
+      </div>
+
+      <footer class="compor">
+        <div v-if="atual.desativado" class="contexto">
+          <span>Esta pessoa foi desativada no sistema e não recebe mais mensagens.</span>
+        </div>
+        <template v-else>
+          <div v-if="respondendo" class="contexto">
+            <span class="truncate"
+              >Respondendo a <b>{{ respondendo.remetente }}</b
+              >: {{ (respondendo.conteudo || 'Anexo').slice(0, 80) }}</span
+            >
+            <el-button link @click="respondendo = null"><Icon icon="ep:close" /></el-button>
+          </div>
+          <div v-if="editando" class="contexto">
+            <span>Editando a mensagem</span>
+            <el-button link @click="cancelarEdicao"><Icon icon="ep:close" /></el-button>
+          </div>
+          <div v-if="anexos.length || subindo" class="contexto flex-wrap">
+            <el-tag
+              v-for="a in anexos"
+              :key="a.id"
+              closable
+              @close="anexos.splice(anexos.indexOf(a), 1)"
+              >{{ a.nome }}</el-tag
+            >
+            <span v-if="subindo" class="text-[var(--el-text-color-secondary)]">
+              <Icon class="is-loading mr-4px" icon="ep:loading" />Enviando arquivo…
+            </span>
+          </div>
+          <div v-if="sugestoes.length" class="sugestoes">
+            <div
+              v-for="s in sugestoes"
+              :key="s.id"
+              class="sugestao"
+              @mousedown.prevent="escolherMencao(s)"
+              >{{ s.nome }}</div
+            >
+          </div>
+          <div class="flex items-end gap-6px">
+            <el-upload
+              v-if="config.anexosLigados"
+              :auto-upload="false"
+              :disabled="!!editando"
+              :on-change="(f: any) => subir(f.raw)"
+              :show-file-list="false"
+              multiple
+            >
+              <el-button
+                :disabled="!!editando"
+                :loading="subindo"
+                :title="`Anexar ou colar um print (até ${config.anexoMaxMb} MB${config.anexosHoras ? `, apagado depois de ${config.anexosHoras} horas` : ''})`"
+                ><Icon icon="ep:paperclip"
+              /></el-button>
+            </el-upload>
+            <ChatEmojis @escolher="inserirEmoji" />
+            <slot name="botoes"></slot>
+            <el-input
+              ref="campo"
+              v-model="texto"
+              :autosize="{ minRows: 1, maxRows: compacto ? 4 : 6 }"
+              maxlength="10000"
+              :placeholder="
+                compacto
+                  ? 'Mensagem (Enter envia, Ctrl+V cola print)'
+                  : 'Escreva uma mensagem. Enter envia, Shift+Enter quebra a linha, @ menciona, Ctrl+V cola um print.'
+              "
+              type="textarea"
+              @input="aoDigitar"
+              @keydown.enter="aoEnter"
+              @paste="aoColar"
+            />
+            <el-button :disabled="!podeEnviar" type="primary" @click="enviar">
+              <Icon icon="ep:promotion" />
+            </el-button>
+          </div>
+        </template>
+      </footer>
+      <div v-if="arrastando" class="soltar">
+        <Icon icon="ep:upload-filled" :size="32" />
+        <div>Solte para anexar</div>
+      </div>
+    </template>
+
+    <Dialog v-model="grupo.visivel" :title="atual?.nome" width="480px">
+      <template v-if="atual?.papel === 'admin'">
+        <div class="mb-10px flex gap-6px">
+          <el-input v-model="grupo.nome" maxlength="100" placeholder="Novo nome do grupo" />
+          <el-button :disabled="!grupo.nome.trim()" @click="renomear">Renomear</el-button>
+        </div>
+        <el-select
+          v-model="grupo.novo"
+          class="mb-10px w-full"
+          :filter-method="procurarParaGrupo"
+          filterable
+          placeholder="Adicionar pessoa"
+          @change="adicionar"
+        >
+          <el-option v-for="p in grupo.pessoas" :key="p.id" :label="p.nome" :value="p.id" />
+        </el-select>
+        <div class="mb-8px text-12px text-[var(--el-text-color-secondary)]">
+          Quem entra agora só vê as mensagens a partir de agora.
+        </div>
+      </template>
+      <el-scrollbar max-height="300px">
+        <div v-for="p in atual?.membros" :key="p.id" class="pessoa">
+          <el-badge
+            :hidden="!p.online && !p.inativo"
+            is-dot
+            :type="p.online ? 'success' : 'warning'"
+          >
+            <el-avatar :size="28" :src="p.avatar">{{ p.nome.charAt(0) }}</el-avatar>
+          </el-badge>
+          <div class="min-w-0 flex-1">
+            <div>{{ p.nome }} <el-tag v-if="p.papel === 'admin'" size="small">admin</el-tag></div>
+            <div v-if="p.unidade" class="truncate text-12px text-[var(--el-text-color-secondary)]">
+              {{ p.unidade }}
+            </div>
+          </div>
+          <el-button
+            v-if="atual?.papel === 'admin' && p.id !== meuId"
+            link
+            type="danger"
+            @click="remover(p)"
+            >Remover</el-button
+          >
+        </div>
+      </el-scrollbar>
+      <template #footer>
+        <el-button plain type="danger" @click="sair">Sair do grupo</el-button>
+      </template>
+    </Dialog>
+
+    <ChamadoForm v-if="podeChamado" ref="chamadoRef" @success="chamadoAberto" />
+  </div>
+</template>
+
+<script lang="ts" setup>
+import * as Api from '@/api/chat'
+import { checkPermi } from '@/utils/permission'
+import { useUserStore } from '@/store/modules/user'
+import { useMonitorSocket } from '@/hooks/web/useMonitorSocket'
+import ChamadoForm from '@/views/itsm/chamado/ChamadoForm.vue'
+import type { UserVO } from '@/api/system/user'
+import { lembrarUsuarios } from '@/hooks/web/useUsuarios'
+import {
+  atualizarNaoLidas,
+  carregarConversas,
+  quemDigita,
+  registrarAberta,
+  useChat
+} from './useChat'
+import ChatMensagem from './ChatMensagem.vue'
+import ChatEmojis from './ChatEmojis.vue'
+
+/** O painel confia no número sequencial: a mensagem nova entra pelo WebSocket e, se faltar alguma, ela é buscada. */
+const props = defineProps<{
+  conversaId: number
+  /** Janela flutuante: topo com "voltar" e menos texto */
+  compacto?: boolean
+  /** O painel está à vista: conta como conversa aberta (sem aviso, marca como lida) */
+  ativo?: boolean
+  /** Ir direto para esta mensagem ao abrir (busca) */
+  irParaSeq?: number
+}>()
+const emit = defineEmits(['voltar', 'saiu'])
+const message = useMessage()
+const meuId = useUserStore().getUser.id
+const { ouvir, aoReconectar, conversas } = useChat()
+const { status } = useMonitorSocket()
+const podeChamado = checkPermi(['itsm:chamado:create'])
+
+const atual = ref<Api.Conversa | null>(null)
+const carregandoConversa = ref(false)
+const mensagens = ref<any[]>([])
+const temMais = ref(false)
+const carregandoMais = ref(false)
+const rolagem = ref<HTMLElement>()
+const campo = ref()
+const texto = ref('')
+const anexos = ref<Api.Anexo[]>([])
+const subindo = ref(false)
+const respondendo = ref<any>(null)
+const editando = ref<any>(null)
+const mencoes = ref<Api.Membro[]>([])
+const sugestoes = ref<Api.Membro[]>([])
+const arrastando = ref(false)
+const desconectado = computed(() => status.value !== 'OPEN')
+const podeEnviar = computed(() => !!texto.value.trim() || anexos.value.length > 0)
+const config = reactive<Api.ConfigChat>({ anexosLigados: true, anexoMaxMb: 5, anexosHoras: 0 })
+
+const dataBr = (d: string) => d.split('-').reverse().join('/')
+const presenca = (c: { online?: boolean; inativo?: boolean }) =>
+  c.online ? 'Online' : c.inativo ? 'Inativo (portal aberto em segundo plano)' : 'Fora do chat'
+const digitandoAgora = computed(() => {
+  const nomes = quemDigita(props.conversaId)
+  if (!nomes.length) return ''
+  if (atual.value?.tipo === 'direta') return 'digitando…'
+  return nomes.length === 1
+    ? `${nomes[0]} está digitando…`
+    : `${nomes.length} pessoas estão digitando…`
+})
+
+// ------------------------------------------------------------------ visto por
+/** Mensagem minha, já gravada: quem dos outros membros leu até ela */
+const leitura = (m: any) => {
+  if (m.remetenteId !== meuId || !m.seq || m.tipo !== 'texto' || !atual.value?.membros)
+    return undefined
+  const outros = atual.value.membros.filter((p) => p.id !== meuId)
+  if (!outros.length) return undefined
+  return {
+    lidos: outros.filter((p) => (p.ultimaLidaSeq || 0) >= m.seq).map((p) => p.nome),
+    total: outros.length
+  }
+}
+
+// ------------------------------------------------------------------ rolagem e leitura
+const noFim = () => {
+  const r = rolagem.value
+  return !r || r.scrollHeight - r.scrollTop - r.clientHeight < 80
+}
+const rolarFim = () =>
+  nextTick(() => rolagem.value && (rolagem.value.scrollTop = rolagem.value.scrollHeight))
+const ultimaSeq = () => mensagens.value.reduce((s, m) => (m.seq && m.seq > s ? m.seq : s), 0)
+
+const marcarLida = () => {
+  const c = atual.value
+  const seq = ultimaSeq()
+  if (!c || !seq || !props.ativo || document.visibilityState !== 'visible' || !noFim()) return
+  if (seq <= (c.ultimaLidaSeq || 0)) return
+  c.ultimaLidaSeq = seq
+  Api.marcarLida(c.id, seq)
+    .then(atualizarNaoLidas)
+    .catch(() => {})
+}
+
+const carregar = async () => {
+  const id = props.conversaId
+  carregandoConversa.value = true
+  respondendo.value = null
+  cancelarEdicao()
+  anexos.value = []
+  try {
+    const [c, lista] = await Promise.all([
+      Api.getConversa(id),
+      Api.getMensagens({ conversaId: id, limite: 50 })
+    ])
+    if (props.conversaId !== id) return
+    atual.value = c
+    mensagens.value = lista
+    temMais.value = lista.length === 50
+    await rolarFim()
+    if (props.irParaSeq) await irParaMensagem(props.irParaSeq)
+    marcarLida()
+    if (props.ativo && !props.compacto) campo.value?.focus()
+  } catch {
+    atual.value = null
+  } finally {
+    carregandoConversa.value = false
+  }
+}
+
+const irParaMensagem = async (seq: number) => {
+  // busca para trás até a mensagem estar na tela, sem limite por ser conversa que a pessoa já lê
+  while (temMais.value && !mensagens.value.some((m) => m.seq === seq)) await carregarAntigas()
+  await nextTick()
+  rolagem.value?.querySelector(`[data-seq="${seq}"]`)?.scrollIntoView({ block: 'center' })
+}
+
+const carregarAntigas = async () => {
+  if (!atual.value || carregandoMais.value) return
+  const primeira = mensagens.value.find((m) => m.seq)
+  if (!primeira) return
+  carregandoMais.value = true
+  const r = rolagem.value
+  const altura = r?.scrollHeight || 0
+  try {
+    const l = await Api.getMensagens({
+      conversaId: atual.value.id,
+      antesDe: primeira.seq,
+      limite: 50
+    })
+    mensagens.value = [...l, ...mensagens.value]
+    temMais.value = l.length === 50
+    await nextTick()
+    if (r) r.scrollTop += r.scrollHeight - altura
+  } finally {
+    carregandoMais.value = false
+  }
+}
+const aoRolar = () => {
+  if (rolagem.value && rolagem.value.scrollTop < 60 && temMais.value) carregarAntigas()
+  if (noFim()) marcarLida()
+}
+
+/** Une sem duplicar: a mesma mensagem pode chegar pelo envio e pelo WebSocket. */
+const receber = (m: any) => {
+  const lista = mensagens.value
+  const i = lista.findIndex((x) => x.id === m.id || (m.clienteId && x.clienteId === m.clienteId))
+  if (i >= 0) {
+    lista[i] = { ...m }
+    return
+  }
+  // chegou fora de ordem ou depois de um buraco: busca o que faltou
+  const ult = ultimaSeq()
+  if (ult && m.seq > ult + 1) completar()
+  const pendentes = lista.findIndex((x) => !x.seq)
+  if (pendentes >= 0) lista.splice(pendentes, 0, m)
+  else lista.push(m)
+}
+
+const completar = async () => {
+  const c = atual.value
+  if (!c) return
+  for (let i = 0; i < 20; i++) {
+    const l = await Api.getMensagens({ conversaId: c.id, depoisDe: ultimaSeq(), limite: 100 })
+    if (atual.value?.id !== c.id) return
+    l.forEach(receber)
+    if (l.length < 100) break
+  }
+  marcarLida()
+}
+
+// ------------------------------------------------------------------ enviar
+const gerarId = () =>
+  (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`).slice(0, 40)
+
+const enviar = async () => {
+  if (!podeEnviar.value || !atual.value) return
+  if (editando.value) return salvarEdicao()
+  const nomes = mencoes.value.filter((p) => texto.value.includes(`@${p.nome}`))
+  const r = respondendo.value
+  const provisoria = novaProvisoria(texto.value.trim(), nomes, [...anexos.value], r)
+  mensagens.value.push(provisoria)
+  texto.value = ''
+  anexos.value = []
+  respondendo.value = null
+  mencoes.value = []
+  sugestoes.value = []
+  ultimoDigitando = 0
+  rolarFim()
+  await transmitir(provisoria)
+}
+
+const novaProvisoria = (conteudo: string, nomes: Api.Membro[], comAnexos: Api.Anexo[], r: any) => ({
+  clienteId: gerarId(),
+  conversaId: atual.value!.id,
+  remetenteId: meuId,
+  tipo: 'texto',
+  conteudo,
+  apagada: false,
+  editada: false,
+  mencoes: nomes.map((p) => ({ id: p.id, nome: p.nome })),
+  anexos: comAnexos,
+  resposta: r
+    ? { id: r.id, remetente: r.remetente, trecho: (r.conteudo || 'Anexo').slice(0, 120) }
+    : undefined,
+  criadaEm: Date.now(),
+  enviando: true,
+  falhou: false
+})
+
+const transmitir = async (p: any) => {
+  try {
+    const r = await Api.enviar({
+      conversaId: p.conversaId,
+      clienteId: p.clienteId,
+      conteudo: p.conteudo,
+      respostaId: p.resposta?.id,
+      mencoes: p.mencoes.map((x: any) => x.id),
+      anexoIds: p.anexos.map((a: any) => a.id)
+    })
+    receber(r)
+    carregarConversas()
+  } catch {
+    // o mesmo número da tentativa garante que reenviar não duplica, mesmo se o servidor chegou a gravar
+    const i = mensagens.value.findIndex((x) => x.clienteId === p.clienteId)
+    if (i >= 0) mensagens.value[i] = { ...mensagens.value[i], enviando: false, falhou: true }
+  }
+}
+const reenviar = (m: any) => {
+  const i = mensagens.value.findIndex((x) => x.clienteId === m.clienteId)
+  if (i >= 0) mensagens.value[i] = { ...m, enviando: true, falhou: false }
+  transmitir(m)
+}
+const aoEnter = (e: KeyboardEvent) => {
+  if (e.shiftKey || e.isComposing) return
+  e.preventDefault()
+  enviar()
+}
+const responder = (m: any) => {
+  respondendo.value = m
+  campo.value?.focus()
+}
+
+const iniciarEdicao = (m: any) => {
+  editando.value = m
+  texto.value = m.conteudo
+  mencoes.value = (m.mencoes || []).map((p: any) => ({ ...p, papel: 'membro' }))
+  respondendo.value = null
+  campo.value?.focus()
+}
+const cancelarEdicao = () => {
+  if (editando.value) texto.value = ''
+  editando.value = null
+}
+const salvarEdicao = async () => {
+  const nomes = mencoes.value.filter((p) => texto.value.includes(`@${p.nome}`))
+  await Api.editar({
+    mensagemId: editando.value.id,
+    conteudo: texto.value,
+    mencoes: nomes.map((p) => p.id)
+  })
+  editando.value = null
+  texto.value = ''
+  mencoes.value = []
+}
+const apagar = async (m: any) => {
+  await message.confirm(
+    'Apagar esta mensagem para todos? Quem administra o sistema ainda pode consultá-la em uma apuração.'
+  )
+  await Api.apagar(m.id)
+}
+const reagir = (m: any, emoji: string) => Api.reagir(m.id, emoji).catch(() => {})
+
+// ------------------------------------------------------------------ anexos: clipe, colar e arrastar
+const subir = async (arquivo: File) => {
+  if (!atual.value || editando.value || !arquivo) return
+  if (!config.anexosLigados) {
+    message.warning('O envio de arquivos no chat está desligado')
+    return
+  }
+  if (arquivo.size > config.anexoMaxMb * 1024 * 1024) {
+    message.warning(`${arquivo.name} passa de ${config.anexoMaxMb} MB, o limite do chat`)
+    return
+  }
+  subindo.value = true
+  try {
+    anexos.value.push(await Api.anexar(atual.value.id, arquivo))
+  } finally {
+    subindo.value = false
+  }
+}
+
+/** Print colado vem como "image.png": ganha nome com data e hora, para não virar vários "image.png" iguais. */
+const nomearPrint = (f: File) => {
+  if (!/^image\.(png|jpe?g|gif|webp)$/i.test(f.name)) return f
+  const d = new Date()
+  const p = (n: number) => String(n).padStart(2, '0')
+  const ext = f.name.split('.').pop()
+  const nome = `print-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}.${ext}`
+  return new File([f], nome, { type: f.type })
+}
+
+const aoColar = async (e: ClipboardEvent) => {
+  const arquivos = [...(e.clipboardData?.files || [])]
+  if (!arquivos.length) return
+  // texto copiado do Office também traz uma imagem: com texto junto, fica o texto
+  if (e.clipboardData?.getData('text/plain')) return
+  e.preventDefault()
+  for (const f of arquivos) await subir(nomearPrint(f))
+}
+
+let profundidade = 0
+const temArquivo = (e: DragEvent) => !!e.dataTransfer?.types?.includes('Files')
+const aoArrastar = (e: DragEvent) => {
+  if (!temArquivo(e) || !atual.value || atual.value.desativado || editando.value) return
+  if (e.type === 'dragenter') profundidade++
+  arrastando.value = true
+}
+const aoSairArrasto = () => {
+  profundidade = Math.max(0, profundidade - 1)
+  if (!profundidade) arrastando.value = false
+}
+const aoSoltar = async (e: DragEvent) => {
+  profundidade = 0
+  arrastando.value = false
+  if (!atual.value || atual.value.desativado) return
+  for (const f of [...(e.dataTransfer?.files || [])]) await subir(f)
+}
+
+// ------------------------------------------------------------------ escrever: emoji, menção, digitando
+/** Entra onde o cursor está, não no fim do texto. */
+const inserirEmoji = (e: string) => {
+  const area: HTMLTextAreaElement | undefined = campo.value?.textarea
+  const ini = area?.selectionStart ?? texto.value.length
+  const fim = area?.selectionEnd ?? texto.value.length
+  texto.value = texto.value.slice(0, ini) + e + texto.value.slice(fim)
+  nextTick(() => {
+    area?.focus()
+    area?.setSelectionRange(ini + e.length, ini + e.length)
+  })
+}
+
+let ultimoDigitando = 0
+const aoDigitar = () => {
+  // avisa no máximo a cada 4 segundos, e só quando há texto
+  if (texto.value.trim() && !editando.value && Date.now() - ultimoDigitando > 4000 && atual.value) {
+    ultimoDigitando = Date.now()
+    Api.digitando(atual.value.id).catch(() => {})
+  }
+  const m = texto.value.match(/@([^\s@]*)$/)
+  if (!m || atual.value?.tipo !== 'grupo') {
+    sugestoes.value = []
+    return
+  }
+  const t = m[1].toLowerCase()
+  sugestoes.value = (atual.value.membros || [])
+    .filter((p) => p.id !== meuId && p.nome.toLowerCase().includes(t))
+    .slice(0, 6)
+}
+const escolherMencao = (p: Api.Membro) => {
+  texto.value = texto.value.replace(/@([^\s@]*)$/, `@${p.nome} `)
+  if (!mencoes.value.some((x) => x.id === p.id)) mencoes.value.push(p)
+  sugestoes.value = []
+  campo.value?.focus()
+}
+
+// ------------------------------------------------------------------ silenciar e fixar
+const alternar = async (campoPref: 'silenciada' | 'fixada') => {
+  if (!atual.value) return
+  const valor = !atual.value[campoPref]
+  await Api.preferencia({ conversaId: atual.value.id, [campoPref]: valor })
+  atual.value[campoPref] = valor
+  await carregarConversas(true)
+  atualizarNaoLidas()
+}
+
+// ------------------------------------------------------------------ chamado a partir da mensagem
+const chamadoRef = ref()
+let mensagemDoChamado: any = null
+const escaparHtml = (s: string) =>
+  s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+const abrirChamado = (m: any) => {
+  mensagemDoChamado = m
+  // o campo de solicitante mostra o nome já na abertura, sem esperar a busca pelo número
+  if (m.remetenteId !== meuId)
+    lembrarUsuarios([{ id: m.remetenteId, nickname: m.remetente } as UserVO])
+  const conteudo: string = m.conteudo || ''
+  const primeira = conteudo.split('\n').find((l: string) => l.trim()) || 'Pedido feito pelo chat'
+  const quando = new Date(m.criadaEm).toLocaleString('pt-BR', {
+    dateStyle: 'short',
+    timeStyle: 'short'
+  })
+  const anexosTexto = (m.anexos || []).map((a: any) => escaparHtml(a.nome)).join(', ')
+  const descricao =
+    `<p>${escaparHtml(conteudo).replace(/\n/g, '<br>')}</p>` +
+    (anexosTexto ? `<p>Anexos, que continuam no chat: ${anexosTexto}</p>` : '') +
+    `<p><em>Mensagem de ${escaparHtml(m.remetente || '')} no chat interno (${escaparHtml(atual.value?.nome || '')}), em ${quando}.</em></p>`
+  chamadoRef.value?.open(
+    {
+      titulo: primeira.trim().slice(0, 100),
+      descricao,
+      solicitanteIds: m.remetenteId !== meuId ? [m.remetenteId] : []
+    },
+    'Chat interno'
+  )
+}
+/** Responde a mensagem com o número do chamado, que vira link para quem lê. */
+const chamadoAberto = async (id: number) => {
+  const m = mensagemDoChamado
+  mensagemDoChamado = null
+  if (!m || !atual.value || atual.value.desativado) return
+  const p = novaProvisoria(`Abri o chamado #${id} para isto.`, [], [], m)
+  mensagens.value.push(p)
+  rolarFim()
+  await transmitir(p)
+}
+
+// ------------------------------------------------------------------ grupo
+const grupo = reactive<{ visivel: boolean; nome: string; novo?: number; pessoas: Api.Pessoa[] }>({
+  visivel: false,
+  nome: '',
+  pessoas: []
+})
+const abrirGrupo = () => {
+  grupo.nome = ''
+  grupo.visivel = true
+}
+const recarregarAtual = async () => {
+  if (atual.value) atual.value = await Api.getConversa(atual.value.id)
+}
+const renomear = async () => {
+  await Api.renomearGrupo({ conversaId: atual.value!.id, nome: grupo.nome })
+  grupo.nome = ''
+}
+const procurarParaGrupo = async (t: string) => {
+  grupo.pessoas = await Api.getPessoas(t)
+}
+const adicionar = async (id: number) => {
+  await Api.adicionarMembros({ conversaId: atual.value!.id, userIds: [id] })
+  grupo.novo = undefined
+}
+const remover = async (p: Api.Membro) => {
+  await message.confirm(`Remover ${p.nome} do grupo?`)
+  await Api.removerMembro(atual.value!.id, p.id)
+}
+const sair = async () => {
+  await message.confirm('Sair deste grupo? Você deixa de ver as mensagens.')
+  await Api.sairDoGrupo(atual.value!.id)
+  grupo.visivel = false
+  await carregarConversas(true)
+  emit('saiu')
+}
+
+// ------------------------------------------------------------------ tempo real
+const desligar = [
+  ouvir(async (tipo, c) => {
+    if (c?.conversaId !== props.conversaId) return
+    if (tipo === 'chat-mensagem') {
+      const fim = noFim() || c.remetenteId === meuId
+      receber(c)
+      if (fim) await rolarFim()
+      marcarLida()
+    } else if (tipo === 'chat-atualizada') {
+      const i = mensagens.value.findIndex((m) => m.id === c.id)
+      if (i >= 0) mensagens.value[i] = { ...mensagens.value[i], ...c }
+    } else if (tipo === 'chat-conversa') {
+      await carregarConversas(true)
+      if (conversas.value.some((x) => x.id === c.conversaId)) await recarregarAtual()
+      else emit('saiu') // a pessoa foi removida do grupo
+    } else if (tipo === 'chat-lida' && c.userId && c.userId !== meuId) {
+      const p = atual.value?.membros?.find((x) => x.id === c.userId)
+      if (p) p.ultimaLidaSeq = Math.max(p.ultimaLidaSeq || 0, c.seq)
+    }
+  }),
+  aoReconectar(() => {
+    recarregarAtual()
+    completar()
+  })
+]
+
+// conta como aberta só enquanto está à vista
+let soltar: (() => void) | null = null
+const registrar = () => {
+  soltar?.()
+  soltar = props.ativo ? registrarAberta(props.conversaId) : null
+}
+watch(
+  () => props.conversaId,
+  () => {
+    registrar()
+    carregar()
+  }
+)
+watch(
+  () => props.ativo,
+  (v) => {
+    registrar()
+    if (v) {
+      marcarLida()
+      nextTick(() => campo.value?.focus())
+    }
+  }
+)
+const aoVoltarATela = () => {
+  if (document.visibilityState === 'visible') marcarLida()
+}
+
+onMounted(() => {
+  registrar()
+  carregar()
+  Api.getConfig()
+    .then((c) => Object.assign(config, c))
+    .catch(() => {})
+  document.addEventListener('visibilitychange', aoVoltarATela)
+})
+onBeforeUnmount(() => {
+  soltar?.()
+  document.removeEventListener('visibilitychange', aoVoltarATela)
+  desligar.forEach((off) => off())
+})
+
+defineExpose({ irParaMensagem })
+</script>
+
+<style scoped>
+.painel {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.topo {
+  display: flex;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--el-border-color-lighter);
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.compacto .topo {
+  padding: 6px 10px;
+}
+
+.nome-conversa {
+  display: flex;
+  overflow: hidden;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  align-items: center;
+}
+
+.sub {
+  overflow: hidden;
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.unidade {
+  color: var(--el-text-color-regular);
+}
+
+.digitando {
+  font-style: italic;
+  color: var(--el-color-primary);
+}
+
+.aviso {
+  padding: 4px 14px;
+  font-size: 12px;
+  color: var(--el-color-warning);
+  background: var(--el-color-warning-light-9);
+}
+
+.mensagens {
+  min-height: 0;
+  padding: 10px 14px;
+  overflow-y: auto;
+  flex: 1;
+}
+
+.compacto .mensagens {
+  padding: 8px 10px;
+}
+
+.compor {
+  position: relative;
+  padding: 10px 14px;
+  border-top: 1px solid var(--el-border-color-lighter);
+}
+
+.compacto .compor {
+  padding: 8px 10px;
+}
+
+.contexto {
+  display: flex;
+  padding: 4px 8px;
+  margin-bottom: 6px;
+  font-size: 12px;
+  background: var(--el-fill-color-light);
+  border-radius: 4px;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+
+.sugestoes {
+  position: absolute;
+  bottom: 100%;
+  left: 60px;
+  z-index: 5;
+  min-width: 220px;
+  background: var(--el-bg-color-overlay);
+  border: 1px solid var(--el-border-color);
+  border-radius: 4px;
+}
+
+.sugestao {
+  padding: 6px 10px;
+  cursor: pointer;
+}
+
+.sugestao:hover {
+  background: var(--el-fill-color);
+}
+
+.pessoa {
+  display: flex;
+  padding: 6px 8px;
+  border-radius: 4px;
+  align-items: center;
+  gap: 8px;
+}
+
+.soltar {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  font-weight: 600;
+  color: var(--el-color-primary);
+  pointer-events: none;
+  background: rgb(255 255 255 / 85%);
+  border: 2px dashed var(--el-color-primary);
+  border-radius: 8px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+html.dark .soltar {
+  background: rgb(20 20 20 / 85%);
+}
+</style>

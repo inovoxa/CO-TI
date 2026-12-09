@@ -100,15 +100,21 @@ public final class ChatVOs {
         private String unidade;
         private String avatar;
         private Boolean online;
+        /** Com o portal aberto, mas em segundo plano */
+        private Boolean inativo;
     }
 
     @Data
     public static class Membro {
         private Long id;
         private String nome;
+        private String unidade;
         private String avatar;
         private String papel;
         private Boolean online;
+        private Boolean inativo;
+        /** Até onde a pessoa leu: é o "visto por" das mensagens */
+        private Long ultimaLidaSeq;
     }
 
     @Data
@@ -119,7 +125,16 @@ public final class ChatVOs {
         private String avatar;
         /** Na conversa direta, a outra pessoa */
         private Long outroId;
+        /** Na conversa direta: a unidade (setor) da outra pessoa */
+        private String unidade;
         private Boolean online;
+        private Boolean inativo;
+        /** Na conversa direta: a outra pessoa foi desativada no sistema e não lê mais o chat */
+        private Boolean desativado;
+        /** Sem aviso, sem janela e fora do contador; menção ainda avisa */
+        private Boolean silenciada;
+        /** No topo da lista */
+        private Boolean fixada;
         /** Na conversa direta: a outra pessoa está com a resposta automática valendo */
         private Boolean ausente;
         @com.fasterxml.jackson.annotation.JsonFormat(pattern = "yyyy-MM-dd")
@@ -165,6 +180,8 @@ public final class ChatVOs {
         private Long seq;
         private Long remetenteId;
         private String remetente;
+        /** Unidade (setor) de quem escreveu */
+        private String unidade;
         private String avatar;
         private String tipo;
         /** Vazio se apagada */
@@ -176,6 +193,32 @@ public final class ChatVOs {
         private List<Pessoa> mencoes;
         private List<AnexoResp> anexos;
         private LocalDateTime criadaEm;
+        private List<Reacao> reacoes;
+    }
+
+    /** Uma reação e quem reagiu com ela */
+    @Data
+    public static class Reacao {
+        private String emoji;
+        private List<Pessoa> pessoas = new ArrayList<>();
+    }
+
+    @Data
+    public static class ReagirReq {
+        @NotNull
+        private Long mensagemId;
+        @NotBlank
+        @Size(max = 16)
+        private String emoji;
+    }
+
+    /** Preferências da pessoa nesta conversa; o que vier vazio não muda */
+    @Data
+    public static class PreferenciaReq {
+        @NotNull
+        private Long conversaId;
+        private Boolean silenciada;
+        private Boolean fixada;
     }
 
     /** Resultado da busca: a mensagem e onde ela está. */

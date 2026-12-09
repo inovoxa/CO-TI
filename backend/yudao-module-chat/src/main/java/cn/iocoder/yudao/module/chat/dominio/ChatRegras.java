@@ -89,6 +89,21 @@ public final class ChatRegras {
         return Boolean.TRUE.equals(ativa) && (inicio == null || !hoje.isBefore(inicio)) && (fim == null || !hoje.isAfter(fim));
     }
 
+    /** Reações rápidas aceitas: uma lista curta e fixa, para ninguém gravar texto qualquer no lugar do emoji. */
+    public static final java.util.List<String> REACOES = java.util.List.of("👍", "✅", "❤️", "😂", "😮", "🙏");
+
+    public static boolean reacaoValida(String emoji) {
+        return emoji != null && REACOES.contains(emoji);
+    }
+
+    /**
+     * Presença guardada no Redis: "1" = com o portal à vista, "0" = portal aberto em segundo plano. Quem está em segundo
+     * plano demora mais para avisar (o navegador segura o relógio das abas escondidas), então o prazo é maior.
+     */
+    public static java.time.Duration prazoPresenca(boolean ativo) {
+        return java.time.Duration.ofSeconds(ativo ? 90 : 180);
+    }
+
     /** Lista gravada na coluna de menções. */
     public static String juntar(Iterable<Long> ids) {
         StringBuilder s = new StringBuilder();
