@@ -12,10 +12,13 @@ import cn.iocoder.yudao.module.cofre.enums.ErrorCodeConstants;
 import cn.iocoder.yudao.module.identidade.seguranca.CifradorSegredos;
 import cn.iocoder.yudao.module.identidade.service.AuditoriaService;
 import cn.iocoder.yudao.module.identidade.service.MfaService;
+import cn.iocoder.yudao.module.system.api.dept.DeptApi;
 import cn.iocoder.yudao.module.system.api.permission.PermissionApi;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import com.baomidou.mybatisplus.core.toolkit.support.SFunction;
 import org.junit.jupiter.api.BeforeEach;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.ValueOperations;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -56,6 +59,12 @@ class CofreServiceTest {
     private PermissionApi permissionApi;
     @Mock
     private AdminUserApi adminUserApi;
+    @Mock
+    private DeptApi deptApi;
+    @Mock
+    private StringRedisTemplate redis;
+    @Mock
+    private ValueOperations<String, String> valores;
     @Spy
     private CifradorSegredos cifrador = new CifradorSegredos(Base64.getEncoder().encodeToString(new byte[32]));
     @InjectMocks
@@ -65,6 +74,9 @@ class CofreServiceTest {
     void preparar() {
         when(pastaMapper.selectById(PASTA)).thenReturn(PastaDO.builder().id(PASTA).nome("Servidores").build());
         when(mfaService.exige(PESSOA)).thenReturn(true);
+        // cofre aberto com o código; os testes de abrir e fechar mudam isso
+        when(redis.hasKey(CofreService.CHAVE_ABERTO + PESSOA)).thenReturn(true);
+        when(redis.opsForValue()).thenReturn(valores);
         String cifrada = cifrador.cifrar("s3nha", CofreService.contextoSenha(SEGREDO));
         when(segredoMapper.selectById(SEGREDO)).thenReturn(SegredoDO.builder().id(SEGREDO).pastaId(PASTA).nome("root")
                 .senhaCifrada(cifrada).build());
@@ -182,7 +194,43 @@ class CofreServiceTest {
     void listaDeSenhasDeOutraPastaEhRecusada() {
         when(membroMapper.selectList(any(SFunction.class), eq(PESSOA))).thenReturn(List.of());
 
-        falhaCom(ErrorCodeConstants.PASTA_SEM_ACESSO.getCode(), () -> service.segredos(PASTA, null, PESSOA));
+        falhaCom(ErrorCodeConstants.PASTA_SEM_ACESSO.getCode(), () -> service.segredos(PASTA, null, null, PESSOA));
+    }
+
+
+    @Test
+    void cofreFechadoNaoMostraASenhaMesmoComMfaAtivo() {
+        papel(PastaMembroDO.VER);
+        when(redis.hasKey(CofreService.CHAVE_ABERTO + PESSOA)).thenReturn(false);
+
+        falhaCom(ErrorCodeConstants.COFRE_FECHADO.getCode(), () -> service.revelar(SEGREDO, PESSOA));
+        verify(auditoria, never()).registrar(eq("cofre.senha_vista"), any(), any(), any());
+    }
+
+    @Test
+    void codigoCertoAbreOCofrePorTempoLimitado() {
+        when(mfaService.verificar(PESSOA, "123456")).thenReturn(true);
+
+        service.abrir(" 123 456 ", PESSOA);
+
+        verify(valores).set(eq(CofreService.CHAVE_ABERTO + PESSOA), eq("1"), eq(java.time.Duration.ofMinutes(10)));
+        verify(auditoria).registrar(eq("cofre.aberto"), eq(PESSOA), any(), any());
+    }
+
+    @Test
+    void codigoErradoNaoAbreEFicaNaTrilha() {
+        when(mfaService.verificar(PESSOA, "000000")).thenReturn(false);
+
+        falhaCom(ErrorCodeConstants.COFRE_CODIGO_INVALIDO.getCode(), () -> service.abrir("000000", PESSOA));
+        verify(valores, never()).set(anyString(), anyString(), any(java.time.Duration.class));
+        verify(auditoria).registrar(eq("cofre.abertura_recusada"), eq(PESSOA), any(), any());
+    }
+
+    @Test
+    void codigoDeRecuperacaoNaoAbreOCofre() {
+        falhaCom(ErrorCodeConstants.COFRE_CODIGO_INVALIDO.getCode(), () -> service.abrir("ABCD-EFGH-1234", PESSOA));
+        // nem chega a conferir: o código de recuperação não pode ser gasto aqui
+        verify(mfaService, never()).verificar(anyLong(), anyString());
     }
 
 }

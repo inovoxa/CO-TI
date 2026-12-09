@@ -2,6 +2,9 @@ package cn.iocoder.yudao.module.cofre.controller.admin;
 
 import cn.iocoder.yudao.framework.apilog.core.annotation.ApiAccessLog;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
+import cn.iocoder.yudao.framework.ratelimiter.core.annotation.RateLimiter;
+import cn.iocoder.yudao.framework.ratelimiter.core.keyresolver.impl.PessoaRateLimiterKeyResolver;
+import jakarta.servlet.http.HttpServletResponse;
 import cn.iocoder.yudao.module.cofre.controller.admin.vo.CofreVOs;
 import cn.iocoder.yudao.module.cofre.service.CofreService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -79,8 +82,34 @@ public class CofreController {
     @Operation(summary = "Senhas da pasta, sem o valor")
     @PreAuthorize("@ss.hasPermission('cofre:segredo:usar')")
     public CommonResult<List<CofreVOs.Segredo>> segredos(@RequestParam(value = "pastaId", required = false) Long pastaId,
+                                                         @RequestParam(value = "unidadeId", required = false) Long unidadeId,
                                                          @RequestParam(value = "busca", required = false) String busca) {
-        return success(cofreService.segredos(pastaId, busca, getLoginUserId()));
+        return success(cofreService.segredos(pastaId, unidadeId, busca, getLoginUserId()));
+    }
+
+    @PostMapping("/abrir")
+    @Operation(summary = "Abrir o cofre por alguns minutos com o código do autenticador")
+    @PreAuthorize("@ss.hasPermission('cofre:segredo:usar')")
+    @RateLimiter(time = 300, count = 5, keyResolver = PessoaRateLimiterKeyResolver.class,
+            message = "Muitas tentativas de código. Aguarde 5 minutos.")
+    @ApiAccessLog(requestEnable = false, responseEnable = false)
+    public CommonResult<Long> abrir(@Valid @RequestBody CofreVOs.AbrirReq req) {
+        return success(cofreService.abrir(req.getCodigo(), getLoginUserId()));
+    }
+
+    @PostMapping("/fechar")
+    @Operation(summary = "Fechar o cofre agora")
+    @PreAuthorize("@ss.hasPermission('cofre:segredo:usar')")
+    public CommonResult<Boolean> fechar() {
+        cofreService.fechar(getLoginUserId());
+        return success(true);
+    }
+
+    @GetMapping("/segredo/historico")
+    @Operation(summary = "Quem viu, criou ou alterou a senha (da trilha de auditoria)")
+    @PreAuthorize("@ss.hasPermission('cofre:segredo:usar')")
+    public CommonResult<List<CofreVOs.Evento>> historico(@RequestParam("id") Long id) {
+        return success(cofreService.historico(id, getLoginUserId()));
     }
 
     @PostMapping("/segredo/salvar")
@@ -103,7 +132,12 @@ public class CofreController {
     @Operation(summary = "Ver a senha e as notas (fica na trilha de auditoria)")
     @PreAuthorize("@ss.hasPermission('cofre:segredo:usar')")
     @ApiAccessLog(requestEnable = false, responseEnable = false)
-    public CommonResult<CofreVOs.Revelado> revelar(@RequestParam("id") Long id) {
+    @RateLimiter(time = 60, count = 30, keyResolver = PessoaRateLimiterKeyResolver.class,
+            message = "Muitas senhas vistas em pouco tempo. Aguarde um minuto.")
+    public CommonResult<CofreVOs.Revelado> revelar(@RequestParam("id") Long id, HttpServletResponse resposta) {
+        // a senha não fica em cache de navegador nem de proxy
+        resposta.setHeader("Cache-Control", "no-store");
+        resposta.setHeader("Pragma", "no-cache");
         return success(cofreService.revelar(id, getLoginUserId()));
     }
 

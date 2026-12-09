@@ -23,6 +23,8 @@ public final class CofreVOs {
         private String nome;
         @Size(max = 500)
         private String descricao;
+        @Schema(description = "Unidade a que as senhas se referem; vazia = geral")
+        private Long unidadeId;
     }
 
     @Data
@@ -30,6 +32,9 @@ public final class CofreVOs {
         private Long id;
         private String nome;
         private String descricao;
+        private Long unidadeId;
+        @Schema(description = "Nome atual da unidade, lido do cadastro")
+        private String unidade;
         @Schema(description = "1 vê, 2 edita, 3 gerencia; vazio = não é membro (só para quem administra o cofre)")
         private Integer meuPapel;
         private Long totalSegredos;
@@ -84,8 +89,12 @@ public final class CofreVOs {
         private String usuario;
         private String url;
         private Boolean temNotas;
+        private Long unidadeId;
+        private String unidade;
         private LocalDateTime senhaAlteradaEm;
         private Boolean podeEditar;
+        @Schema(description = "Pessoas que não têm mais acesso e viram a senha depois da última troca (0 = nada pendente)")
+        private Integer trocarPorSaida;
     }
 
     @Data
@@ -101,6 +110,32 @@ public final class CofreVOs {
         private Boolean podeAdministrar;
         @Schema(description = "A pessoa já pode ver senhas (tem a verificação em duas etapas, se exigida)")
         private Boolean podeRevelar;
+        @Schema(description = "Ver senha pede o código do autenticador de tempos em tempos")
+        private Boolean exigeCodigo;
+        @Schema(description = "Segundos até o cofre fechar e pedir o código de novo (0 = fechado; vazio = não pede código)")
+        private Long segundosAberto;
+    }
+
+    @Data
+    @ToString(exclude = "codigo")
+    public static class AbrirReq {
+        @NotBlank(message = "Informe o código do autenticador")
+        @Size(max = 16)
+        private String codigo;
+    }
+
+    @Data
+    public static class Evento {
+        private LocalDateTime momento;
+        @Schema(description = "vista, criada ou alterada")
+        private String acao;
+        private Long userId;
+        private String pessoa;
+        @Schema(description = "Unidade atual da pessoa, lida do cadastro")
+        private String unidade;
+        private String ip;
+        @Schema(description = "A pessoa ainda pode ver a senha hoje")
+        private Boolean temAcesso;
     }
 
 }

@@ -11,11 +11,13 @@ import cn.iocoder.yudao.module.cofre.dal.mysql.SegredoMapper;
 import cn.iocoder.yudao.module.identidade.seguranca.CifradorSegredos;
 import cn.iocoder.yudao.module.identidade.service.AuditoriaService;
 import cn.iocoder.yudao.module.identidade.service.MfaService;
+import cn.iocoder.yudao.module.system.api.dept.DeptApi;
 import cn.iocoder.yudao.module.system.api.permission.PermissionApi;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
 import jakarta.annotation.Resource;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -60,8 +62,58 @@ public class CofreService {
     @Resource
     private AdminUserApi adminUserApi;
 
+    @Resource
+    private DeptApi deptApi;
+    @Resource
+    private StringRedisTemplate redis;
+
     @Value("${coti.cofre.exigir-mfa:true}")
     private boolean exigirMfa = true;
+
+    /** Depois de digitar o código do autenticador, quanto tempo o cofre fica aberto para a pessoa */
+    @Value("${coti.cofre.minutos-aberto:10}")
+    private int minutosAberto = 10;
+
+    static final String CHAVE_ABERTO = "coti:cofre:aberto:";
+    private static final java.util.regex.Pattern CODIGO_TOTP = java.util.regex.Pattern.compile("\\d{6}");
+
+    // ------------------------------------------------------------------ abrir com código
+
+    /**
+     * Abre o cofre por alguns minutos com o código do autenticador. Ter a verificação em duas etapas ativa não basta:
+     * quem pega uma sessão esquecida aberta não vê senha sem o celular da pessoa. Só aceita o código de 6 dígitos,
+     * para não gastar os códigos de recuperação.
+     */
+    public Long abrir(String codigo, Long userId) {
+        if (!exigirMfa) {
+            return null;
+        }
+        if (!mfaService.exige(userId)) {
+            throw exception(COFRE_EXIGE_MFA);
+        }
+        String c = codigo == null ? "" : codigo.replaceAll("\\s", "");
+        if (!CODIGO_TOTP.matcher(c).matches() || !mfaService.verificar(userId, c)) {
+            auditoria.registrar("cofre.abertura_recusada", userId, null, Map.of());
+            throw exception(COFRE_CODIGO_INVALIDO);
+        }
+        redis.opsForValue().set(CHAVE_ABERTO + userId, "1", java.time.Duration.ofMinutes(minutosAberto));
+        auditoria.registrar("cofre.aberto", userId, null, Map.of("minutos", minutosAberto));
+        return segundosAberto(userId);
+    }
+
+    /** Fecha o cofre na hora (botão "Fechar cofre"). */
+    public void fechar(Long userId) {
+        redis.delete(CHAVE_ABERTO + userId);
+    }
+
+    /** Segundos até o cofre fechar sozinho (0 = fechado). Em segundos, e não em horário, para não depender do relógio do computador da pessoa. */
+    private Long segundosAberto(Long userId) {
+        if (!exigirMfa) {
+            return null;
+        }
+        Long segundos = redis.getExpire(CHAVE_ABERTO + userId, java.util.concurrent.TimeUnit.SECONDS);
+        return segundos == null || segundos <= 0 ? 0L : segundos;
+    }
 
     // ------------------------------------------------------------------ pastas
 
@@ -71,6 +123,7 @@ public class CofreService {
                 .collect(Collectors.toMap(PastaMembroDO::getPastaId, PastaMembroDO::getPapel));
         List<PastaDO> pastas = admin ? pastaMapper.selectList()
                 : meus.isEmpty() ? List.of() : pastaMapper.selectBatchIds(meus.keySet());
+        Map<Long, String> unidades = nomesUnidades(pastas.stream().map(PastaDO::getUnidadeId).toList());
         List<CofreVOs.Pasta> lista = pastas.stream().sorted(Comparator.comparing(PastaDO::getNome, String.CASE_INSENSITIVE_ORDER))
                 .map(p -> {
                     Integer papel = meus.get(p.getId());
@@ -78,6 +131,8 @@ public class CofreService {
                     v.setId(p.getId());
                     v.setNome(p.getNome());
                     v.setDescricao(p.getDescricao());
+                    v.setUnidadeId(p.getUnidadeId());
+                    v.setUnidade(unidades.get(p.getUnidadeId()));
                     v.setMeuPapel(papel);
                     // quem só administra não vê nem quantas senhas há na pasta
                     v.setTotalSegredos(papel == null ? null : segredoMapper.selectCount(SegredoDO::getPastaId, p.getId()));
@@ -88,6 +143,8 @@ public class CofreService {
         r.setPastas(lista);
         r.setPodeAdministrar(admin);
         r.setPodeRevelar(!exigirMfa || mfaService.exige(userId));
+        r.setExigeCodigo(exigirMfa);
+        r.setSegundosAberto(segundosAbertoSemFalhar(userId));
         return r;
     }
 
@@ -95,18 +152,28 @@ public class CofreService {
     public Long salvarPasta(CofreVOs.PastaReq req, Long userId) {
         String nome = req.getNome().trim();
         String descricao = vazioNulo(req.getDescricao());
+        Long unidadeId = req.getUnidadeId();
+        if (unidadeId != null) {
+            deptApi.validateDeptList(List.of(unidadeId));
+        }
+        Map<String, Object> det = new HashMap<>();
+        det.put("nome", nome);
+        det.put("unidade", unidadeId);
         try {
             if (req.getId() == null) {
-                PastaDO p = PastaDO.builder().nome(nome).descricao(descricao).build();
+                PastaDO p = PastaDO.builder().nome(nome).descricao(descricao).unidadeId(unidadeId).build();
                 pastaMapper.insert(p);
                 membroMapper.insert(PastaMembroDO.builder().pastaId(p.getId()).userId(userId).papel(GERENCIAR).build());
-                auditoria.registrar("cofre.pasta_criada", userId, null, Map.of("pasta", p.getId(), "nome", nome));
+                det.put("pasta", p.getId());
+                auditoria.registrar("cofre.pasta_criada", userId, null, det);
                 return p.getId();
             }
             exigirGestao(pastaExistente(req.getId()).getId(), userId);
             pastaMapper.update(null, new com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper<PastaDO>()
-                    .eq(PastaDO::getId, req.getId()).set(PastaDO::getNome, nome).set(PastaDO::getDescricao, descricao));
-            auditoria.registrar("cofre.pasta_alterada", userId, null, Map.of("pasta", req.getId(), "nome", nome));
+                    .eq(PastaDO::getId, req.getId()).set(PastaDO::getNome, nome).set(PastaDO::getDescricao, descricao)
+                    .set(PastaDO::getUnidadeId, unidadeId));
+            det.put("pasta", req.getId());
+            auditoria.registrar("cofre.pasta_alterada", userId, null, det);
             return req.getId();
         } catch (DuplicateKeyException e) {
             throw exception(PASTA_NOME_REPETIDO);
@@ -178,8 +245,12 @@ public class CofreService {
 
     // ------------------------------------------------------------------ senhas
 
-    /** Sem a senha nem as notas. {@code pastaId} vazio busca em todas as pastas de que a pessoa é membro. */
-    public List<CofreVOs.Segredo> segredos(Long pastaId, String busca, Long userId) {
+    /**
+     * Sem a senha nem as notas. {@code pastaId} vazio busca em todas as pastas de que a pessoa é membro;
+     * {@code unidadeId} restringe às pastas daquela unidade (0 = pastas sem unidade). A unidade só filtra: quem vê
+     * continua sendo quem é membro da pasta.
+     */
+    public List<CofreVOs.Segredo> segredos(Long pastaId, Long unidadeId, String busca, Long userId) {
         Map<Long, Integer> meus = membroMapper.selectList(PastaMembroDO::getUserId, userId).stream()
                 .collect(Collectors.toMap(PastaMembroDO::getPastaId, PastaMembroDO::getPapel));
         if (pastaId != null && !meus.containsKey(pastaId)) {
@@ -188,8 +259,16 @@ public class CofreService {
         if (meus.isEmpty()) {
             return List.of();
         }
+        Map<Long, PastaDO> pastas = pastaMapper.selectBatchIds(meus.keySet()).stream()
+                .collect(Collectors.toMap(PastaDO::getId, p -> p));
+        Set<Long> alvo = pastaId != null ? Set.of(pastaId) : pastas.values().stream()
+                .filter(p -> unidadeId == null || (unidadeId == 0 ? p.getUnidadeId() == null : unidadeId.equals(p.getUnidadeId())))
+                .map(PastaDO::getId).collect(Collectors.toSet());
+        if (alvo.isEmpty()) {
+            return List.of();
+        }
         LambdaQueryWrapperX<SegredoDO> q = new LambdaQueryWrapperX<>();
-        q.in(SegredoDO::getPastaId, pastaId != null ? Set.of(pastaId) : meus.keySet());
+        q.in(SegredoDO::getPastaId, alvo);
         q.orderByAsc(SegredoDO::getNome);
         String termo = vazioNulo(busca);
         if (termo != null) {
@@ -197,14 +276,22 @@ public class CofreService {
             q.and(w -> w.apply("nome ILIKE {0}", like).or().apply("usuario ILIKE {0}", like).or().apply("url ILIKE {0}", like));
         }
         List<SegredoDO> lista = segredoMapper.selectList(q);
-        Map<Long, String> nomes = lista.isEmpty() ? Map.of() : pastaMapper.selectBatchIds(
-                lista.stream().map(SegredoDO::getPastaId).collect(Collectors.toSet())).stream()
-                .collect(Collectors.toMap(PastaDO::getId, PastaDO::getNome));
+        if (lista.isEmpty()) {
+            return List.of();
+        }
+        Map<Long, String> unidades = nomesUnidades(pastas.values().stream().map(PastaDO::getUnidadeId).toList());
+        Map<Long, Integer> trocar = new HashMap<>();
+        segredoMapper.trocasPendentes(lista.stream().map(SegredoDO::getId).toList()).forEach(l ->
+                trocar.put(((Number) l.get("segredo")).longValue(), ((Number) l.get("pessoas")).intValue()));
         return lista.stream().map(s -> {
+            PastaDO p = pastas.get(s.getPastaId());
             CofreVOs.Segredo v = new CofreVOs.Segredo();
             v.setId(s.getId());
             v.setPastaId(s.getPastaId());
-            v.setPasta(nomes.get(s.getPastaId()));
+            v.setPasta(p == null ? null : p.getNome());
+            v.setUnidadeId(p == null ? null : p.getUnidadeId());
+            v.setUnidade(p == null ? null : unidades.get(p.getUnidadeId()));
+            v.setTrocarPorSaida(trocar.getOrDefault(s.getId(), 0));
             v.setNome(s.getNome());
             v.setUsuario(s.getUsuario());
             v.setUrl(s.getUrl());
@@ -278,6 +365,10 @@ public class CofreService {
         if (exigirMfa && !mfaService.exige(userId)) {
             throw exception(COFRE_EXIGE_MFA);
         }
+        // sem o Redis não há como saber se o cofre foi aberto: fica fechado
+        if (exigirMfa && !Boolean.TRUE.equals(redis.hasKey(CHAVE_ABERTO + userId))) {
+            throw exception(COFRE_FECHADO);
+        }
         CofreVOs.Revelado r = new CofreVOs.Revelado();
         r.setSenha(cifrador.decifrar(s.getSenhaCifrada(), contextoSenha(id)));
         r.setNotas(s.getNotasCifradas() == null ? null : cifrador.decifrar(s.getNotasCifradas(), contextoNotas(id)));
@@ -285,7 +376,60 @@ public class CofreService {
         return r;
     }
 
+    /**
+     * Quem viu, criou ou alterou a senha, lido da trilha de auditoria. Só para quem edita a pasta: é quem precisa
+     * saber se deve trocar a senha depois que alguém sai.
+     */
+    public List<CofreVOs.Evento> historico(Long id, Long userId) {
+        SegredoDO s = segredoExistente(id);
+        exigirPapel(s.getPastaId(), userId, EDITAR);
+        List<Map<String, Object>> linhas = segredoMapper.historico(id);
+        Set<Long> pessoas = linhas.stream().map(l -> (Number) l.get("userId")).filter(Objects::nonNull)
+                .map(Number::longValue).collect(Collectors.toSet());
+        Map<Long, AdminUserRespDTO> us = adminUserApi.getUserMap(pessoas);
+        Map<Long, String> unidades = nomesUnidades(us.values().stream().map(AdminUserRespDTO::getDeptId).toList());
+        Set<Long> membrosHoje = membroMapper.selectList(PastaMembroDO::getPastaId, s.getPastaId()).stream()
+                .map(PastaMembroDO::getUserId).collect(Collectors.toSet());
+        return linhas.stream().map(l -> {
+            CofreVOs.Evento e = new CofreVOs.Evento();
+            Object momento = l.get("momento");
+            e.setMomento(momento instanceof java.sql.Timestamp t ? t.toLocalDateTime() : (LocalDateTime) momento);
+            e.setAcao(String.valueOf(l.get("acao")).replace("cofre.senha_", ""));
+            e.setIp((String) l.get("ip"));
+            Number uid = (Number) l.get("userId");
+            if (uid != null) {
+                AdminUserRespDTO u = us.get(uid.longValue());
+                e.setUserId(uid.longValue());
+                e.setPessoa(u == null ? "#" + uid : u.getNickname());
+                e.setUnidade(u == null ? null : unidades.get(u.getDeptId()));
+                // desativada no sistema não tem mais acesso, mesmo que siga na lista da pasta
+                e.setTemAcesso(u != null && Objects.equals(u.getStatus(), 0) && membrosHoje.contains(uid.longValue()));
+            }
+            return e;
+        }).toList();
+    }
+
     // ------------------------------------------------------------------ internos
+
+    /** Nome atual de cada unidade, lido do cadastro (a pasta guarda só o id). */
+    private Map<Long, String> nomesUnidades(Collection<Long> ids) {
+        Set<Long> v = ids.stream().filter(Objects::nonNull).collect(Collectors.toSet());
+        if (v.isEmpty()) {
+            return Map.of();
+        }
+        Map<Long, String> r = new HashMap<>();
+        deptApi.getDeptMap(v).forEach((k, d) -> r.put(k, d.getName()));
+        return r;
+    }
+
+    /** Para a tela: se o Redis cair, o cofre aparece fechado em vez de a tela inteira falhar. */
+    private Long segundosAbertoSemFalhar(Long userId) {
+        try {
+            return segundosAberto(userId);
+        } catch (RuntimeException e) {
+            return 0L;
+        }
+    }
 
     static String contextoSenha(Long id) {
         return "cofre:senha:" + id;

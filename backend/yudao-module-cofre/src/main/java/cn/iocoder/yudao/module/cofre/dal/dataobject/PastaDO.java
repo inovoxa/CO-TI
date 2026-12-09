@@ -20,5 +20,7 @@ public class PastaDO extends BaseDO {
     private Long id;
     private String nome;
     private String descricao;
+    /** Unidade (system_dept) a que as senhas da pasta se referem; o nome é lido do cadastro */
+    private Long unidadeId;
 
 }

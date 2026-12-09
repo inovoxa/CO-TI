@@ -17,5 +17,7 @@ public interface ErrorCodeConstants {
     ErrorCode SEGREDO_SENHA_OBRIGATORIA = new ErrorCode(1_107_000_007, "Informe a senha");
     ErrorCode COFRE_SEM_CHAVE_MESTRA = new ErrorCode(1_107_000_008, "O servidor não tem a chave-mestra configurada (CO_TI_CHAVE_MESTRA). Avise o administrador");
     ErrorCode COFRE_EXIGE_MFA = new ErrorCode(1_107_000_009, "Para ver senhas do cofre, ative a verificação em duas etapas em Meu perfil");
+    ErrorCode COFRE_FECHADO = new ErrorCode(1_107_000_010, "O cofre está fechado. Digite o código do autenticador para abrir");
+    ErrorCode COFRE_CODIGO_INVALIDO = new ErrorCode(1_107_000_011, "Código incorreto ou já usado. Confira o autenticador e tente de novo");
 
 }
