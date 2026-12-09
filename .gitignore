@@ -18,3 +18,9 @@ segredos/
 
 # store do pnpm quando o install roda com a pasta montada num contêiner
 .pnpm-store/
+
+# arquivos gravados pelo backend rodando localmente (anexos do chat, pacotes, Kuma)
+backend/arquivos/
+
+# capturas de tela soltas na raiz
+/Captura de tela*.png
