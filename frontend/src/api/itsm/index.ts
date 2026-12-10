@@ -653,6 +653,60 @@ export const getPausaAd = (): Promise<PausaAd> => request.get({ url: '/itsm/exec
 /** Pausar ou retomar toda a automação no AD (só Administrador) */
 export const pausarAd = (pausada: boolean, motivo?: string) =>
   request.put({ url: '/itsm/execucao/pausa', data: { pausada, motivo } })
+// ------------------------------------------------------------------ Conexão SSH com o AD
+
+export interface DadosConexaoAd {
+  modo: 'desligado' | 'simulado' | 'ssh'
+  host: string | null
+  porta: number
+  usuario: string | null
+  autenticacao: 'chave' | 'senha'
+  impressaoDigital: string | null
+  script: string
+  tempoLimiteSeg: number
+  tentativas: number
+}
+export interface TelaConexaoAd {
+  dados: DadosConexaoAd
+  chaveSalva: boolean
+  /** Linha para o authorized_keys do servidor */
+  chavePublica: string | null
+  /** Caminho da chave vinda da variável de ambiente, antes do primeiro "Salvar" */
+  chaveArquivo: string | null
+  senhaSalva: boolean
+  origem: 'ambiente' | 'tela'
+  atualizadoPor: string | null
+  atualizadoEm: string | null
+  modoEmUso: string
+  erroConfiguracao: string | null
+}
+/** Chave ou senha nova; vazio mantém a salva. A chave gerada vai e volta cifrada. */
+export interface SegredosConexaoAd {
+  senha?: string
+  chavePrivada?: string
+  chaveGerada?: string
+}
+export interface TesteConexaoAd {
+  ok: boolean
+  etapas: string[]
+  erro: string | null
+}
+export const getConexaoAd = (): Promise<TelaConexaoAd> => request.get({ url: '/itsm/conexao-ad' })
+export const salvarConexaoAd = (dados: DadosConexaoAd, segredos: SegredosConexaoAd) =>
+  request.put({ url: '/itsm/conexao-ad', data: { dados, ...segredos } })
+export const testarConexaoAd = (
+  dados: DadosConexaoAd,
+  segredos: SegredosConexaoAd
+): Promise<TesteConexaoAd> =>
+  request.post({ url: '/itsm/conexao-ad/testar', data: { dados, ...segredos } })
+export const gerarChaveConexaoAd = (): Promise<{ chavePublica: string; chaveGerada: string }> =>
+  request.post({ url: '/itsm/conexao-ad/gerar-chave' })
+export const chaveServidorAd = (
+  host: string,
+  porta: number
+): Promise<{ algoritmo: string; impressao: string }> =>
+  request.post({ url: '/itsm/conexao-ad/chave-servidor', data: { host, porta } })
+
 export const confirmarExecucao = (id: number) =>
   request.post({ url: '/itsm/execucao/confirmar', params: { id } })
 export const repetirExecucao = (id: number) =>

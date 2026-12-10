@@ -8,9 +8,6 @@ import cn.iocoder.yudao.framework.mybatis.core.query.LambdaQueryWrapperX;
 import cn.iocoder.yudao.module.identidade.seguranca.CifradorSegredos;
 import cn.iocoder.yudao.module.identidade.service.AuditoriaService;
 import cn.iocoder.yudao.module.itsm.ad.ExecutorAd;
-import cn.iocoder.yudao.module.itsm.ad.ExecutorAdSimulado;
-import cn.iocoder.yudao.module.itsm.ad.ExecutorAdSsh;
-import cn.iocoder.yudao.module.itsm.config.ItsmProperties;
 import cn.iocoder.yudao.module.itsm.dal.dataobject.ChamadoDO;
 import cn.iocoder.yudao.module.itsm.dal.dataobject.ExecucaoAdDO;
 import cn.iocoder.yudao.module.itsm.controller.admin.vo.CatalogoVOs;
@@ -22,7 +19,6 @@ import cn.iocoder.yudao.module.system.dal.dataobject.user.AdminUserDO;
 import cn.iocoder.yudao.module.system.dal.mysql.user.AdminUserMapper;
 import cn.iocoder.yudao.module.system.service.user.AdminUserService;
 import com.fasterxml.jackson.core.type.TypeReference;
-import jakarta.annotation.PostConstruct;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Lazy;
@@ -58,8 +54,6 @@ public class ExecucaoAdService {
     @Resource
     private ChamadoMapper chamadoMapper;
     @Resource
-    private ItsmProperties props;
-    @Resource
     private CifradorSegredos cifrador;
     @Resource
     private AuditoriaService auditoria;
@@ -75,27 +69,12 @@ public class ExecucaoAdService {
     @Resource
     private AdminUserService adminUserService;
 
-    private ExecutorAd executor;
+    @Resource
+    private ConexaoAdSshService conexao;
 
-    @PostConstruct
-    void iniciar() {
-        try {
-            executor = switch (props.getAd().getModo()) {
-                case "simulado" -> new ExecutorAdSimulado();
-                case "ssh" -> new ExecutorAdSsh(props.getAd().getSsh());
-                default -> null;
-            };
-        } catch (IllegalStateException e) {
-            // configuração incompleta não derruba o portal: a automação fica desligada e o motivo vai para o log
-            log.error("[ExecucaoAd][automação no AD desligada: {}]", e.getMessage());
-            executor = null;
-        }
-        log.info("[ExecucaoAd][modo de execução no AD: {}]", executor == null ? "desligado" : executor.modo());
-    }
-
-    /** Usado nos testes e na tela para mostrar o modo atual. */
+    /** O modo em uso (a tela "Conexão SSH com o AD" por cima das variáveis de ambiente). */
     public String modo() {
-        return executor == null ? "desligado" : executor.modo();
+        return conexao.modo();
     }
 
     /** Pausa geral: as operações entram na fila, mas nenhuma roda até retomar. */
@@ -198,10 +177,11 @@ public class ExecucaoAdService {
     /** Roda o que estiver pronto (chamado pela tarefa agendada). @return quantas foram processadas */
     @DataPermission(enable = false)
     public int processarFila() {
+        ExecutorAd executor = conexao.executor();
         if (executor == null || execucaoMapper.pausada()) {
             return 0;
         }
-        List<Long> presas = execucaoMapper.marcarInterrompidas(Math.max(300, props.getAd().getSsh().getTempoLimiteSeg() * 3));
+        List<Long> presas = execucaoMapper.marcarInterrompidas(Math.max(300, conexao.atual().getSsh().getTempoLimiteSeg() * 3));
         if (!presas.isEmpty()) {
             log.warn("[processarFila][{} execuções interrompidas marcadas como erro]", presas.size());
             execucaoMapper.selectBatchIds(presas).forEach(e -> sino.avisarErroAd(e.getChamadoId(), e.getAcao()));
@@ -209,14 +189,14 @@ public class ExecucaoAdService {
         int n = 0;
         for (Long id : execucaoMapper.selectIdsProntas(20)) {
             if (execucaoMapper.reivindicar(id) == 1) {
-                executar(execucaoMapper.selectById(id));
+                executar(execucaoMapper.selectById(id), executor);
                 n++;
             }
         }
         return n;
     }
 
-    private void executar(ExecucaoAdDO e) {
+    private void executar(ExecucaoAdDO e, ExecutorAd executor) {
         if (ACOES_COM_SENHA.contains(e.getAcao()) && !cifrador.configurado()) {
             // sem chave-mestra a senha provisória não teria onde ficar com segurança: não executa
             terminar(e, "erro", "Defina CO_TI_CHAVE_MESTRA no servidor: sem ela a senha provisória não pode ser guardada", null, null);
@@ -326,7 +306,7 @@ public class ExecucaoAdService {
     private void falhaDeInfraestrutura(ExecucaoAdDO e, Exception ex) {
         int tentativas = e.getTentativas() == null ? 1 : e.getTentativas();
         log.warn("[executar][execução {} tentativa {}: {}]", e.getId(), tentativas, ex.getMessage());
-        if (tentativas >= props.getAd().getTentativas()) {
+        if (tentativas >= conexao.atual().getTentativas()) {
             terminar(e, "erro", "Falha de comunicação com o AD: " + ex.getMessage(), null, null);
             chamadoService.acompanhamentoSistema(e.getChamadoId(), null, "Automação no AD falhou depois de "
                     + tentativas + " tentativas (" + ex.getMessage() + ").", true);

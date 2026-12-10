@@ -25,7 +25,23 @@ desativar, acesso a pasta, transferência de setor e criação de e-mail) chaman
    ssh-keyscan -t ed25519 dc-automacao.empresa.local | ssh-keygen -lf -
    ```
 
-## Configuração no CO-TI (`.env`)
+## Configuração no CO-TI
+
+O jeito mais simples é a tela **Service Desk → Conexão SSH com o AD** (permissões `itsm:conexao-ad:query` e
+`itsm:conexao-ad:update`). Nela você:
+
+- escolhe o modo (SSH, desligada ou simulada);
+- busca a impressão digital do servidor e confere com
+  `Get-ChildItem C:\ProgramData\ssh\ssh_host_*_key.pub | ForEach-Object { ssh-keygen -lf $_.FullName }`;
+- gera o par de chaves (a tela mostra o comando PowerShell que autoriza a pública na conta) ou cola uma chave que já
+  existe, ou usa senha;
+- testa sem salvar: o teste conecta, entra com a conta e confere o script, o `coti-ad.config.json`, o módulo
+  ActiveDirectory e se a conta enxerga o domínio, sem alterar nada no AD.
+
+Ao salvar, a configuração vale na hora, sem reiniciar. A chave privada e a senha ficam cifradas com a chave-mestra
+(`CO_TI_CHAVE_MESTRA`) e nunca voltam para o navegador. Enquanto nada for salvo na tela, valem as variáveis abaixo.
+
+### Pelas variáveis de ambiente (`.env`)
 
 ```
 CO_TI_AD_EXECUCAO=ssh

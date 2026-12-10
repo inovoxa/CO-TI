@@ -36,6 +36,12 @@
       >
         Automação no AD: {{ ROTULO_MODO[modo] || modo }}
       </el-tag>
+      <router-link v-hasPermi="['itsm:conexao-ad:query']" class="self-start" to="/servicedesk/conexao-ad">
+        <el-button plain>
+          <Icon class="mr-5px" icon="ep:connection" />
+          Conexão com o AD
+        </el-button>
+      </router-link>
       <el-button
         v-if="modo !== 'desligado'"
         v-hasRole="['super_admin']"

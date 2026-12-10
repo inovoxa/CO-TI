@@ -11,7 +11,6 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
-import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.Map;
 
@@ -28,6 +27,8 @@ class AutomacaoAdChaveTest {
     private ExecucaoAdService service;
     @Mock
     private ExecucaoAdMapper execucaoMapper;
+    @Mock
+    private ConexaoAdSshService conexao;
 
     private ExecucaoAdDO criada(boolean aprovacao, boolean ligada) {
         service.criar(1L, "Reset", Map.of(), aprovacao, ligada);
@@ -72,7 +73,7 @@ class AutomacaoAdChaveTest {
 
     @Test
     void pausadaNadaRoda() {
-        ReflectionTestUtils.setField(service, "executor", new ExecutorAdSimulado());
+        when(conexao.executor()).thenReturn(new ExecutorAdSimulado());
         when(execucaoMapper.pausada()).thenReturn(true);
         assertEquals(0, service.processarFila());
         verify(execucaoMapper, never()).selectIdsProntas(anyInt());

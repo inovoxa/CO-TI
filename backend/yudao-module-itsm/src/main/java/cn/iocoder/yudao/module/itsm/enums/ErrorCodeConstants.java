@@ -169,4 +169,7 @@ public interface ErrorCodeConstants {
     ErrorCode CHAMADO_SEM_UNIDADE = new ErrorCode(1_101_015_001, "Informe a unidade do chamado");
     ErrorCode CELULAR_DE_OUTRA_PESSOA = new ErrorCode(1_101_014_001, "Este celular já está no cadastro de outra pessoa; fale com a TI");
 
+    // ========== Conexão SSH com o AD 1-101-016-000 ==========
+    ErrorCode CONEXAO_AD_INVALIDA = new ErrorCode(1_101_016_000, "{}");
+
 }

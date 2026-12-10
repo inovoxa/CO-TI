@@ -44,6 +44,15 @@ public class ItsmProperties {
         /** Tentativas em falha de infraestrutura (rede, SSH) antes de marcar erro */
         private int tentativas = 3;
         private Ssh ssh = new Ssh();
+
+        /** Cópia independente, para a tela aplicar por cima das variáveis de ambiente. */
+        public Ad copia() {
+            Ad c = new Ad();
+            c.setModo(modo);
+            c.setTentativas(tentativas);
+            c.setSsh(ssh.copia());
+            return c;
+        }
     }
 
     @Data
@@ -51,13 +60,32 @@ public class ItsmProperties {
         private String host;
         private int porta = 22;
         private String usuario;
-        /** Caminho do arquivo da chave privada (preferido) */
+        /** Caminho do arquivo da chave privada (variável de ambiente) */
         private String chavePrivada;
+        /** A chave privada em texto (PEM ou OpenSSH), como a tela guarda; vale mais que o caminho */
+        private String chavePrivadaTexto;
+        /** A chave pública na linha do authorized_keys, quando conhecida */
+        private String chavePublica;
         private String senha;
         /** Impressão digital da chave do servidor, ex.: SHA256:abc... (obrigatória) */
         private String impressaoDigital;
         private String script = "C:\\Scripts\\Executar_AD_Automatico.ps1";
         private int tempoLimiteSeg = 120;
+
+        public Ssh copia() {
+            Ssh c = new Ssh();
+            c.setHost(host);
+            c.setPorta(porta);
+            c.setUsuario(usuario);
+            c.setChavePrivada(chavePrivada);
+            c.setChavePrivadaTexto(chavePrivadaTexto);
+            c.setChavePublica(chavePublica);
+            c.setSenha(senha);
+            c.setImpressaoDigital(impressaoDigital);
+            c.setScript(script);
+            c.setTempoLimiteSeg(tempoLimiteSeg);
+            return c;
+        }
     }
 
 }
