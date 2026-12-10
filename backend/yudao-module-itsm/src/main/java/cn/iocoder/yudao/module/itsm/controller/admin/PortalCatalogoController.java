@@ -42,6 +42,7 @@ public class PortalCatalogoController {
     @PostMapping("/catalogo/enviar")
     @Operation(summary = "Enviar um formulário: abre o chamado e devolve o número")
     public CommonResult<Long> enviar(@Valid @RequestBody CatalogoVOs.EnviarReq req) {
+        req.setExigirUnidade(true);
         Long id = formularioService.enviar(req, getLoginUserId());
         celularDoPerfil.preencherSeVazio(getLoginUserId(), req.getRespostas());
         return success(id);

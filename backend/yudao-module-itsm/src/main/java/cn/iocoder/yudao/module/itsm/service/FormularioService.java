@@ -277,6 +277,8 @@ public class FormularioService {
         c.setUrgencia(f.getUrgencia());
         c.setImpacto(f.getImpacto());
         c.setCategoriaId(f.getCategoriaId());
+        c.setUnidadeId(req.getUnidadeId());
+        c.setExigirUnidade(req.isExigirUnidade());
         Long chamadoId = chamadoService.criar(c, userId, f.getId());
 
         respostaMapper.insert(FormularioRespostaDO.builder().formularioId(f.getId()).chamadoId(chamadoId).userId(userId)

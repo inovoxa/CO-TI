@@ -164,6 +164,9 @@ public interface ErrorCodeConstants {
 
     // celular do perfil a partir dos formulários 1-101-014-xxx
     ErrorCode CELULAR_INVALIDO = new ErrorCode(1_101_014_000, "Celular inválido: use o DDD e os 9 dígitos");
+    // unidade do chamado 1-101-015-xxx
+    ErrorCode CHAMADO_UNIDADE_INVALIDA = new ErrorCode(1_101_015_000, "Unidade não encontrada em Unidades e endereços");
+    ErrorCode CHAMADO_SEM_UNIDADE = new ErrorCode(1_101_015_001, "Informe a unidade do chamado");
     ErrorCode CELULAR_DE_OUTRA_PESSOA = new ErrorCode(1_101_014_001, "Este celular já está no cadastro de outra pessoa; fale com a TI");
 
 }

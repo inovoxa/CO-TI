@@ -260,6 +260,11 @@ public class ChamadoService {
         }
 
         LocalDateTime agora = LocalDateTime.now();
+        Long setor = req.getDeptId() != null ? req.getDeptId() : solicitantes.isEmpty() ? null : deptDe(solicitantes.get(0));
+        Long unidade = unidadeDoChamado(req.getUnidadeId());
+        if (unidade == null && req.isExigirUnidade()) {
+            throw exception(CHAMADO_SEM_UNIDADE);
+        }
         ChamadoDO c = ChamadoDO.builder()
                 .titulo(req.getTitulo().trim())
                 .descricao(HtmlSeguro.limpar(req.getDescricao()))
@@ -269,7 +274,8 @@ public class ChamadoService {
                 .prioridade(req.getPrioridade() != null ? req.getPrioridade() : prioridade(req.getUrgencia(), req.getImpacto()))
                 .categoriaId(req.getCategoriaId())
                 .origemId(req.getOrigemId() != null ? req.getOrigemId() : cadastros.origemPadrao(false))
-                .deptId(req.getDeptId() != null ? req.getDeptId() : solicitantes.isEmpty() ? null : deptDe(solicitantes.get(0)))
+                .deptId(setor)
+                .unidadeId(unidade)
                 .registradoPor(userId)
                 .build();
         List<Long> tecnicos = new ArrayList<>(req.getTecnicoIds());
@@ -437,6 +443,8 @@ public class ChamadoService {
         c.setUrgencia(req.getUrgencia());
         c.setImpacto(3);
         c.setCategoriaId(req.getCategoriaId());
+        c.setUnidadeId(req.getUnidadeId());
+        c.setExigirUnidade(req.isExigirUnidade());
         return criar(c, userId);
     }
 
@@ -468,6 +476,9 @@ public class ChamadoService {
         c.setCategoriaId(req.getCategoriaId());
         Optional.ofNullable(req.getOrigemId()).ifPresent(c::setOrigemId);
         Optional.ofNullable(req.getDeptId()).ifPresent(c::setDeptId);
+        if (req.getUnidadeId() != null) {
+            c.setUnidadeId(unidadeDoChamado(req.getUnidadeId()));
+        }
         String slaAntes = nomeSla(c.getSlaSolucaoId());
         if (!Objects.equals(antes.getCategoriaId(), c.getCategoriaId()) || !Objects.equals(antes.getPrioridade(), c.getPrioridade())) {
             slaService.recalcular(c);
@@ -481,7 +492,8 @@ public class ChamadoService {
         diferenca(c.getId(), userId, "impacto", Prioridade.rotulo(antes.getImpacto()), Prioridade.rotulo(c.getImpacto()));
         diferenca(c.getId(), userId, "prioridade", Prioridade.rotulo(antes.getPrioridade()), Prioridade.rotulo(c.getPrioridade()));
         diferenca(c.getId(), userId, "categoria", nomeCategoria(antes.getCategoriaId()), nomeCategoria(c.getCategoriaId()));
-        diferenca(c.getId(), userId, "unidade", nomeDept(antes.getDeptId()), nomeDept(c.getDeptId()));
+        diferenca(c.getId(), userId, "setor", nomeDept(antes.getDeptId()), nomeDept(c.getDeptId()));
+        diferenca(c.getId(), userId, "unidade_atendida", nomeUnidade(antes.getUnidadeId()), nomeUnidade(c.getUnidadeId()));
         if (!Objects.equals(antes.getDescricao(), c.getDescricao())) {
             registrar(c.getId(), userId, "descricao", null, "alterada");
         }
@@ -928,6 +940,35 @@ public class ChamadoService {
         registrar(chamadoId, userId, campo, de, para);
     }
 
+    /**
+     * Unidade do chamado: a cadastrada em Monitoramento → Unidades e endereços (monitor_unit.id). Unidade não é setor:
+     * nada é deduzido do setor de quem pede.
+     */
+    public Long unidadeDoChamado(Long informada) {
+        if (informada != null && !unidadeDoSetorService.porId().containsKey(informada)) {
+            throw exception(CHAMADO_UNIDADE_INVALIDA);
+        }
+        return informada;
+    }
+
+    /** Sugestão para quem vai abrir: a unidade do último chamado em que a pessoa é solicitante. */
+    @DataPermission(enable = false)
+    public Long unidadeDaPessoa(Long userId) {
+        List<Long> deles = atorMapper.selectList(new LambdaQueryWrapperX<ChamadoAtorDO>()
+                        .eq(ChamadoAtorDO::getTipo, AtorTipo.SOLICITANTE.getCodigo()).eq(ChamadoAtorDO::getUserId, userId))
+                .stream().map(ChamadoAtorDO::getChamadoId).toList();
+        if (deles.isEmpty()) {
+            return null;
+        }
+        ChamadoDO ultimo = chamadoMapper.selectOne(new LambdaQueryWrapperX<ChamadoDO>().in(ChamadoDO::getId, deles)
+                .isNotNull(ChamadoDO::getUnidadeId).orderByDesc(ChamadoDO::getId).last("LIMIT 1"));
+        return ultimo == null ? null : ultimo.getUnidadeId();
+    }
+
+    private String nomeUnidade(Long unidadeId) {
+        return unidadeId == null ? null : unidadeDoSetorService.porId().getOrDefault(unidadeId, "#" + unidadeId);
+    }
+
     /** Avisa a tela e as notificações (evento de domínio). */
     public void notificar(Long chamadoId, String acao, Long userId) {
         publicar(chamadoId, acao, userId);
@@ -1181,7 +1222,7 @@ public class ChamadoService {
     private static ChamadoDO copia(ChamadoDO c) {
         return ChamadoDO.builder().titulo(c.getTitulo()).descricao(c.getDescricao()).tipo(c.getTipo())
                 .urgencia(c.getUrgencia()).impacto(c.getImpacto()).prioridade(c.getPrioridade())
-                .categoriaId(c.getCategoriaId()).deptId(c.getDeptId()).build();
+                .categoriaId(c.getCategoriaId()).deptId(c.getDeptId()).unidadeId(c.getUnidadeId()).build();
     }
 
     private String nomePessoa(Long userId) {
@@ -1240,8 +1281,8 @@ public class ChamadoService {
                 .collect(Collectors.toMap(OrigemDO::getId, OrigemDO::getNome));
         Map<Long, DeptRespDTO> depts = deptApi.getDeptMap(chamados.stream().map(ChamadoDO::getDeptId)
                 .filter(Objects::nonNull).collect(Collectors.toSet()));
-        // unidade: a de Monitoramento → Unidades e endereços que contém o setor (não o próprio setor)
-        Map<Long, String> unidades = unidadeDoSetorService.nomeDaUnidade(depts.keySet());
+        // unidade atendida: o nome vem de Monitoramento → Unidades e endereços
+        Map<Long, String> unidades = unidadeDoSetorService.porId();
         Map<Long, List<ChamadoAtorDO>> porChamado = atores.stream().collect(Collectors.groupingBy(ChamadoAtorDO::getChamadoId));
         Map<Long, String> slas = slaMapper.selectList().stream().collect(Collectors.toMap(SlaDO::getId, SlaDO::getNome));
         Map<Long, SatisfacaoDO> pesquisas = satisfacaoMapper.selectList(SatisfacaoDO::getChamadoId, ids).stream()
@@ -1271,7 +1312,8 @@ public class ChamadoService {
             r.setDeptId(c.getDeptId());
             DeptRespDTO d = depts.get(c.getDeptId());
             r.setDept(d == null ? null : d.getName());
-            r.setUnidade(unidades.get(c.getDeptId()));
+            r.setUnidadeId(c.getUnidadeId());
+            r.setUnidade(c.getUnidadeId() == null ? null : unidades.getOrDefault(c.getUnidadeId(), "#" + c.getUnidadeId()));
             r.setAbertoEm(c.getAbertoEm());
             r.setAssumidoEm(c.getAssumidoEm());
             r.setSolucionadoEm(c.getSolucionadoEm());

@@ -78,7 +78,6 @@
         <div class="rotulo">Quem abriu</div>
         <div class="linha">
           <b>{{ a!.solicitante.nome }}</b>
-          <span v-if="a!.solicitante.unidade" class="nota">· {{ a!.solicitante.unidade }}</span>
           <span v-if="a!.solicitante.celular" class="nota">· {{ a!.solicitante.celular }}</span>
           <span v-else class="nota">· sem celular no cadastro</span>
         </div>

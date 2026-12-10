@@ -536,6 +536,7 @@ const CAMPOS: Record<string, string> = {
   prioridade: 'Prioridade',
   categoria: 'Categoria',
   unidade: 'Setor',
+  setor: 'Setor',
   prazo: 'Prazo',
   inicio: 'Início previsto',
   fim: 'Fim previsto',

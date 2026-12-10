@@ -31,7 +31,8 @@ export interface Chamado {
   deptId?: number
   /** Setor de quem pediu */
   dept?: string
-  /** Unidade (Unidades e endereços) que contém o setor */
+  /** Unidade atendida (id em Monitoramento → Unidades e endereços; não é setor) */
+  unidadeId?: number
   unidade?: string
   abertoEm: number
   assumidoEm?: number
@@ -554,9 +555,20 @@ export const getCatalogo = (): Promise<FormularioCatalogo[]> =>
   request.get({ url: '/itsm/portal/catalogo' })
 export const enviarFormulario = (
   formularioId: number,
-  respostas: Record<string, any>
+  respostas: Record<string, any>,
+  unidadeId?: number
 ): Promise<number> =>
-  request.post({ url: '/itsm/portal/catalogo/enviar', data: { formularioId, respostas } })
+  request.post({
+    url: '/itsm/portal/catalogo/enviar',
+    data: { formularioId, respostas, unidadeId }
+  })
+/** Unidades e endereços (id da unidade) e a sugerida: a do último chamado da pessoa */
+export interface UnidadesChamado {
+  lista: { id: number; nome: string }[]
+  minha?: number
+}
+export const getUnidadesChamado = (): Promise<UnidadesChamado> =>
+  request.get({ url: '/itsm/portal/unidades' })
 /** Celular do perfil (só dígitos), para o "Celular para contato" dos formulários */
 export const getMeuCelular = (): Promise<string | null> =>
   request.get({ url: '/itsm/portal/meu-celular' })
@@ -1084,7 +1096,6 @@ export interface AnaliseChamado {
     nome: string
     celular?: string
     email?: string
-    unidade?: string
     recentes: { id: number; titulo: string; status: number; abertoEm: string }[]
   }
   equipamentos: {

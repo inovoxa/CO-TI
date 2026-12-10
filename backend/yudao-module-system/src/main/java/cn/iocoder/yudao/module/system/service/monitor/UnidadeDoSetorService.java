@@ -22,6 +22,17 @@ public class UnidadeDoSetorService {
     @Resource
     private DeptMapper deptMapper;
 
+    /** Unidades e endereços pelo próprio cadastro: id da unidade → nome (ativas primeiro, depois pelo nome). */
+    @DataPermission(enable = false)
+    public Map<Long, String> porId() {
+        Map<Long, String> m = new LinkedHashMap<>();
+        unitMapper.selectList().stream()
+                .sorted(Comparator.comparing(MonitorUnitDO::getStatus, Comparator.nullsLast(Comparator.naturalOrder()))
+                        .thenComparing(MonitorUnitDO::getName, Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER)))
+                .forEach(u -> m.put(u.getId(), u.getName()));
+        return m;
+    }
+
     /** Todas as unidades: departamento da unidade → nome; havendo mais de uma no setor, a ativa e depois pelo nome. */
     @DataPermission(enable = false)
     public Map<Long, String> unidades() {

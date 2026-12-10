@@ -186,6 +186,9 @@
                   />
                 </el-select>
               </el-form-item>
+              <el-form-item label="Unidade">
+                <UnidadeSelect v-model="edicao.unidadeId" />
+              </el-form-item>
               <el-form-item label="Urgência">
                 <el-select v-model="edicao.urgencia">
                   <el-option
@@ -582,6 +585,7 @@ import { checkPermi } from '@/utils/permission'
 import LinhaDoTempo from '../components/LinhaDoTempo.vue'
 import PainelAprovacoes from '../components/PainelAprovacoes.vue'
 import AnaliseAssistente from './AnaliseAssistente.vue'
+import UnidadeSelect from '../components/UnidadeSelect.vue'
 
 defineOptions({ name: 'ChamadoDetalhe' })
 const emit = defineEmits(['alterado'])
@@ -602,6 +606,8 @@ const CAMPOS: Record<string, string> = {
   prioridade: 'Prioridade',
   categoria: 'Categoria',
   unidade: 'Setor',
+  setor: 'Setor',
+  unidade_atendida: 'Unidade',
   descricao: 'Descrição',
   'solicitante+': '+ Solicitante',
   'solicitante-': '− Solicitante',
@@ -691,6 +697,7 @@ const carregar = async (id: number) => {
       titulo: c.titulo,
       tipo: c.tipo,
       categoriaId: c.categoriaId,
+      unidadeId: c.unidadeId,
       urgencia: c.urgencia,
       impacto: c.impacto,
       prioridade: c.prioridade,

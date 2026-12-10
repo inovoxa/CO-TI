@@ -27,11 +27,8 @@ import cn.iocoder.yudao.module.monitoramento.dal.dataobject.MonitorDO;
 import cn.iocoder.yudao.module.monitoramento.dal.mysql.MonMonitorMapper;
 import cn.iocoder.yudao.module.monitoramento.dominio.Estados;
 import cn.iocoder.yudao.module.monitoramento.service.MonitorService;
-import cn.iocoder.yudao.module.system.dal.dataobject.monitor.MonitorUnitDO;
 import cn.iocoder.yudao.module.system.dal.dataobject.user.AdminUserDO;
-import cn.iocoder.yudao.module.system.dal.mysql.monitor.MonitorUnitMapper;
 import cn.iocoder.yudao.module.system.dal.mysql.user.AdminUserMapper;
-import cn.iocoder.yudao.module.system.service.monitor.UnidadeDoSetorService;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -77,11 +74,7 @@ public class AnaliseChamadoService {
     @Resource
     private AdminUserMapper adminUserMapper;
     @Resource
-    private UnidadeDoSetorService unidadeDoSetorService;
-    @Resource
     private AtivoService ativoService;
-    @Resource
-    private MonitorUnitMapper monitorUnitMapper;
     @Resource
     private MonMonitorMapper monMonitorMapper;
     @Resource
@@ -182,9 +175,6 @@ public class AnaliseChamadoService {
         s.setNome(u.getNickname());
         s.setCelular(u.getMobile());
         s.setEmail(u.getEmail());
-        if (u.getDeptId() != null) {
-            s.setUnidade(unidadeDoSetorService.nomeDaUnidade(List.of(u.getDeptId())).get(u.getDeptId()));
-        }
         List<Long> deles = chamadoAtorMapper.selectList(new LambdaQueryWrapperX<ChamadoAtorDO>()
                         .eq(ChamadoAtorDO::getTipo, AtorTipo.SOLICITANTE.getCodigo()).eq(ChamadoAtorDO::getUserId, solicitanteId))
                 .stream().map(ChamadoAtorDO::getChamadoId).filter(id -> !id.equals(c.getId())).distinct().toList();
@@ -241,20 +231,12 @@ public class AnaliseChamadoService {
 
     /** Monitores da unidade do chamado fora do ar agora, ou que caíram nas horas antes da abertura. */
     private List<AnaliseChamadoVOs.Monitor> monitoramento(ChamadoVOs.Resp c) {
-        if (c.getDeptId() == null) {
-            return List.of();
-        }
-        Long unidade = unidadeDoSetorService.unidadeDe(List.of(c.getDeptId())).get(c.getDeptId());
+        Long unidade = c.getUnidadeId();
         if (unidade == null) {
             return List.of();
         }
-        List<Long> unidades = monitorUnitMapper.selectList(MonitorUnitDO::getDeptId, unidade).stream()
-                .map(MonitorUnitDO::getId).toList();
-        if (unidades.isEmpty()) {
-            return List.of();
-        }
         List<MonitorDO> monitores = monMonitorMapper.selectList(new LambdaQueryWrapperX<MonitorDO>()
-                .in(MonitorDO::getUnidadeId, unidades).eq(MonitorDO::getAtivo, true));
+                .eq(MonitorDO::getUnidadeId, unidade).eq(MonitorDO::getAtivo, true));
         if (monitores.isEmpty()) {
             return List.of();
         }

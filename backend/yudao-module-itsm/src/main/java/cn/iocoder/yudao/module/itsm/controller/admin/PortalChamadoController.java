@@ -13,6 +13,7 @@ import cn.iocoder.yudao.module.itsm.service.AprovacaoService;
 import cn.iocoder.yudao.module.itsm.service.CadastroService;
 import cn.iocoder.yudao.module.itsm.service.ChamadoService;
 import cn.iocoder.yudao.module.itsm.service.SurtoService;
+import cn.iocoder.yudao.module.system.service.monitor.UnidadeDoSetorService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
@@ -44,6 +45,30 @@ public class PortalChamadoController {
     private AprovacaoService aprovacaoService;
     @Resource
     private SurtoService surtoService;
+    @Resource
+    private UnidadeDoSetorService unidadeDoSetorService;
+
+    @Data
+    public static class Unidades {
+        /** Unidades e endereços (id da unidade) */
+        private List<Unidade> lista;
+        /** A do último chamado de quem pergunta (para vir já escolhida) */
+        private Long minha;
+    }
+
+    public record Unidade(Long id, String nome) {
+    }
+
+    @GetMapping("/unidades")
+    @Operation(summary = "Unidades para escolher na abertura do chamado, com a sugerida para quem abre")
+    public CommonResult<Unidades> unidades() {
+        Unidades u = new Unidades();
+        u.setLista(unidadeDoSetorService.porId().entrySet().stream()
+                .map(e -> new Unidade(e.getKey(), e.getValue()))
+                .sorted(java.util.Comparator.comparing(Unidade::nome, String.CASE_INSENSITIVE_ORDER)).toList());
+        u.setMinha(chamadoService.unidadeDaPessoa(getLoginUserId()));
+        return success(u);
+    }
 
     @Data
     public static class CategoriaPortal {
@@ -75,6 +100,7 @@ public class PortalChamadoController {
     @PostMapping("/abrir")
     @Operation(summary = "Abrir chamado em meu nome")
     public CommonResult<Long> abrir(@Valid @RequestBody ChamadoVOs.AbrirReq req) {
+        req.setExigirUnidade(true);
         return success(chamadoService.abrirPortal(req, getLoginUserId()));
     }
 

@@ -40,7 +40,7 @@ import static cn.iocoder.yudao.module.itsm.enums.ErrorCodeConstants.*;
  * num problema com um clique; a solução do problema já desce para todos os chamados ligados. Para quem vai abrir
  * chamado: os problemas abertos da unidade dele, para só dizer "é o meu caso" e ser avisado junto.
  *
- * <p>Nada é copiado: a unidade sai do setor do chamado na hora, e o agrupamento é o vínculo problema → chamado que
+ * <p>Nada é copiado: a unidade é a escolhida no chamado (vínculo com Unidades e endereços), e o agrupamento é o vínculo problema → chamado que
  * já existe.
  */
 @Service
@@ -89,7 +89,7 @@ public class SurtoService {
         List<Integer> abertos = Arrays.stream(ChamadoStatus.values()).filter(ChamadoStatus::aberto)
                 .map(ChamadoStatus::getCodigo).toList();
         List<ChamadoDO> recentes = chamadoMapper.selectList(new LambdaQueryWrapperX<ChamadoDO>()
-                .in(ChamadoDO::getStatus, abertos).isNotNull(ChamadoDO::getDeptId)
+                .in(ChamadoDO::getStatus, abertos).isNotNull(ChamadoDO::getUnidadeId)
                 .ge(ChamadoDO::getAbertoEm, LocalDateTime.now().minusMinutes(minutos)));
         if (recentes.isEmpty()) {
             return List.of();
@@ -101,14 +101,12 @@ public class SurtoService {
         List<ChamadoDO> todos = new ArrayList<>(recentes);
         if (!faltam.isEmpty()) {
             todos.addAll(chamadoMapper.selectList(new LambdaQueryWrapperX<ChamadoDO>().in(ChamadoDO::getId, faltam)
-                    .in(ChamadoDO::getStatus, abertos).isNotNull(ChamadoDO::getDeptId)));
+                    .in(ChamadoDO::getStatus, abertos).isNotNull(ChamadoDO::getUnidadeId)));
         }
-        Map<Long, Long> unidade = unidadeDoSetorService.unidadeDe(todos.stream().map(ChamadoDO::getDeptId)
-                .collect(Collectors.toSet()));
         Map<Long, ChamadoDO> porId = todos.stream().collect(Collectors.toMap(ChamadoDO::getId, Function.identity(), (a, b) -> a));
-        List<Surto.Chamado> entrada = todos.stream().map(c -> new Surto.Chamado(c.getId(), unidade.get(c.getDeptId()),
+        List<Surto.Chamado> entrada = todos.stream().map(c -> new Surto.Chamado(c.getId(), c.getUnidadeId(),
                 c.getCategoriaId(), c.getTitulo())).toList();
-        Map<Long, String> nomesUnidade = unidadeDoSetorService.unidades();
+        Map<Long, String> nomesUnidade = unidadeDoSetorService.porId();
 
         List<SurtoVOs.Grupo> r = new ArrayList<>();
         for (List<Surto.Chamado> g : Surto.agrupar(entrada, 2)) {
@@ -185,10 +183,8 @@ public class SurtoService {
             return List.of();
         }
         List<ChamadoDO> chamados = chamadoMapper.selectByIds(problemaDoChamado.keySet());
-        Map<Long, Long> unidade = unidadeDoSetorService.unidadeDe(chamados.stream().map(ChamadoDO::getDeptId)
-                .filter(Objects::nonNull).collect(Collectors.toSet()));
         Map<Long, List<ChamadoDO>> daUnidade = chamados.stream()
-                .filter(c -> c.getDeptId() != null && minha.equals(unidade.get(c.getDeptId())))
+                .filter(c -> minha.equals(c.getUnidadeId()))
                 .collect(Collectors.groupingBy(c -> problemaDoChamado.get(c.getId())));
         if (daUnidade.isEmpty()) {
             return List.of();
@@ -235,6 +231,8 @@ public class SurtoService {
         if (cat != null && Boolean.TRUE.equals(cat.getVisivelPortal()) && Boolean.TRUE.equals(cat.getAtivo())) {
             req.setCategoriaId(cat.getId());
         }
+        // a mesma unidade dos chamados do problema
+        req.setUnidadeId(unidadeDaPessoa(userId));
         Long chamadoId = chamadoService.abrirPortal(req, userId);
         // o vínculo vai direto: quem abre pelo portal não tem o escopo de técnico que o vincular confere
         itilVinculoMapper.insert(ItilVinculoDO.builder().objeto(PROBLEMA).objetoId(problemaId).alvo(CHAMADO)
@@ -261,12 +259,9 @@ public class SurtoService {
         return r;
     }
 
+    /** A unidade da pessoa é a do último chamado dela (unidade não é setor: nada sai do cadastro de setores). */
     private Long unidadeDaPessoa(Long userId) {
-        AdminUserDO u = adminUserMapper.selectById(userId);
-        if (u == null || u.getDeptId() == null) {
-            return null;
-        }
-        return unidadeDoSetorService.unidadeDe(List.of(u.getDeptId())).get(u.getDeptId());
+        return chamadoService.unidadeDaPessoa(userId);
     }
 
     private static SurtoVOs.Item item(ChamadoDO c, Long problemaId) {

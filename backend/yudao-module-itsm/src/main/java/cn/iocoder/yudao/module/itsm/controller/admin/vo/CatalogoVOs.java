@@ -151,6 +151,11 @@ public final class CatalogoVOs {
         private Long formularioId;
         @NotNull
         private Map<String, Object> respostas = new HashMap<>();
+        /** Unidade atendida (id em Unidades e endereços; não é setor); obrigatória no portal */
+        private Long unidadeId;
+        @io.swagger.v3.oas.annotations.media.Schema(hidden = true)
+        @com.fasterxml.jackson.annotation.JsonIgnore
+        private boolean exigirUnidade;
     }
 
     @Data

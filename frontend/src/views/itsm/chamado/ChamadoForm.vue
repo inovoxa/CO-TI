@@ -9,6 +9,9 @@
           show-word-limit
         />
       </el-form-item>
+      <el-form-item label="Unidade" prop="unidadeId">
+        <UnidadeSelect v-model="form.unidadeId" placeholder="Onde é o atendimento" />
+      </el-form-item>
       <el-row>
         <el-col :span="12">
           <el-form-item label="Tipo" prop="tipo">
@@ -118,6 +121,7 @@
 
 <script lang="ts" setup>
 import UsuarioSelect from '@/components/UsuarioSelect/index.vue'
+import UnidadeSelect from '../components/UnidadeSelect.vue'
 import * as ItsmApi from '@/api/itsm'
 import { ESCALA, PRIORIDADES } from '@/api/itsm'
 
@@ -139,6 +143,7 @@ const vazio = () => ({
   impacto: 3,
   prioridade: undefined as number | undefined,
   categoriaId: undefined as number | undefined,
+  unidadeId: undefined as number | undefined,
   origemId: undefined as number | undefined,
   solicitanteIds: [] as number[],
   tecnicoIds: [] as number[],
@@ -146,7 +151,10 @@ const vazio = () => ({
   descricao: ''
 })
 const form = ref(vazio())
-const regras = { titulo: [{ required: true, message: 'Informe o título', trigger: 'blur' }] }
+const regras = {
+  titulo: [{ required: true, message: 'Informe o título', trigger: 'blur' }],
+  unidadeId: [{ required: true, message: 'Escolha a unidade', trigger: 'change' }]
+}
 
 /**
  * @param inicial campos já preenchidos (ex.: chamado aberto a partir de uma mensagem do chat)

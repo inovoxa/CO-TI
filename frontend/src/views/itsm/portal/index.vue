@@ -146,6 +146,9 @@
           placeholder="Escolha a categoria (opcional)"
         />
       </el-form-item>
+      <el-form-item label="Unidade onde é o atendimento" prop="unidadeId">
+        <UnidadeSelect v-model="novo.unidadeId" />
+      </el-form-item>
       <el-form-item label="É um problema ou um pedido?">
         <el-radio-group v-model="novo.tipo">
           <el-radio-button :value="1">Algo parou ou está com defeito</el-radio-button>
@@ -304,6 +307,7 @@ import * as ItsmApi from '@/api/itsm'
 import { corStatus } from '@/api/itsm'
 import LinhaDoTempo from '../components/LinhaDoTempo.vue'
 import PainelAprovacoes from '../components/PainelAprovacoes.vue'
+import UnidadeSelect from '../components/UnidadeSelect.vue'
 
 defineOptions({ name: 'ItsmPortal' })
 const message = useMessage()
@@ -343,10 +347,14 @@ const vazio = () => ({
   descricao: '',
   tipo: 1,
   urgencia: 3,
-  categoriaId: undefined as number | undefined
+  categoriaId: undefined as number | undefined,
+  unidadeId: undefined as number | undefined
 })
 const novo = ref(vazio())
-const regras = { titulo: [{ required: true, message: 'Escreva um resumo', trigger: 'blur' }] }
+const regras = {
+  titulo: [{ required: true, message: 'Escreva um resumo', trigger: 'blur' }],
+  unidadeId: [{ required: true, message: 'Escolha a unidade', trigger: 'change' }]
+}
 
 const detalheVisivel = ref(false)
 const carregando = ref(false)
@@ -412,6 +420,9 @@ const abrirNovo = async () => {
   novo.value = vazio()
   sugestoes.value = []
   novoVisivel.value = true
+  ItsmApi.getUnidadesChamado()
+    .then((u) => (novo.value.unidadeId ??= u.minha))
+    .catch(() => undefined)
   arvoreCategorias.value = handleTree(await ItsmApi.getCategoriasPortal(), 'id', 'parentId')
 }
 

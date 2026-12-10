@@ -88,6 +88,7 @@ public class ChamadoController {
     @PreAuthorize("@ss.hasPermission('itsm:chamado:create')")
     public CommonResult<Long> criar(@Valid @RequestBody ChamadoVOs.CriarReq req) {
         chamadoService.exigirQuemAtribui(req, getLoginUserId());
+        req.setExigirUnidade(true);
         return success(chamadoService.criar(req, getLoginUserId()));
     }
 

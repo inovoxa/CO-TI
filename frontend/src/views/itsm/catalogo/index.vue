@@ -78,6 +78,11 @@
         title="Este pedido vai para aprovação antes de ser atendido. Você acompanha tudo em Meus chamados."
         type="warning"
       />
+      <el-form label-position="top">
+        <el-form-item label="Unidade onde é o atendimento" required>
+          <UnidadeSelect v-model="unidadeId" />
+        </el-form-item>
+      </el-form>
       <FormularioRender
         ref="formRef"
         v-model="respostas"
@@ -95,6 +100,7 @@
 <script lang="ts" setup>
 import * as ItsmApi from '@/api/itsm'
 import FormularioRender from '../components/FormularioRender.vue'
+import UnidadeSelect from '../components/UnidadeSelect.vue'
 
 defineOptions({ name: 'ItsmCatalogo' })
 const message = useMessage()
@@ -106,6 +112,9 @@ const busca = ref('')
 const visivel = ref(false)
 const atual = ref<ItsmApi.FormularioCatalogo>()
 const respostas = ref<Record<string, any>>({})
+/** Unidade do chamado: vem com a da pessoa, e ela pode trocar */
+const unidadeId = ref<number>()
+const minhaUnidade = ref<number>()
 /** O "Celular para contato" e o celular do perfil são o mesmo dado: o perfil é a fonte */
 const CAMPO_CELULAR = 'celular_contato'
 const meuCelular = ref<string | null>(null)
@@ -169,15 +178,20 @@ const abrir = (f: ItsmApi.FormularioCatalogo) => {
   atual.value = f
   respostas.value =
     temCampoCelular(f) && meuCelular.value ? { [CAMPO_CELULAR]: meuCelular.value } : {}
+  unidadeId.value = minhaUnidade.value
   visivel.value = true
   nextTick(() => formRef.value?.limpar())
 }
 
 const enviar = async () => {
   if (!(await formRef.value.validar())) return
+  if (!unidadeId.value) {
+    message.warning('Escolha a unidade onde é o atendimento')
+    return
+  }
   enviando.value = true
   try {
-    const id = await ItsmApi.enviarFormulario(atual.value!.id, respostas.value)
+    const id = await ItsmApi.enviarFormulario(atual.value!.id, respostas.value, unidadeId.value)
     visivel.value = false
     message.success(`Pedido registrado: chamado #${id}. Acompanhe em Meus chamados.`)
     await levarCelularAoPerfil(celular(respostas.value[CAMPO_CELULAR]))
@@ -208,6 +222,9 @@ const levarCelularAoPerfil = async (digitado: string | null) => {
 }
 
 onMounted(async () => {
+  ItsmApi.getUnidadesChamado()
+    .then((u) => (minhaUnidade.value = u.minha))
+    .catch(() => undefined)
   ItsmApi.getMeuCelular()
     .then((c) => (meuCelular.value = c))
     .catch(() => undefined)

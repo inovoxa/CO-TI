@@ -50,7 +50,6 @@ public final class AnaliseChamadoVOs {
         private String nome;
         private String celular;
         private String email;
-        private String unidade;
         /** Outros chamados da pessoa nos últimos 30 dias */
         private List<Recente> recentes = new ArrayList<>();
     }

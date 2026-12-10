@@ -385,6 +385,8 @@ public class ExecucaoMonitores {
         req.setImpacto("principal".equals(m.getPapel()) ? 4 : 3);
         req.setCategoriaId(m.getChamadoCategoriaId());
         req.setOrigemId(ORIGEM_MONITORAMENTO);
+        // a unidade do chamado é a do monitor (Unidades e endereços); o setor continua o do cadastro do monitor
+        req.setUnidadeId(m.getUnidadeId());
         req.setDeptId(m.getDeptId());
         Long id = chamadoService.criar(req, SISTEMA);
         chamadoMapper.updateById(ChamadoDO.builder().id(id).origemAutomatica("monitoramento:" + m.getId()).build());

@@ -12,7 +12,7 @@ public final class Surto {
     private Surto() {
     }
 
-    /** O que a regra precisa de cada chamado; {@code unidade} é o departamento da unidade do chamado. */
+    /** O que a regra precisa de cada chamado; {@code unidade} é a unidade do chamado (Unidades e endereços). */
     public record Chamado(Long id, Long unidade, Long categoriaId, String titulo) {
     }
 

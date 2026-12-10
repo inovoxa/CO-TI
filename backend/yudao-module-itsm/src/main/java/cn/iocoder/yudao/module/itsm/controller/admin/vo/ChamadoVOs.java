@@ -70,7 +70,8 @@ public final class ChamadoVOs {
         private Long deptId;
         /** Setor de quem pediu */
         private String dept;
-        /** Unidade (Monitoramento → Unidades e endereços) que contém o setor */
+        /** Unidade atendida (id em Monitoramento → Unidades e endereços; não é setor) */
+        private Long unidadeId;
         private String unidade;
         private LocalDateTime abertoEm;
         private LocalDateTime assumidoEm;
@@ -133,6 +134,12 @@ public final class ChamadoVOs {
         private Long origemId;
         @Schema(description = "Vazio = departamento do primeiro solicitante")
         private Long deptId;
+        @Schema(description = "Unidade atendida (id em Unidades e endereços; não é setor); vazio = sem unidade")
+        private Long unidadeId;
+        /** Quem abre pela tela (técnico, portal, catálogo) precisa ter unidade; as aberturas automáticas, não */
+        @Schema(hidden = true)
+        @com.fasterxml.jackson.annotation.JsonIgnore
+        private boolean exigirUnidade;
         @Schema(description = "Vazio = quem está registrando")
         private List<Long> solicitanteIds = new ArrayList<>();
         private List<Long> observadorIds = new ArrayList<>();
@@ -153,6 +160,12 @@ public final class ChamadoVOs {
         @Min(1) @Max(5)
         private Integer urgencia = 3;
         private Long categoriaId;
+        @Schema(description = "Unidade atendida (id em Unidades e endereços; não é setor)")
+        private Long unidadeId;
+        /** Pela tela do portal a unidade é obrigatória; por outros caminhos (ex.: "é o meu caso"), não */
+        @Schema(hidden = true)
+        @com.fasterxml.jackson.annotation.JsonIgnore
+        private boolean exigirUnidade;
     }
 
     @Data
@@ -175,6 +188,8 @@ public final class ChamadoVOs {
         private Long categoriaId;
         private Long origemId;
         private Long deptId;
+        @Schema(description = "Unidade atendida (id em Unidades e endereços); vazio = não muda")
+        private Long unidadeId;
     }
 
     @Data
