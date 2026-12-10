@@ -557,6 +557,12 @@ export const enviarFormulario = (
   respostas: Record<string, any>
 ): Promise<number> =>
   request.post({ url: '/itsm/portal/catalogo/enviar', data: { formularioId, respostas } })
+/** Celular do perfil (só dígitos), para o "Celular para contato" dos formulários */
+export const getMeuCelular = (): Promise<string | null> =>
+  request.get({ url: '/itsm/portal/meu-celular' })
+/** Troca o celular do próprio perfil (a pessoa confirmou) */
+export const atualizarMeuCelular = (celular: string) =>
+  request.put({ url: '/itsm/portal/meu-celular', params: { celular } })
 export const getMinhasAprovacoes = (pendentes: boolean): Promise<Aprovacao[]> =>
   request.get({ url: '/itsm/portal/aprovacoes', params: { pendentes } })
 export const responderAprovacao = (data: { id: number; aprovar: boolean; comentario?: string }) =>

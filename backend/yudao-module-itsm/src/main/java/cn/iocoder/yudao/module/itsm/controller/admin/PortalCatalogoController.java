@@ -3,6 +3,7 @@ package cn.iocoder.yudao.module.itsm.controller.admin;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.module.itsm.controller.admin.vo.CatalogoVOs;
 import cn.iocoder.yudao.module.itsm.service.AprovacaoService;
+import cn.iocoder.yudao.module.itsm.service.CelularDoPerfil;
 import cn.iocoder.yudao.module.itsm.service.FormularioService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -29,6 +30,8 @@ public class PortalCatalogoController {
     private FormularioService formularioService;
     @Resource
     private AprovacaoService aprovacaoService;
+    @Resource
+    private CelularDoPerfil celularDoPerfil;
 
     @GetMapping("/catalogo")
     @Operation(summary = "Formulários ativos, agrupados pelo campo grupo")
@@ -39,7 +42,22 @@ public class PortalCatalogoController {
     @PostMapping("/catalogo/enviar")
     @Operation(summary = "Enviar um formulário: abre o chamado e devolve o número")
     public CommonResult<Long> enviar(@Valid @RequestBody CatalogoVOs.EnviarReq req) {
-        return success(formularioService.enviar(req, getLoginUserId()));
+        Long id = formularioService.enviar(req, getLoginUserId());
+        celularDoPerfil.preencherSeVazio(getLoginUserId(), req.getRespostas());
+        return success(id);
+    }
+
+    @GetMapping("/meu-celular")
+    @Operation(summary = "Celular do perfil (só os dígitos), para preencher o \"Celular para contato\" dos formulários")
+    public CommonResult<String> meuCelular() {
+        return success(celularDoPerfil.doPerfil(getLoginUserId()));
+    }
+
+    @PutMapping("/meu-celular")
+    @Operation(summary = "Troca o celular do próprio perfil pelo digitado no formulário (a pessoa confirmou)")
+    public CommonResult<Boolean> atualizarMeuCelular(@RequestParam("celular") String celular) {
+        celularDoPerfil.atualizar(getLoginUserId(), celular);
+        return success(true);
     }
 
     @GetMapping("/aprovacoes")

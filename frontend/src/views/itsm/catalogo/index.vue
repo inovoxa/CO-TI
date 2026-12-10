@@ -106,6 +106,17 @@ const busca = ref('')
 const visivel = ref(false)
 const atual = ref<ItsmApi.FormularioCatalogo>()
 const respostas = ref<Record<string, any>>({})
+/** O "Celular para contato" e o celular do perfil são o mesmo dado: o perfil é a fonte */
+const CAMPO_CELULAR = 'celular_contato'
+const meuCelular = ref<string | null>(null)
+const temCampoCelular = (f: ItsmApi.FormularioCatalogo) =>
+  f.definicao.secoes.some((s) => s.perguntas.some((p) => p.name === CAMPO_CELULAR))
+/** Só os dígitos, se for celular com DDD (11 dígitos, o terceiro é 9) */
+const celular = (v: unknown) => {
+  const d = String(v ?? '').replace(/D/g, '')
+  return d.length === 11 && d[2] === '9' ? d : null
+}
+const comMascara = (d: string) => `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`
 const formRef = ref()
 const enviando = ref(false)
 const larguraDialogo = computed(() => (window.innerWidth < 900 ? '100%' : '820px'))
@@ -156,7 +167,8 @@ const icone = (f: ItsmApi.FormularioCatalogo) => {
 
 const abrir = (f: ItsmApi.FormularioCatalogo) => {
   atual.value = f
-  respostas.value = {}
+  respostas.value =
+    temCampoCelular(f) && meuCelular.value ? { [CAMPO_CELULAR]: meuCelular.value } : {}
   visivel.value = true
   nextTick(() => formRef.value?.limpar())
 }
@@ -168,12 +180,37 @@ const enviar = async () => {
     const id = await ItsmApi.enviarFormulario(atual.value!.id, respostas.value)
     visivel.value = false
     message.success(`Pedido registrado: chamado #${id}. Acompanhe em Meus chamados.`)
+    await levarCelularAoPerfil(celular(respostas.value[CAMPO_CELULAR]))
   } finally {
     enviando.value = false
   }
 }
 
+/** Perfil vazio: o servidor já gravou. Outro número: a pessoa decide se atualiza o perfil. */
+const levarCelularAoPerfil = async (digitado: string | null) => {
+  if (!digitado || digitado === meuCelular.value) return
+  if (!meuCelular.value) {
+    meuCelular.value = await ItsmApi.getMeuCelular()
+    if (meuCelular.value === digitado) message.success('Seu celular foi salvo no seu perfil.')
+    return
+  }
+  try {
+    await message.confirm(
+      `O celular do seu perfil é ${comMascara(meuCelular.value)}. Trocar por ${comMascara(digitado)}?`,
+      'Atualizar seu perfil?'
+    )
+  } catch {
+    return
+  }
+  await ItsmApi.atualizarMeuCelular(digitado)
+  meuCelular.value = digitado
+  message.success('Celular do perfil atualizado.')
+}
+
 onMounted(async () => {
+  ItsmApi.getMeuCelular()
+    .then((c) => (meuCelular.value = c))
+    .catch(() => undefined)
   try {
     formularios.value = await ItsmApi.getCatalogo()
   } finally {

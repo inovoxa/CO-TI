@@ -162,4 +162,8 @@ public interface ErrorCodeConstants {
     // planilhas dos cadastros 1-101-013-xxx
     ErrorCode PLANILHA_INVALIDA = new ErrorCode(1_101_013_000, "Planilha inválida: {}");
 
+    // celular do perfil a partir dos formulários 1-101-014-xxx
+    ErrorCode CELULAR_INVALIDO = new ErrorCode(1_101_014_000, "Celular inválido: use o DDD e os 9 dígitos");
+    ErrorCode CELULAR_DE_OUTRA_PESSOA = new ErrorCode(1_101_014_001, "Este celular já está no cadastro de outra pessoa; fale com a TI");
+
 }
