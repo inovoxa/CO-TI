@@ -1029,3 +1029,36 @@ export const responderAprovacaoMudanca = (data: {
 }) => request.post({ url: '/itsm/mudanca/responder-aprovacao', data })
 export const getItilDoChamado = (chamadoId: number): Promise<VinculoItil[]> =>
   request.get({ url: '/itsm/itil/do-chamado', params: { chamadoId } })
+
+// problema em massa na unidade
+export interface SurtoItem {
+  id: number
+  titulo: string
+  abertoEm?: string
+  status: number
+  problemaId?: number
+}
+export interface SurtoGrupo {
+  unidadeId: number
+  unidade?: string
+  chamados: SurtoItem[]
+  soltos: number
+  problemaId?: number
+  problema?: string
+}
+export interface ProblemaDaUnidade {
+  id: number
+  titulo: string
+  desde?: string
+  pessoas: number
+  meuChamadoId?: number
+}
+export const getSurtos = (): Promise<SurtoGrupo[]> => request.get({ url: '/itsm/surto/grupos' })
+export const agruparSurto = (data: {
+  chamadoIds: number[]
+  problemaId?: number
+}): Promise<number> => request.post({ url: '/itsm/surto/agrupar', data })
+export const getProblemasDaUnidade = (): Promise<ProblemaDaUnidade[]> =>
+  request.get({ url: '/itsm/portal/problemas-da-unidade' })
+export const juntarProblema = (problemaId: number): Promise<number> =>
+  request.post({ url: '/itsm/portal/juntar-problema', data: { problemaId } })

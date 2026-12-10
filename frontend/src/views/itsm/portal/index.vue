@@ -14,6 +14,39 @@
     </div>
   </ContentWrap>
 
+  <ContentWrap v-if="problemasUnidade.length">
+    <div v-if="problemasUnidade.length" class="">
+      <div class="mb-6px font-600">
+        <Icon class="mr-4px" icon="ep:info-filled" />Já estamos cuidando disto na sua unidade
+      </div>
+      <div v-for="p in problemasUnidade" :key="p.id" class="problema-unidade">
+        <div class="min-w-0 flex-1">
+          <div class="truncate font-500">{{ p.titulo }}</div>
+          <div class="nota">
+            desde {{ p.desde ? formatDate(new Date(p.desde), 'DD/MM HH:mm') : '—' }} ·
+            {{ p.pessoas }} {{ p.pessoas === 1 ? 'chamado' : 'chamados' }} da unidade
+          </div>
+        </div>
+        <el-button v-if="p.meuChamadoId" size="small" @click="verMeu(p.meuChamadoId)">
+          Ver meu chamado #{{ p.meuChamadoId }}
+        </el-button>
+        <el-button
+          v-else
+          :loading="juntando === p.id"
+          size="small"
+          type="primary"
+          @click="juntar(p)"
+        >
+          É o meu caso
+        </el-button>
+      </div>
+      <div class="nota mt-4px">
+        Clicando em "É o meu caso", você recebe a solução junto com os outros, sem precisar
+        descrever de novo.
+      </div>
+    </div>
+  </ContentWrap>
+
   <ContentWrap>
     <el-empty v-if="!loading && !list.length" description="Você não tem chamados aqui" />
     <el-table
@@ -70,6 +103,36 @@
 
   <!-- abrir chamado -->
   <Dialog v-model="novoVisivel" title="Abrir chamado" width="760px">
+    <div v-if="problemasUnidade.length" class="mb-16px">
+      <div class="mb-6px font-600">
+        <Icon class="mr-4px" icon="ep:info-filled" />Já estamos cuidando disto na sua unidade
+      </div>
+      <div v-for="p in problemasUnidade" :key="p.id" class="problema-unidade">
+        <div class="min-w-0 flex-1">
+          <div class="truncate font-500">{{ p.titulo }}</div>
+          <div class="nota">
+            desde {{ p.desde ? formatDate(new Date(p.desde), 'DD/MM HH:mm') : '—' }} ·
+            {{ p.pessoas }} {{ p.pessoas === 1 ? 'chamado' : 'chamados' }} da unidade
+          </div>
+        </div>
+        <el-button v-if="p.meuChamadoId" size="small" @click="verMeu(p.meuChamadoId)">
+          Ver meu chamado #{{ p.meuChamadoId }}
+        </el-button>
+        <el-button
+          v-else
+          :loading="juntando === p.id"
+          size="small"
+          type="primary"
+          @click="juntar(p)"
+        >
+          É o meu caso
+        </el-button>
+      </div>
+      <div class="nota mt-4px">
+        Clicando em "É o meu caso", você recebe a solução junto com os outros, sem precisar
+        descrever de novo.
+      </div>
+    </div>
     <el-form ref="novoRef" :model="novo" :rules="regras" label-position="top">
       <el-form-item label="Sobre o que é?" prop="categoriaId">
         <el-tree-select
@@ -316,7 +379,36 @@ const getList = async () => {
   }
 }
 
+// problemas já em atendimento na unidade da pessoa: "é o meu caso" em vez de outro chamado igual
+const problemasUnidade = ref<ItsmApi.ProblemaDaUnidade[]>([])
+const juntando = ref<number>()
+const carregarProblemasUnidade = async () => {
+  try {
+    problemasUnidade.value = await ItsmApi.getProblemasDaUnidade()
+  } catch {
+    problemasUnidade.value = []
+  }
+}
+const juntar = async (p: ItsmApi.ProblemaDaUnidade) => {
+  juntando.value = p.id
+  try {
+    const id = await ItsmApi.juntarProblema(p.id)
+    message.success(`Chamado #${id} aberto. Você será avisado quando for resolvido.`)
+    novoVisivel.value = false
+    await Promise.all([getList(), carregarProblemasUnidade()])
+  } catch {
+    // o aviso do erro já aparece pela camada de requisição
+  } finally {
+    juntando.value = undefined
+  }
+}
+const verMeu = (id: number) => {
+  novoVisivel.value = false
+  abrirDetalhe(id)
+}
+
 const abrirNovo = async () => {
+  carregarProblemasUnidade()
   novo.value = vazio()
   sugestoes.value = []
   novoVisivel.value = true
@@ -398,6 +490,7 @@ const avaliar = async (aprovar: boolean) => {
 
 const route = useRoute()
 onMounted(async () => {
+  carregarProblemasUnidade()
   await getList()
   // link dos e-mails: /meus-chamados?chamado=123
   const id = Number(route.query.chamado)
@@ -411,14 +504,29 @@ watch(
 </script>
 
 <style scoped>
+.nota {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+
+.problema-unidade {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+  margin-bottom: 6px;
+  background: var(--el-color-primary-light-9);
+  border-radius: 6px;
+}
+
 .senha {
   padding: 14px;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 22px;
-  text-align: center;
   letter-spacing: 1px;
-  user-select: all;
+  text-align: center;
   background: var(--el-fill-color-light);
   border-radius: 6px;
+  user-select: all;
 }
 </style>

@@ -42,6 +42,12 @@ public class UnidadeDoSetorService {
         return r;
     }
 
+    /** Setor → departamento da unidade que o contém (a chave de {@link #unidades()}). */
+    @DataPermission(enable = false)
+    public Map<Long, Long> unidadeDe(Collection<Long> setores) {
+        return unidadeDe(setores, unidades().keySet());
+    }
+
     private Map<Long, Long> unidadeDe(Collection<Long> setores, Set<Long> unidades) {
         Map<Long, Long> r = new HashMap<>();
         if (setores.stream().noneMatch(Objects::nonNull) || unidades.isEmpty()) {

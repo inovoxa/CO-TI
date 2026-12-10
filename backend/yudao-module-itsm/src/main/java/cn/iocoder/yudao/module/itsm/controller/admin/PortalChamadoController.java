@@ -6,11 +6,13 @@ import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.module.itsm.controller.admin.vo.CatalogoVOs;
 import cn.iocoder.yudao.module.itsm.controller.admin.vo.ChamadoVOs;
 import cn.iocoder.yudao.module.itsm.controller.admin.vo.SlaVOs;
+import cn.iocoder.yudao.module.itsm.controller.admin.vo.SurtoVOs;
 import cn.iocoder.yudao.module.itsm.dal.dataobject.CategoriaDO;
 import cn.iocoder.yudao.module.itsm.dal.dataobject.InteracaoDO;
 import cn.iocoder.yudao.module.itsm.service.AprovacaoService;
 import cn.iocoder.yudao.module.itsm.service.CadastroService;
 import cn.iocoder.yudao.module.itsm.service.ChamadoService;
+import cn.iocoder.yudao.module.itsm.service.SurtoService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
@@ -40,6 +42,8 @@ public class PortalChamadoController {
     private CadastroService cadastroService;
     @Resource
     private AprovacaoService aprovacaoService;
+    @Resource
+    private SurtoService surtoService;
 
     @Data
     public static class CategoriaPortal {
@@ -72,6 +76,18 @@ public class PortalChamadoController {
     @Operation(summary = "Abrir chamado em meu nome")
     public CommonResult<Long> abrir(@Valid @RequestBody ChamadoVOs.AbrirReq req) {
         return success(chamadoService.abrirPortal(req, getLoginUserId()));
+    }
+
+    @GetMapping("/problemas-da-unidade")
+    @Operation(summary = "Problemas já em atendimento na minha unidade")
+    public CommonResult<List<SurtoVOs.ProblemaDaUnidade>> problemasDaUnidade() {
+        return success(surtoService.problemasDaUnidade(getLoginUserId()));
+    }
+
+    @PostMapping("/juntar-problema")
+    @Operation(summary = "É o meu caso: abre meu chamado já ligado ao problema")
+    public CommonResult<Long> juntarProblema(@Valid @RequestBody SurtoVOs.JuntarReq req) {
+        return success(surtoService.juntar(req.getProblemaId(), getLoginUserId()));
     }
 
     @GetMapping("/meus")

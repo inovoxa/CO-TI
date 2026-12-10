@@ -1,5 +1,6 @@
 <template>
   <ContentWrap>
+    <SurtoAviso ref="surtoRef" @abrir="(id) => detalheRef.open(id)" @alterado="getList" />
     <!-- filas -->
     <div class="mb-12px flex flex-wrap items-center gap-8px">
       <el-check-tag
@@ -14,7 +15,13 @@
         </span>
       </el-check-tag>
     </div>
-    <el-form ref="queryFormRef" :inline="true" :model="queryParams" class="-mb-15px" label-width="0">
+    <el-form
+      ref="queryFormRef"
+      :inline="true"
+      :model="queryParams"
+      class="-mb-15px"
+      label-width="0"
+    >
       <el-form-item prop="busca">
         <el-input
           v-model="queryParams.busca"
@@ -27,7 +34,12 @@
         </el-input>
       </el-form-item>
       <el-form-item prop="prioridade">
-        <el-select v-model="queryParams.prioridade" class="!w-150px" clearable placeholder="Prioridade">
+        <el-select
+          v-model="queryParams.prioridade"
+          class="!w-150px"
+          clearable
+          placeholder="Prioridade"
+        >
           <el-option v-for="p in PRIORIDADES" :key="p.valor" :label="p.rotulo" :value="p.valor" />
         </el-select>
       </el-form-item>
@@ -46,14 +58,19 @@
         <el-button @click="handleQuery"><Icon class="mr-5px" icon="ep:search" /> Buscar</el-button>
         <el-button @click="resetQuery"><Icon class="mr-5px" icon="ep:refresh" /> Limpar</el-button>
         <el-button
-v-hasRole="['super_admin']"
+          v-hasRole="['super_admin']"
           v-hasPermi="['itsm:chamado:exportar']"
           :loading="exportando"
           @click="exportarExcel"
         >
           <Icon class="mr-5px" icon="ep:download" /> Excel
         </el-button>
-        <el-button v-hasPermi="['itsm:chamado:create']" plain type="primary" @click="formRef.open()">
+        <el-button
+          v-hasPermi="['itsm:chamado:create']"
+          plain
+          type="primary"
+          @click="formRef.open()"
+        >
           <Icon class="mr-5px" icon="ep:plus" /> Novo chamado
         </el-button>
       </el-form-item>
@@ -102,7 +119,10 @@ v-hasRole="['super_admin']"
       <el-table-column :formatter="dateFormatter" label="Aberto em" prop="abertoEm" width="160" />
       <el-table-column label="Prazo" width="160">
         <template #default="{ row }">
-          <span v-if="row.prazoSolucao" :class="row.slaVencido ? 'font-bold text-[var(--el-color-danger)]' : ''">
+          <span
+            v-if="row.prazoSolucao"
+            :class="row.slaVencido ? 'font-bold text-[var(--el-color-danger)]' : ''"
+          >
             {{ formatDate(row.prazoSolucao) }}
           </span>
           <span v-else class="text-[var(--el-text-color-placeholder)]">—</span>
@@ -128,6 +148,7 @@ import * as ItsmApi from '@/api/itsm'
 import { PRIORIDADES, corPrioridade, corStatus } from '@/api/itsm'
 import ChamadoForm from './ChamadoForm.vue'
 import ChamadoDetalhe from './ChamadoDetalhe.vue'
+import SurtoAviso from './SurtoAviso.vue'
 
 defineOptions({ name: 'ItsmChamado' })
 
@@ -160,6 +181,7 @@ const queryParams = reactive({
 const queryFormRef = ref()
 const formRef = ref()
 const detalheRef = ref()
+const surtoRef = ref()
 
 const exportando = ref(false)
 const exportarExcel = async () => {
@@ -180,7 +202,10 @@ const classeLinha = ({ row }: { row: ItsmApi.Chamado }) => (row.slaVencido ? 'li
 const getList = async () => {
   loading.value = true
   try {
-    const [data, c] = await Promise.all([ItsmApi.getChamadoPage(queryParams), ItsmApi.getContagens()])
+    const [data, c] = await Promise.all([
+      ItsmApi.getChamadoPage(queryParams),
+      ItsmApi.getContagens()
+    ])
     list.value = data.list
     total.value = data.total
     contagens.value = c
@@ -204,7 +229,10 @@ const trocarFila = (fila: string) => {
   handleQuery()
 }
 
-const aposMudanca = () => getList()
+const aposMudanca = () => {
+  getList()
+  surtoRef.value?.carregar()
+}
 
 onMounted(async () => {
   categorias.value = await ItsmApi.getCategorias()
