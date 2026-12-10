@@ -68,7 +68,10 @@ public final class ChamadoVOs {
         private Long origemId;
         private String origem;
         private Long deptId;
+        /** Setor de quem pediu */
         private String dept;
+        /** Unidade (Monitoramento → Unidades e endereços) que contém o setor */
+        private String unidade;
         private LocalDateTime abertoEm;
         private LocalDateTime assumidoEm;
         private LocalDateTime solucionadoEm;

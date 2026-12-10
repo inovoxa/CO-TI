@@ -57,7 +57,7 @@ public final class Surto {
     }
 
     /** Palavras que dizem o assunto: sem acento, minúsculas, de 4 letras ou mais e fora das comuns. */
-    static Set<String> palavras(String titulo) {
+    public static Set<String> palavras(String titulo) {
         if (titulo == null) {
             return Set.of();
         }

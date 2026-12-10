@@ -18,6 +18,7 @@ import cn.iocoder.yudao.module.itsm.enums.AtorTipo;
 import cn.iocoder.yudao.module.itsm.enums.ChamadoStatus;
 import cn.iocoder.yudao.module.itsm.enums.ChamadoTipo;
 import cn.iocoder.yudao.module.system.api.dept.DeptApi;
+import cn.iocoder.yudao.module.system.service.monitor.UnidadeDoSetorService;
 import cn.iocoder.yudao.module.system.api.dept.dto.DeptRespDTO;
 import cn.iocoder.yudao.module.system.api.permission.PermissionApi;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
@@ -88,6 +89,8 @@ public class ChamadoService {
     private AdminUserApi adminUserApi;
     @Resource
     private DeptApi deptApi;
+    @Resource
+    private UnidadeDoSetorService unidadeDoSetorService;
     @Resource
     private PermissionApi permissionApi;
     @Resource
@@ -1237,6 +1240,8 @@ public class ChamadoService {
                 .collect(Collectors.toMap(OrigemDO::getId, OrigemDO::getNome));
         Map<Long, DeptRespDTO> depts = deptApi.getDeptMap(chamados.stream().map(ChamadoDO::getDeptId)
                 .filter(Objects::nonNull).collect(Collectors.toSet()));
+        // unidade: a de Monitoramento → Unidades e endereços que contém o setor (não o próprio setor)
+        Map<Long, String> unidades = unidadeDoSetorService.nomeDaUnidade(depts.keySet());
         Map<Long, List<ChamadoAtorDO>> porChamado = atores.stream().collect(Collectors.groupingBy(ChamadoAtorDO::getChamadoId));
         Map<Long, String> slas = slaMapper.selectList().stream().collect(Collectors.toMap(SlaDO::getId, SlaDO::getNome));
         Map<Long, SatisfacaoDO> pesquisas = satisfacaoMapper.selectList(SatisfacaoDO::getChamadoId, ids).stream()
@@ -1266,6 +1271,7 @@ public class ChamadoService {
             r.setDeptId(c.getDeptId());
             DeptRespDTO d = depts.get(c.getDeptId());
             r.setDept(d == null ? null : d.getName());
+            r.setUnidade(unidades.get(c.getDeptId()));
             r.setAbertoEm(c.getAbertoEm());
             r.setAssumidoEm(c.getAssumidoEm());
             r.setSolucionadoEm(c.getSolucionadoEm());

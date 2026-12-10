@@ -105,6 +105,12 @@
           :rotulo="chamado.validacaoRotulo"
           :validacao="chamado.validacao"
         />
+        <AnaliseAssistente
+          v-if="podeAtender"
+          :chamado-id="chamado.id"
+          :pode-solucionar="pode('solucionar')"
+          @usar="(id, comoSolucao) => usarKb({ id } as ItsmApi.KbResumo, comoSolucao)"
+        />
 
         <el-tabs v-model="aba">
           <el-tab-pane label="Linha do tempo" name="tempo">
@@ -248,7 +254,8 @@
           <el-descriptions-item label="Categoria">{{
             chamado.categoria || '—'
           }}</el-descriptions-item>
-          <el-descriptions-item label="Unidade">{{ chamado.dept || '—' }}</el-descriptions-item>
+          <el-descriptions-item label="Unidade">{{ chamado.unidade || '—' }}</el-descriptions-item>
+          <el-descriptions-item label="Setor">{{ chamado.dept || '—' }}</el-descriptions-item>
           <el-descriptions-item label="Origem">
             {{ chamado.origem || '—'
             }}<span v-if="chamado.origemAutomatica"> ({{ chamado.origemAutomatica }})</span>
@@ -574,6 +581,7 @@ import * as InvApi from '@/api/inventario'
 import { checkPermi } from '@/utils/permission'
 import LinhaDoTempo from '../components/LinhaDoTempo.vue'
 import PainelAprovacoes from '../components/PainelAprovacoes.vue'
+import AnaliseAssistente from './AnaliseAssistente.vue'
 
 defineOptions({ name: 'ChamadoDetalhe' })
 const emit = defineEmits(['alterado'])

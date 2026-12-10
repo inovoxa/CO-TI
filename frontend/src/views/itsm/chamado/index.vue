@@ -115,7 +115,8 @@
           <span v-else class="text-[var(--el-text-color-placeholder)]">sem técnico</span>
         </template>
       </el-table-column>
-      <el-table-column label="Unidade" min-width="130" prop="dept" show-overflow-tooltip />
+      <el-table-column label="Unidade" min-width="130" prop="unidade" show-overflow-tooltip />
+      <el-table-column label="Setor" min-width="130" prop="dept" show-overflow-tooltip />
       <el-table-column :formatter="dateFormatter" label="Aberto em" prop="abertoEm" width="160" />
       <el-table-column label="Prazo" width="160">
         <template #default="{ row }">

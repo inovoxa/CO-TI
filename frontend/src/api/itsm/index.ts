@@ -29,7 +29,10 @@ export interface Chamado {
   origemId?: number
   origem?: string
   deptId?: number
+  /** Setor de quem pediu */
   dept?: string
+  /** Unidade (Unidades e endereços) que contém o setor */
+  unidade?: string
   abertoEm: number
   assumidoEm?: number
   solucionadoEm?: number
@@ -1062,3 +1065,38 @@ export const getProblemasDaUnidade = (): Promise<ProblemaDaUnidade[]> =>
   request.get({ url: '/itsm/portal/problemas-da-unidade' })
 export const juntarProblema = (problemaId: number): Promise<number> =>
   request.post({ url: '/itsm/portal/juntar-problema', data: { problemaId } })
+
+// ---------------------------------------------------------------- painel "Assistente" do chamado
+export interface AnaliseChamado {
+  artigos: { id: number; titulo: string; categoria?: string }[]
+  parecidos: { id: number; titulo: string; solucionadoEm?: string; solucao?: string }[]
+  solicitante?: {
+    id: number
+    nome: string
+    celular?: string
+    email?: string
+    unidade?: string
+    recentes: { id: number; titulo: string; status: number; abertoEm: string }[]
+  }
+  equipamentos: {
+    id: number
+    nome: string
+    tipo?: string
+    sistema?: string
+    ip?: string
+    ultimoContato?: string
+    avisos: string[]
+  }[]
+  monitoramento: {
+    id: number
+    nome: string
+    estado: string
+    momento?: string
+    agora: boolean
+    mensagem?: string
+  }[]
+  problemas: { id: number; titulo: string; chamados: number; ligado: boolean }[]
+}
+/** Artigos, parecidos resolvidos, quem abriu, equipamento, monitoramento e problema da unidade */
+export const getAnaliseChamado = (id: number): Promise<AnaliseChamado> =>
+  request.get({ url: '/assistente/chamado/analise', params: { id } })
