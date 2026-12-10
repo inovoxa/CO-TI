@@ -43,7 +43,10 @@ export interface Contrato {
   observacao?: string
   encerrado: boolean
   fornecedor?: string
+  /** Setor */
   dept?: string
+  /** Unidade (Unidades e endereços) que contém o setor */
+  unidade?: string
   responsavel?: string
   renovacaoRotulo?: string
   fim?: string
@@ -113,7 +116,10 @@ export interface Licenca {
   chaveDefinida?: boolean
   fornecedor?: string
   contrato?: string
+  /** Setor */
   dept?: string
+  /** Unidade (Unidades e endereços) que contém o setor */
+  unidade?: string
   responsavel?: string
   emUso?: number
   disponivel?: number
@@ -132,7 +138,10 @@ export interface Orcamento {
   fim: string
   valor: number
   observacao?: string
+  /** Setor */
   dept?: string
+  /** Unidade (Unidades e endereços) que contém o setor */
+  unidade?: string
   gasto?: number
   saldo?: number
   percentualGasto?: number
@@ -190,7 +199,10 @@ export interface Projeto {
   membroIds: number[]
   situacaoRotulo?: string
   responsavel?: string
+  /** Setor */
   dept?: string
+  /** Unidade (Unidades e endereços) que contém o setor */
+  unidade?: string
   orcamento?: string
   atrasado?: boolean
   totalTarefas?: number

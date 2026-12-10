@@ -176,7 +176,7 @@ public class ImportacaoService {
             v.getEntidades().add(x);
         }
         if (v.getEntidades().stream().anyMatch(x -> x.getDeptId() == null) && op.getDeptPadraoId() == null) {
-            v.getAvisos().add("Entidades sem unidade com o mesmo nome vão para a unidade principal. Escolha outra em \"Unidade padrão\", se preferir.");
+            v.getAvisos().add("Entidades sem setor com o mesmo nome vão para o setor principal. Escolha outro em \"Setor padrão\", se preferir.");
         }
     }
 

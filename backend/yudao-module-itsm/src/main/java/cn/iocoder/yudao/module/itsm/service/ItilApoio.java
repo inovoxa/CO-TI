@@ -11,6 +11,7 @@ import cn.iocoder.yudao.module.itsm.enums.ChamadoStatus;
 import cn.iocoder.yudao.module.itsm.enums.MudancaStatus;
 import cn.iocoder.yudao.module.itsm.enums.ProblemaStatus;
 import cn.iocoder.yudao.module.system.api.dept.DeptApi;
+import cn.iocoder.yudao.module.system.service.monitor.UnidadeDoSetorService;
 import cn.iocoder.yudao.module.system.api.dept.dto.DeptRespDTO;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
@@ -54,6 +55,8 @@ public class ItilApoio {
     private AdminUserApi adminUserApi;
     @Resource
     private DeptApi deptApi;
+    @Resource
+    private UnidadeDoSetorService unidadeDoSetorService;
 
     // ------------------------------------------------------------------ participantes
 
@@ -329,6 +332,7 @@ public class ItilApoio {
         Map<Long, List<ItilAtorDO>> porObjeto = atores.stream().collect(Collectors.groupingBy(ItilAtorDO::getObjetoId));
         Map<Long, Integer> totalChamados = contarChamados(objeto, ids);
         LocalDateTime agora = LocalDateTime.now();
+        Map<Long, String> unidades = nomesDasUnidades(resps.stream().map(ItilVOs.Resp::getDeptId).toList());
         for (ItilVOs.Resp r : resps) {
             r.setObjeto(objeto);
             for (ItilAtorDO a : porObjeto.getOrDefault(r.getId(), List.of())) {
@@ -346,6 +350,7 @@ public class ItilApoio {
             }
             r.setCategoria(r.getCategoriaId() == null ? null : categorias.getOrDefault(r.getCategoriaId(), "#" + r.getCategoriaId()));
             r.setDept(nomeDept(r.getDeptId()));
+            r.setUnidade(unidades.get(r.getDeptId()));
             r.setRegistradoPorNome(nome(nomes, r.getRegistradoPor()));
             r.setTotalChamados(totalChamados.getOrDefault(r.getId(), 0));
             r.setAtrasado(r.getPrazo() != null && r.getSolucionadoEm() == null && r.getFechadoEm() == null && r.getPrazo().isBefore(agora));
@@ -368,6 +373,12 @@ public class ItilApoio {
         } catch (Exception e) {
             return "#" + id;
         }
+    }
+
+    /** Setor → nome da unidade (Monitoramento → Unidades e endereços) que o contém */
+    public Map<Long, String> nomesDasUnidades(Collection<Long> setores) {
+        List<Long> l = setores.stream().filter(Objects::nonNull).distinct().toList();
+        return l.isEmpty() ? Map.of() : unidadeDoSetorService.nomeDaUnidade(l);
     }
 
     public String nomeDept(Long id) {

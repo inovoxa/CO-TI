@@ -250,6 +250,7 @@ public class LicencaService {
         }
         pessoas.remove(null);
         Map<Long, AdminUserRespDTO> nomes = adminUserApi.getUserMap(pessoas);
+        Map<Long, String> unidades = apoio.nomesDasUnidades(lista.stream().map(LicencaDO::getDeptId).toList());
         return lista.stream().map(l -> {
             GovernancaVOs.Licenca v = new GovernancaVOs.Licenca();
             v.setId(l.getId());
@@ -268,6 +269,7 @@ public class LicencaService {
             v.setContrato(l.getContratoId() == null ? null : contratos.getOrDefault(l.getContratoId(), "#" + l.getContratoId()));
             v.setDeptId(l.getDeptId());
             v.setDept(apoio.nomeDept(l.getDeptId()));
+            v.setUnidade(unidades.get(l.getDeptId()));
             v.setResponsavelId(l.getResponsavelId());
             v.setResponsavel(Optional.ofNullable(nomes.get(l.getResponsavelId())).map(AdminUserRespDTO::getNickname).orElse(null));
             v.setObservacao(l.getObservacao());

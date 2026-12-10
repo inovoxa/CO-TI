@@ -274,7 +274,7 @@
                     row.titulo
                   }}</el-link>
                   <span v-else class="text-[var(--el-text-color-placeholder)]"
-                    >fora da sua unidade</span
+                    >fora do seu setor</span
                   >
                 </template>
               </el-table-column>
@@ -359,7 +359,8 @@
       <div class="w-290px shrink-0">
         <el-descriptions :column="1" border size="small">
           <el-descriptions-item label="Categoria">{{ item.categoria || '—' }}</el-descriptions-item>
-          <el-descriptions-item label="Unidade">{{ item.dept || '—' }}</el-descriptions-item>
+          <el-descriptions-item label="Unidade">{{ item.unidade || '—' }}</el-descriptions-item>
+          <el-descriptions-item label="Setor">{{ item.dept || '—' }}</el-descriptions-item>
           <el-descriptions-item label="Registrado">
             {{ formatDate(item.abertoEm) }}
             <div class="text-12px text-[var(--el-text-color-secondary)]">{{
@@ -534,7 +535,7 @@ const CAMPOS: Record<string, string> = {
   impacto: 'Impacto',
   prioridade: 'Prioridade',
   categoria: 'Categoria',
-  unidade: 'Unidade',
+  unidade: 'Setor',
   prazo: 'Prazo',
   inicio: 'Início previsto',
   fim: 'Fim previsto',

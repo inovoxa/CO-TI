@@ -155,7 +155,8 @@
         <el-descriptions-item label="Contrato">{{
           detalhe.l.contrato || '—'
         }}</el-descriptions-item>
-        <el-descriptions-item label="Unidade">{{ detalhe.l.dept || '—' }}</el-descriptions-item>
+        <el-descriptions-item label="Unidade">{{ detalhe.l.unidade || '—' }}</el-descriptions-item>
+        <el-descriptions-item label="Setor">{{ detalhe.l.dept || '—' }}</el-descriptions-item>
         <el-descriptions-item label="Responsável">{{
           detalhe.l.responsavel || '—'
         }}</el-descriptions-item>

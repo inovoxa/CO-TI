@@ -138,7 +138,8 @@
         <el-descriptions-item label="Fornecedor">{{
           detalhe.c.fornecedor || '—'
         }}</el-descriptions-item>
-        <el-descriptions-item label="Unidade">{{ detalhe.c.dept || '—' }}</el-descriptions-item>
+        <el-descriptions-item label="Unidade">{{ detalhe.c.unidade || '—' }}</el-descriptions-item>
+        <el-descriptions-item label="Setor">{{ detalhe.c.dept || '—' }}</el-descriptions-item>
         <el-descriptions-item label="Início">{{ data(detalhe.c.inicio) }}</el-descriptions-item>
         <el-descriptions-item label="Duração"
           >{{ detalhe.c.duracaoMeses }} meses</el-descriptions-item
@@ -280,7 +281,7 @@
           </el-form-item>
         </el-col>
         <el-col :span="12">
-          <el-form-item label="Unidade">
+          <el-form-item label="Setor">
             <el-tree-select
               v-model="form.dados.deptId"
               :data="depts"

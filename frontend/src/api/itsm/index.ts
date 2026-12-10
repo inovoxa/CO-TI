@@ -866,7 +866,10 @@ export interface ItemItil {
   categoriaId?: number
   categoria?: string
   deptId?: number
+  /** Setor */
   dept?: string
+  /** Unidade (Unidades e endereços) que contém o setor */
+  unidade?: string
   abertoEm: number
   prazo?: number
   atrasado?: boolean

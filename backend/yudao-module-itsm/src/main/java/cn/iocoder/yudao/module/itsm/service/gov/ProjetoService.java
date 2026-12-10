@@ -375,6 +375,7 @@ public class ProjetoService {
         pessoas.remove(null);
         Map<Long, AdminUserRespDTO> nomes = adminUserApi.getUserMap(pessoas);
         boolean gerencia = userId != null && permissionApi.hasAnyPermissions(userId, P_UPDATE);
+        Map<Long, String> unidades = apoio.nomesDasUnidades(lista.stream().map(ProjetoDO::getDeptId).toList());
         return lista.stream().map(p -> {
             GovernancaVOs.Projeto v = new GovernancaVOs.Projeto();
             v.setId(p.getId());
@@ -385,6 +386,7 @@ public class ProjetoService {
             v.setPrioridade(p.getPrioridade());
             v.setDeptId(p.getDeptId());
             v.setDept(apoio.nomeDept(p.getDeptId()));
+            v.setUnidade(unidades.get(p.getDeptId()));
             v.setResponsavelId(p.getResponsavelId());
             v.setResponsavel(nome(nomes, p.getResponsavelId()));
             v.setInicioPrevisto(p.getInicioPrevisto());

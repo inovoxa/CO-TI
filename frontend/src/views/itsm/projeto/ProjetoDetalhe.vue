@@ -32,7 +32,8 @@
       </div>
       <el-descriptions :column="3" border size="small">
         <el-descriptions-item label="Responsável">{{ p.responsavel || '—' }}</el-descriptions-item>
-        <el-descriptions-item label="Unidade">{{ p.dept || '—' }}</el-descriptions-item>
+        <el-descriptions-item label="Unidade">{{ p.unidade || '—' }}</el-descriptions-item>
+        <el-descriptions-item label="Setor">{{ p.dept || '—' }}</el-descriptions-item>
         <el-descriptions-item label="Orçamento">{{ p.orcamento || '—' }}</el-descriptions-item>
         <el-descriptions-item label="Previsto"
           >{{ data(p.inicioPrevisto) }} a {{ data(p.fimPrevisto) }}</el-descriptions-item
@@ -140,7 +141,7 @@
                   row.titulo
                 }}</el-link>
                 <span v-else class="text-[var(--el-text-color-placeholder)]"
-                  >fora da sua unidade</span
+                  >fora do seu setor</span
                 >
               </template>
             </el-table-column>
@@ -246,7 +247,7 @@
             </el-form-item>
           </el-col>
           <el-col :span="12">
-            <el-form-item label="Unidade">
+            <el-form-item label="Setor">
               <el-tree-select
                 v-model="form.dados.deptId"
                 :data="depts"

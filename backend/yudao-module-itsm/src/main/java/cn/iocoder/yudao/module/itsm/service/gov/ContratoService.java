@@ -210,6 +210,7 @@ public class ContratoService {
         Map<Long, BigDecimal> custos = custoService.totais(CustoService.CONTRATO, ids);
         Map<Long, Long> licencas = ids.isEmpty() ? Map.of() : licencaMapper.selectList(new LambdaQueryWrapperX<LicencaDO>()
                 .in(LicencaDO::getContratoId, ids)).stream().collect(Collectors.groupingBy(LicencaDO::getContratoId, Collectors.counting()));
+        Map<Long, String> unidades = apoio.nomesDasUnidades(lista.stream().map(ContratoDO::getDeptId).toList());
         return lista.stream().map(c -> {
             GovernancaVOs.Contrato v = new GovernancaVOs.Contrato();
             v.setId(c.getId());
@@ -220,6 +221,7 @@ public class ContratoService {
             v.setFornecedor(fornecedores.get(c.getFornecedorId()));
             v.setDeptId(c.getDeptId());
             v.setDept(apoio.nomeDept(c.getDeptId()));
+            v.setUnidade(unidades.get(c.getDeptId()));
             v.setResponsavelId(c.getResponsavelId());
             v.setResponsavel(Optional.ofNullable(nomes.get(c.getResponsavelId())).map(AdminUserRespDTO::getNickname).orElse(null));
             v.setInicio(c.getInicio());

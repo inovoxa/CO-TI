@@ -111,6 +111,7 @@ public class OrcamentoService {
 
     private List<GovernancaVOs.Orcamento> converter(List<OrcamentoDO> lista, boolean detalhe) {
         Map<Long, BigDecimal> gastos = custoService.gastos(lista.stream().map(OrcamentoDO::getId).toList());
+        Map<Long, String> unidades = apoio.nomesDasUnidades(lista.stream().map(OrcamentoDO::getDeptId).toList());
         return lista.stream().map(o -> {
             GovernancaVOs.Orcamento v = new GovernancaVOs.Orcamento();
             v.setId(o.getId());
@@ -118,6 +119,7 @@ public class OrcamentoService {
             v.setTipo(o.getTipo());
             v.setDeptId(o.getDeptId());
             v.setDept(apoio.nomeDept(o.getDeptId()));
+            v.setUnidade(unidades.get(o.getDeptId()));
             v.setInicio(o.getInicio());
             v.setFim(o.getFim());
             v.setValor(o.getValor());

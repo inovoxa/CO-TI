@@ -106,7 +106,10 @@ public final class GovernancaVOs {
         private Boolean encerrado = false;
         // só na resposta
         private String fornecedor;
+        /** Setor */
         private String dept;
+        /** Unidade (Unidades e endereços) que contém o setor */
+        private String unidade;
         private String responsavel;
         private String renovacaoRotulo;
         @JsonFormat(pattern = "yyyy-MM-dd")
@@ -215,7 +218,10 @@ public final class GovernancaVOs {
         private Boolean chaveDefinida;
         private String fornecedor;
         private String contrato;
+        /** Setor */
         private String dept;
+        /** Unidade (Unidades e endereços) que contém o setor */
+        private String unidade;
         private String responsavel;
         private Integer emUso;
         private Integer disponivel;
@@ -264,7 +270,10 @@ public final class GovernancaVOs {
         @Size(max = 10_000)
         private String observacao;
         // só na resposta
+        /** Setor */
         private String dept;
+        /** Unidade (Unidades e endereços) que contém o setor */
+        private String unidade;
         private BigDecimal gasto;
         private BigDecimal saldo;
         private Integer percentualGasto;
@@ -305,7 +314,10 @@ public final class GovernancaVOs {
         // só na resposta
         private String situacaoRotulo;
         private String responsavel;
+        /** Setor */
         private String dept;
+        /** Unidade (Unidades e endereços) que contém o setor */
+        private String unidade;
         private String orcamento;
         private Boolean atrasado;
         private Integer totalTarefas;

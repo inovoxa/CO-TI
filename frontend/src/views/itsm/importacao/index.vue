@@ -81,7 +81,7 @@
               >Incluir a lixeira</el-checkbox
             >
           </el-form-item>
-          <el-form-item label="Unidade padrão">
+          <el-form-item label="Setor padrão">
             <el-tree-select
               v-model="opcoes.deptPadraoId"
               :data="depts"
@@ -139,14 +139,14 @@
       }}</el-descriptions-item>
     </el-descriptions>
     <div class="mb-6px mt-12px text-13px font-bold"
-      >Entidades do GLPI → unidades daqui (pelo nome)</div
+      >Entidades do GLPI → setores daqui (pelo nome)</div
     >
     <el-table :data="verificacao.entidades" max-height="220" size="small">
       <el-table-column label="Entidade" prop="nome" />
-      <el-table-column label="Unidade">
+      <el-table-column label="Setor">
         <template #default="{ row }">
           <span v-if="row.dept">{{ row.dept }}</span>
-          <span v-else class="text-[var(--el-text-color-placeholder)]">unidade padrão</span>
+          <span v-else class="text-[var(--el-text-color-placeholder)]">setor padrão</span>
         </template>
       </el-table-column>
     </el-table>

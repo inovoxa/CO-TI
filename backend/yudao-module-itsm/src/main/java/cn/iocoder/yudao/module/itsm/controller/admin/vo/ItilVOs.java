@@ -57,7 +57,10 @@ public final class ItilVOs {
         private Long categoriaId;
         private String categoria;
         private Long deptId;
+        /** Setor */
         private String dept;
+        /** Unidade (Unidades e endereços) que contém o setor */
+        private String unidade;
         private LocalDateTime abertoEm;
         private LocalDateTime prazo;
         private Boolean atrasado;

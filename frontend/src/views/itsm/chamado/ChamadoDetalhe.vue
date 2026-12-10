@@ -601,7 +601,7 @@ const CAMPOS: Record<string, string> = {
   impacto: 'Impacto',
   prioridade: 'Prioridade',
   categoria: 'Categoria',
-  unidade: 'Unidade',
+  unidade: 'Setor',
   descricao: 'Descrição',
   'solicitante+': '+ Solicitante',
   'solicitante-': '− Solicitante',

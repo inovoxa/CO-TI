@@ -33,7 +33,8 @@
       <el-table-column label="Período" width="200">
         <template #default="{ row }">{{ data(row.inicio) }} a {{ data(row.fim) }}</template>
       </el-table-column>
-      <el-table-column label="Unidade" min-width="130" prop="dept" show-overflow-tooltip />
+      <el-table-column label="Unidade" min-width="130" prop="unidade" show-overflow-tooltip />
+      <el-table-column label="Setor" min-width="130" prop="dept" show-overflow-tooltip />
       <el-table-column align="right" label="Valor" width="140">
         <template #default="{ row }">{{ reais(row.valor) }}</template>
       </el-table-column>
@@ -103,7 +104,8 @@
         <el-descriptions-item label="Período"
           >{{ data(detalhe.o.inicio) }} a {{ data(detalhe.o.fim) }}</el-descriptions-item
         >
-        <el-descriptions-item label="Unidade">{{ detalhe.o.dept || '—' }}</el-descriptions-item>
+        <el-descriptions-item label="Unidade">{{ detalhe.o.unidade || '—' }}</el-descriptions-item>
+        <el-descriptions-item label="Setor">{{ detalhe.o.dept || '—' }}</el-descriptions-item>
         <el-descriptions-item v-if="detalhe.o.observacao" :span="2" label="Observação">{{
           detalhe.o.observacao
         }}</el-descriptions-item>
@@ -150,7 +152,7 @@
       <el-form-item label="Valor (R$)" prop="valor">
         <el-input-number v-model="form.dados.valor" :min="0" :precision="2" :step="1000" />
       </el-form-item>
-      <el-form-item label="Unidade">
+      <el-form-item label="Setor">
         <el-tree-select
           v-model="form.dados.deptId"
           :data="depts"
