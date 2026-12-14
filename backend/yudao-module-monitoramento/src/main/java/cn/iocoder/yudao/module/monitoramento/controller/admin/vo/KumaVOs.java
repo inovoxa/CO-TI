@@ -100,7 +100,10 @@ public final class KumaVOs {
         private String alvo;
         /** estado agora no Kuma (0 fora, 1 no ar, 2 pendente, 3 manutenção) */
         private Integer estado;
-        /** novo (não acompanhado), igual, muda (nome ou endereço mudou no Kuma) ou sumiu (não está mais no Kuma) */
+        /**
+         * novo (não acompanhado), igual, muda (nome ou endereço mudou no Kuma), sumiu (não está mais no Kuma) ou ignorado
+         * (não acompanhado e que a pessoa pediu para não trazer)
+         */
         private String situacao;
         /** monitor do CO-TI que já acompanha este */
         private Long monitorId;
@@ -123,6 +126,10 @@ public final class KumaVOs {
         private List<Long> atualizar;
         /** monitores do CO-TI a excluir (sumiram do Kuma); só os marcados */
         private List<Long> remover;
+        /** chaves de monitores do Kuma que não devem ser trazidos (deixam de aparecer como novos) */
+        private List<String> ignorar;
+        /** chaves ignoradas antes que voltam a aparecer como novas */
+        private List<String> voltar;
         private Long unidadeId;
         private Boolean abrirChamado;
         @Min(5)
@@ -135,6 +142,8 @@ public final class KumaVOs {
         private int adicionados;
         private int atualizados;
         private int removidos;
+        private int ignorados;
+        private int voltaram;
     }
 
 }

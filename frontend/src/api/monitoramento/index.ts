@@ -447,7 +447,7 @@ export interface ItemAoVivo {
   tipoKuma?: string
   alvo?: string
   estado?: number
-  situacao: 'novo' | 'igual' | 'muda' | 'sumiu'
+  situacao: 'novo' | 'igual' | 'muda' | 'sumiu' | 'ignorado'
   monitorId?: number
   monitorNome?: string
   mudanca?: string
@@ -467,11 +467,20 @@ export const sincronizarKuma = (data: {
   adicionar: string[]
   atualizar: number[]
   remover: number[]
+  /** chaves do Kuma que não devem ser trazidas */
+  ignorar?: string[]
+  /** chaves ignoradas que voltam a aparecer como novas */
+  voltar?: string[]
   unidadeId?: number
   abrirChamado?: boolean
   intervaloS?: number
-}): Promise<{ adicionados: number; atualizados: number; removidos: number }> =>
-  request.post({ url: '/monitoramento/kuma-servidor/sincronizar', data, timeout: 120000 })
+}): Promise<{
+  adicionados: number
+  atualizados: number
+  removidos: number
+  ignorados: number
+  voltaram: number
+}> => request.post({ url: '/monitoramento/kuma-servidor/sincronizar', data, timeout: 120000 })
 
 export const getCanais = (): Promise<Canal[]> => request.get({ url: '/monitoramento/canal/list' })
 export const exportarCanais = (): Promise<Blob> =>

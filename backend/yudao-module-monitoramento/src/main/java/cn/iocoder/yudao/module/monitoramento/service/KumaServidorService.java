@@ -11,6 +11,7 @@ import cn.iocoder.yudao.module.monitoramento.dal.mysql.MonMonitorMapper;
 import cn.iocoder.yudao.module.monitoramento.service.verificador.ClienteKuma;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import jakarta.annotation.Resource;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -39,6 +40,8 @@ public class KumaServidorService {
     private MonitorService monitorService;
     @Resource
     private AuditoriaService auditoriaService;
+    @Resource
+    private JdbcTemplate jdbcTemplate;
 
     public List<KumaVOs.Servidor> listar() {
         Map<Long, Long> uso = monMonitorMapper.selectList(new LambdaQueryWrapperX<MonitorDO>().isNotNull(MonitorDO::getKumaServidorId)).stream()
@@ -93,6 +96,7 @@ public class KumaServidorService {
             throw exception(KUMA_SERVIDOR_EM_USO, usados);
         }
         monKumaServidorMapper.deleteById(id);
+        jdbcTemplate.update("DELETE FROM monitor.kuma_ignorado WHERE servidor_id = ?", id);
         clienteKuma.esquecer(id);
     }
 
@@ -108,6 +112,7 @@ public class KumaServidorService {
             throw exception(KUMA_SERVIDOR_INVALIDO, e.getMessage());
         }
         KumaVOs.PreviaAoVivo p = new KumaVOs.PreviaAoVivo();
+        Set<String> ignorados = ignorados(servidorId);
         Map<String, MonitorDO> acompanhados = new HashMap<>();
         List<MonitorDO> sumidos = new ArrayList<>();
         for (MonitorDO m : acompanhados(servidorId)) {
@@ -127,7 +132,7 @@ public class KumaServidorService {
             i.setEstado(k.estado());
             MonitorDO m = acompanhados.get(chave(k));
             if (m == null) {
-                i.setSituacao("novo");
+                i.setSituacao(ignorados.contains(chave(k)) ? "ignorado" : "novo");
             } else {
                 i.setMonitorId(m.getId());
                 i.setMonitorNome(m.getNome());
@@ -151,6 +156,7 @@ public class KumaServidorService {
         return p;
     }
 
+    @Transactional(rollbackFor = Exception.class)
     public KumaVOs.SincronizarResultado sincronizar(KumaVOs.SincronizarReq req, Long userId) {
         KumaServidorDO s = existente(req.getServidorId());
         List<ClienteKuma.MonitorKuma> lista;
@@ -204,8 +210,26 @@ public class KumaServidorService {
                 .filter(id -> deste.containsKey(id) && ClienteKuma.achar(lista, deste.get(id).getConsulta()) == null).distinct().toList();
         res.setRemovidos(remover.size());
         monitorService.aplicarImportacao(gravar, remover);
+
+        // quem passou a ser acompanhado deixa de estar ignorado
+        gravar.stream().filter(vo -> vo.getId() == null).forEach(vo -> jdbcTemplate.update(
+                "DELETE FROM monitor.kuma_ignorado WHERE servidor_id = ? AND chave = ?", s.getId(), vo.getConsulta()));
+        for (String c : new LinkedHashSet<>(Optional.ofNullable(req.getIgnorar()).orElse(List.of()))) {
+            ClienteKuma.MonitorKuma k = ClienteKuma.achar(lista, c);
+            if (k == null || jaAcompanhados.contains(chave(k))) {
+                continue; // só o que ainda não é acompanhado; para tirar um acompanhado, exclua o monitor
+            }
+            res.setIgnorados(res.getIgnorados() + jdbcTemplate.update("""
+                    INSERT INTO monitor.kuma_ignorado (servidor_id, chave, nome, ignorado_por) VALUES (?, ?, ?, ?)
+                    ON CONFLICT (servidor_id, chave) DO NOTHING""", s.getId(), cortar(chave(k), 500), cortar(k.nome(), 300), userId));
+        }
+        for (String c : new LinkedHashSet<>(Optional.ofNullable(req.getVoltar()).orElse(List.of()))) {
+            res.setVoltaram(res.getVoltaram()
+                    + jdbcTemplate.update("DELETE FROM monitor.kuma_ignorado WHERE servidor_id = ? AND chave = ?", s.getId(), c));
+        }
         auditoriaService.registrar("monitoramento.sincronizar_kuma", userId, null, Map.of("servidor", s.getNome(),
-                "adicionados", res.getAdicionados(), "atualizados", res.getAtualizados(), "removidos", res.getRemovidos()));
+                "adicionados", res.getAdicionados(), "atualizados", res.getAtualizados(), "removidos", res.getRemovidos(),
+                "ignorados", res.getIgnorados(), "voltaram", res.getVoltaram()));
         return res;
     }
 
@@ -214,6 +238,12 @@ public class KumaServidorService {
     private List<MonitorDO> acompanhados(Long servidorId) {
         return monMonitorMapper.selectList(new LambdaQueryWrapperX<MonitorDO>().eq(MonitorDO::getKumaServidorId, servidorId)
                 .eq(MonitorDO::getTipo, "kuma").orderByAsc(MonitorDO::getId));
+    }
+
+    /** Chaves que a pessoa pediu para não trazer deste Kuma */
+    private Set<String> ignorados(Long servidorId) {
+        return new HashSet<>(jdbcTemplate.queryForList("SELECT chave FROM monitor.kuma_ignorado WHERE servidor_id = ?", String.class,
+                servidorId));
     }
 
     private static String chave(ClienteKuma.MonitorKuma k) {
