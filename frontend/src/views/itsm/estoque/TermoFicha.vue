@@ -39,7 +39,7 @@
         </el-button>
         <el-button :loading="ocupado" plain type="danger" @click="cancelar">Cancelar termo</el-button>
       </template>
-      <el-button v-if="termo" @click="imprimirHtml(termoDigitalHtml(termo))">
+      <el-button v-if="termo" @click="imprimirTermo(termo)">
         <Icon class="mr-5px" icon="ep:printer" /> Imprimir ou PDF
       </el-button>
       <el-button @click="visivel = false">Fechar</el-button>
@@ -51,7 +51,7 @@
 import * as Api from '@/api/itsm/termo'
 import { SITUACOES_TERMO } from '@/api/itsm/termo'
 import { checkPermi } from '@/utils/permission'
-import { imprimirHtml, termoDigitalHtml } from './impressao'
+import { imprimirTermo } from './impressao'
 
 const emit = defineEmits<{ mudou: [] }>()
 const message = useMessage()

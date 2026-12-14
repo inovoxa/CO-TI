@@ -1,7 +1,7 @@
 package cn.iocoder.yudao.module.itsm.dal.dataobject;
 
 import cn.iocoder.yudao.framework.mybatis.core.dataobject.BaseDO;
-import com.baomidou.mybatisplus.annotation.KeySequence;
+import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.*;
@@ -10,7 +10,6 @@ import java.time.LocalDateTime;
 
 /** Termo de responsabilidade digital de um item retirado do estoque. Não se apaga. */
 @TableName("itsm.termo")
-@KeySequence("itsm.termo_seq")
 @Data
 @EqualsAndHashCode(callSuper = true)
 @ToString(callSuper = true, exclude = "documento")
@@ -19,7 +18,8 @@ import java.time.LocalDateTime;
 @AllArgsConstructor
 public class TermoDO extends BaseDO {
 
-    @TableId
+    /** Dado pelo TermoService antes de gravar (o número vai escrito no documento); @KeySequence o trocaria por outro valor */
+    @TableId(type = IdType.INPUT)
     private Long id;
     private Long movimentoId;
     private Long itemId;

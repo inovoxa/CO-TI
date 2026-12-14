@@ -1,4 +1,4 @@
-<!-- Ficha da pessoa: perfis e o que liberam, AD, segundo fator, sessões, acessos, equipamentos, chamados e auditoria. -->
+<!-- Ficha da pessoa: perfis e o que liberam, AD, segundo fator, sessões, acessos, equipamentos, estoque, termos, chamados e auditoria. -->
 <template>
   <el-drawer v-model="visivel" :size="largura" destroy-on-close>
     <template #header>
@@ -176,6 +176,63 @@
             </div>
           </el-tab-pane>
           <el-tab-pane
+            v-if="checkPermi(['itsm:estoque:query'])"
+            :label="`Termos (${termos.length})`"
+            name="termos"
+          >
+            <div v-if="termos.length" class="mb-6px flex justify-end">
+              <el-button v-hasRole="['super_admin']" plain size="small" @click="baixarTermos">
+                <Icon class="mr-4px" icon="ep:download" /> Excel
+              </el-button>
+            </div>
+            <el-table
+              :data="termos"
+              class="cursor-pointer"
+              size="small"
+              @row-click="(r) => termoRef?.abrir(r.id)"
+            >
+              <el-table-column label="Nº" prop="id" width="60" />
+              <el-table-column label="Item" min-width="180" show-overflow-tooltip>
+                <template #default="{ row }">
+                  {{ row.item }}
+                  <div class="ajuda">
+                    {{ [row.tipoItem, row.identificador].filter(Boolean).join(' · ') }}
+                  </div>
+                </template>
+              </el-table-column>
+              <el-table-column label="Recebeu" width="150">
+                <template #default="{ row }">
+                  {{ quando(row.criadoEm) }}
+                  <div v-if="row.entreguePor" class="ajuda">por {{ row.entreguePor }}</div>
+                </template>
+              </el-table-column>
+              <el-table-column label="Assinatura" width="170">
+                <template #default="{ row }">
+                  <el-tag :type="SITUACOES_TERMO[row.situacao]?.tipo" disable-transitions size="small">{{
+                    SITUACOES_TERMO[row.situacao]?.rotulo
+                  }}</el-tag>
+                  <div v-if="row.assinadoEm" class="ajuda">
+                    {{ quando(row.assinadoEm) }}<template v-if="row.ip"> · IP {{ row.ip }}</template>
+                  </div>
+                </template>
+              </el-table-column>
+              <el-table-column label="Devolução ou encerramento" min-width="180">
+                <template #default="{ row }">
+                  <template v-if="row.encerradoEm">
+                    {{ quando(row.encerradoEm) }}
+                    <div class="ajuda">{{ row.encerramento }}</div>
+                  </template>
+                  <span v-else class="ajuda">Ainda está com a pessoa</span>
+                </template>
+              </el-table-column>
+            </el-table>
+            <div class="ajuda mt-6px">
+              Termos de responsabilidade dos itens do Estoque GTI entregues à pessoa: quando recebeu, quando
+              assinou e quando devolveu (ou foi para manutenção ou baixa). Clique para ver o texto assinado e
+              imprimir.
+            </div>
+          </el-tab-pane>
+          <el-tab-pane
             v-if="checkPermi(['itsm:chamado:query'])"
             :label="`Chamados (${chamados.length})`"
             name="chamados"
@@ -212,6 +269,7 @@
       </template>
     </div>
   </el-drawer>
+  <TermoFicha ref="termoRef" @mudou="carregarTermos" />
 </template>
 
 <script lang="ts" setup>
@@ -219,6 +277,10 @@ import * as IdentidadeApi from '@/api/identidade'
 import * as Inv from '@/api/inventario'
 import * as Itsm from '@/api/itsm'
 import * as Estoque from '@/api/itsm/estoque'
+import * as TermoApi from '@/api/itsm/termo'
+import { SITUACOES_TERMO } from '@/api/itsm/termo'
+import download from '@/utils/download'
+import TermoFicha from '@/views/itsm/estoque/TermoFicha.vue'
 import { checkPermi } from '@/utils/permission'
 import PropriedadesAd from './PropriedadesAd.vue'
 
@@ -233,6 +295,8 @@ const u = computed(() => f.value?.usuario)
 const ativos = ref<Inv.Ativo[]>([])
 const chamados = ref<any[]>([])
 const comEle = ref<Estoque.Item[]>([])
+const termos = ref<TermoApi.Termo[]>([])
+const termoRef = ref<InstanceType<typeof TermoFicha>>()
 const largura = computed(() => (window.innerWidth < 1100 ? '100%' : '58%'))
 
 const quando = (d?: string) =>
@@ -247,6 +311,19 @@ const verNoEstoque = () => {
   router.push({ path: '/estoque', query: { responsavelId: u.value!.id } })
 }
 
+/** Os termos de responsabilidade da pessoa, do mais recente ao mais antigo */
+const carregarTermos = (id = u.value?.id) => {
+  if (!id || !checkPermi(['itsm:estoque:query'])) return
+  TermoApi.getPagina({ userId: id, pageNo: 1, pageSize: 100 })
+    .then((p) => (termos.value = p.list))
+    .catch(() => {})
+}
+const baixarTermos = async () =>
+  download.excel(
+    await TermoApi.exportar({ userId: u.value!.id }),
+    `termos-${u.value!.username}.xlsx`
+  )
+
 const abrir = async (id: number) => {
   visivel.value = true
   aba.value = 'perfis'
@@ -254,6 +331,7 @@ const abrir = async (id: number) => {
   ativos.value = []
   chamados.value = []
   comEle.value = []
+  termos.value = []
   try {
     f.value = await IdentidadeApi.getFichaUsuario(id)
     // conta do AD abre direto nas propriedades lidas do AD
@@ -269,6 +347,7 @@ const abrir = async (id: number) => {
     Estoque.getComAsPessoas([id])
       .then((l) => (comEle.value = l[0]?.itens ?? []))
       .catch(() => {})
+  carregarTermos(id)
   if (checkPermi(['itsm:chamado:query']))
     Itsm.getChamadoPage({ fila: 'todos', solicitanteId: id, pageNo: 1, pageSize: 20 })
       .then((p: any) => (chamados.value = p.list))

@@ -394,6 +394,9 @@ export const relatorioHistorico = (
 
 export const getCabecalhoRelatorio = (): Promise<CabecalhoRelatorio> =>
   request.get({ url: `${URL_HISTORICO}/cabecalho` })
+/** O mesmo cabeçalho, só leitura, para qualquer pessoa com login (topo dos documentos impressos) */
+export const getCabecalhoDocumento = (): Promise<CabecalhoRelatorio> =>
+  request.get({ url: '/logs/cabecalho-documento' })
 export const salvarCabecalhoRelatorio = (c: CabecalhoRelatorio) =>
   request.put({
     url: `${URL_HISTORICO}/cabecalho`,

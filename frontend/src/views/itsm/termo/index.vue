@@ -105,7 +105,7 @@
 <script lang="ts" setup>
 import * as Api from '@/api/itsm/termo'
 import { SITUACOES_TERMO } from '@/api/itsm/termo'
-import { imprimirHtml, termoDigitalHtml } from '../estoque/impressao'
+import { imprimirTermo } from '../estoque/impressao'
 
 defineOptions({ name: 'ItsmMeusTermos' })
 const message = useMessage()
@@ -155,7 +155,7 @@ const assinar = async () => {
   }
 }
 
-const imprimir = () => ficha.termo && imprimirHtml(termoDigitalHtml(ficha.termo))
+const imprimir = () => ficha.termo && imprimirTermo(ficha.termo)
 
 // link do sino ou do e-mail: /meus-termos?termo=15 (também com a tela já aberta)
 watch(

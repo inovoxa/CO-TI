@@ -1,5 +1,8 @@
 import type { Item, Movimento } from '@/api/itsm/estoque'
 import type { Termo } from '@/api/itsm/termo'
+import { getCabecalhoDocumento, type CabecalhoRelatorio } from '@/api/logs'
+import { useAppStoreWithOut } from '@/store/modules/app'
+import { useMarcaStoreWithOut } from '@/store/modules/marca'
 
 /** Impressão pelo navegador, que também oferece "Salvar como PDF". Todo dado passa por escapar. */
 const escapar = (s: unknown) =>
@@ -11,8 +14,16 @@ const escapar = (s: unknown) =>
 const data = (d?: string) => (d ? d.split('-').reverse().join('/') : '')
 
 const ESTILO = `
-  body { font: 13px/1.5 Arial, sans-serif; color: #000; margin: 24px; }
+  @page { margin: 15mm 14mm; }
+  body { font: 13px/1.5 Arial, sans-serif; color: #000; margin: 0; }
   h1 { font-size: 18px; text-align: center; margin: 0 0 20px; }
+  .cabecalho { display: flex; align-items: center; gap: 14px; padding-bottom: 10px; border-bottom: 2px solid #1f4e8c; margin-bottom: 22px; }
+  .cabecalho img { max-height: 64px; max-width: 170px; }
+  .cabecalho .orgao { font-size: 16px; font-weight: bold; }
+  .cabecalho .setor { font-size: 13px; }
+  .cabecalho .endereco { font-size: 11px; color: #444; }
+  .numero { text-align: center; margin: -14px 0 18px; font-size: 12px; color: #333; }
+  .emissao { margin-top: 28px; padding-top: 6px; border-top: 1px solid #ccc; font-size: 10px; color: #555; text-align: right; }
   table { width: 100%; border-collapse: collapse; margin: 12px 0; }
   th, td { border: 1px solid #888; padding: 5px 7px; text-align: left; vertical-align: top; }
   th { background: #eee; }
@@ -24,14 +35,38 @@ const ESTILO = `
   .aviso { margin-top: 24px; padding: 10px; border: 1px dashed #888; font-size: 12px; }
 `
 
-export const imprimirHtml = (corpo: string) => {
+/**
+ * O topo de todo documento: o "Cabeçalho dos relatórios" (Logs → Histórico do navegador, só o Administrador edita).
+ * Sem ele preenchido, o nome e a logo da Identidade visual. Lido uma vez por sessão da página.
+ */
+let cabecalhoGuardado: Promise<CabecalhoRelatorio> | undefined
+const cabecalhoHtml = async () => {
+  cabecalhoGuardado ??= getCabecalhoDocumento().catch(() => {
+    cabecalhoGuardado = undefined // tenta de novo na próxima impressão
+    return {}
+  })
+  const c = await cabecalhoGuardado
+  const temCabecalho = !!(c.logo || c.orgao || c.setor || c.endereco)
+  const logo = temCabecalho ? c.logo : useMarcaStoreWithOut().logoUrl
+  const orgao = temCabecalho ? c.orgao : useAppStoreWithOut().getTitle
+  return `<div class="cabecalho">${logo ? `<img src="${escapar(logo)}" alt="">` : ''}<div>
+    ${orgao ? `<div class="orgao">${escapar(orgao)}</div>` : ''}
+    ${temCabecalho && c.setor ? `<div class="setor">${escapar(c.setor)}</div>` : ''}
+    ${temCabecalho && c.endereco ? `<div class="endereco">${escapar(c.endereco)}</div>` : ''}
+  </div></div>`
+}
+
+/** {@code titulo} vira o nome sugerido ao salvar como PDF */
+export const imprimirHtml = async (corpo: string, titulo = 'Estoque GTI') => {
+  const topo = await cabecalhoHtml()
+  const emissao = `<div class="emissao">Emitido pelo CO-TI em ${escapar(new Date().toLocaleString('pt-BR'))}</div>`
   const quadro = document.createElement('iframe')
   // fora da tela, e não display:none: alguns navegadores imprimem em branco um quadro oculto
   quadro.style.cssText = 'position:fixed;left:-10000px;top:0;width:1000px;height:800px;border:0'
   // sandbox sem scripts: o conteúdo vem do banco; a impressão é chamada daqui
   quadro.setAttribute('sandbox', 'allow-same-origin allow-modals')
   document.body.appendChild(quadro)
-  quadro.srcdoc = `<!doctype html><html><head><meta charset="utf-8"><title>Estoque GTI</title><style>${ESTILO}</style></head><body>${corpo}</body></html>`
+  quadro.srcdoc = `<!doctype html><html><head><meta charset="utf-8"><title>${escapar(titulo)}</title><style>${ESTILO}</style></head><body>${topo}${corpo}${emissao}</body></html>`
   quadro.onload = () => {
     quadro.contentWindow?.focus()
     quadro.contentWindow?.print()
@@ -108,5 +143,13 @@ export const termoDigitalHtml = (t: Termo) => {
     t.situacao === 'assinado' && t.encerramento
       ? `<div class="aviso">${escapar(t.encerramento)}.</div>`
       : ''
-  return `<pre class="documento">${escapar(t.documento)}</pre>${rodape}${encerrado}`
+  // o texto guardado é o que foi assinado: as duas primeiras linhas (título e número) só ganham destaque, nada muda
+  const [titulo = '', numero = '', ...resto] = (t.documento ?? '').split('\n')
+  const corpo = resto.join('\n').replace(/^\n+/, '')
+  return `<h1>${escapar(titulo)}</h1><div class="numero">${escapar(numero)}</div>
+    <pre class="documento">${escapar(corpo)}</pre>${rodape}${encerrado}`
 }
+
+/** Imprime (ou salva em PDF) o termo digital, com o nome do arquivo já sugerido */
+export const imprimirTermo = (t: Termo) =>
+  imprimirHtml(termoDigitalHtml(t), `Termo ${t.id} - ${t.pessoa}`)
