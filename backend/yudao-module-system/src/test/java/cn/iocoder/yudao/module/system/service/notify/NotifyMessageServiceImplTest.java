@@ -273,4 +273,27 @@ public class NotifyMessageServiceImplTest extends BaseDbUnitTest {
                 .put(randomString(), randomString()).build();
     }
 
+
+    @Test
+    public void naoLidasPorCategoriaDoSino() {
+        for (String code : java.util.List.of("coti_chamado_criado", "coti_chamado_fechado", "coti_monitor_caiu", "modelo_qualquer")) {
+            notifyMessageMapper.insert(randomPojo(NotifyMessageDO.class, o -> {
+                o.setUserId(1L);
+                o.setUserType(UserTypeEnum.ADMIN.getValue());
+                o.setReadStatus(false);
+                o.setTemplateCode(code);
+                o.setTemplateParams(randomTemplateParams());
+            }));
+        }
+        Integer admin = UserTypeEnum.ADMIN.getValue();
+        assertEquals(2, notifyMessageMapper.selectUnreadList(1L, admin, "servicedesk", 10).size());
+        assertEquals(1, notifyMessageMapper.selectUnreadList(1L, admin, "outros", 10).size());
+        assertEquals(0, notifyMessageMapper.selectUnreadList(1L, admin, "agenda", 10).size());
+        assertEquals(4, notifyMessageMapper.selectUnreadList(1L, admin, null, 10).size());
+        assertEquals(1L, notifyMessageMapper.selectUnreadCountByTemplate(1L, admin).get("coti_monitor_caiu"));
+
+        assertEquals(1, notifyMessageMapper.updateCategoriaRead(1L, admin, "monitoramento"));
+        assertEquals(3L, notifyMessageMapper.selectUnreadCountByUserIdAndUserType(1L, admin));
+    }
+
 }

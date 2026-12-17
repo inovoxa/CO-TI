@@ -34,13 +34,37 @@ export const updateNotifyMessageRead = async (ids) => {
 }
 
 // 标记所有站内信为已读
-export const updateAllNotifyMessageRead = async () => {
-  return await request.put({ url: '/system/notify-message/update-all-read' })
+export const updateAllNotifyMessageRead = async (categoria?: string) => {
+  return await request.put({ url: '/system/notify-message/update-all-read', params: { categoria } })
 }
 
 // 获取当前用户的最新站内信列表
-export const getUnreadNotifyMessageList = async () => {
-  return await request.get({ url: '/system/notify-message/get-unread-list' })
+export const getUnreadNotifyMessageList = async (categoria?: string, size = 20) => {
+  return await request.get({
+    url: '/system/notify-message/get-unread-list',
+    params: { categoria, size }
+  })
+}
+
+/** Categoria do sino (Service Desk, Monitoramento...), se está ligada e quantas há sem ler */
+export interface NotifyCategoria {
+  id: string
+  nome: string
+  icone: string
+  ativa: boolean
+  naoLidas: number
+}
+
+export const getNotifyCategorias = async (): Promise<NotifyCategoria[]> => {
+  return await request.get({ url: '/system/notify-message/categorias' })
+}
+
+/** Liga ou desliga a categoria no próprio sino (desligar marca as dela como lidas) */
+export const alterarNotifyCategoria = async (categoria: string, ativa: boolean) => {
+  return await request.put({
+    url: '/system/notify-message/categoria',
+    params: { categoria, ativa }
+  })
 }
 
 // 获得当前用户的未读站内信数量

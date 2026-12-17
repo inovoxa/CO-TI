@@ -174,5 +174,6 @@ public interface ErrorCodeConstants {
 
     // ========== 站内信发送 1-002-028-000 ==========
     ErrorCode NOTIFY_SEND_TEMPLATE_PARAM_MISS = new ErrorCode(1_002_028_000, "Falta o parâmetro ({}) do modelo");
+    ErrorCode NOTIFY_CATEGORIA_NAO_EXISTE = new ErrorCode(1_002_028_010, "Categoria de notificação não encontrada");
 
 }

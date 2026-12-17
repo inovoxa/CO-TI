@@ -11,7 +11,10 @@ import org.apache.ibatis.annotations.Mapper;
 
 import java.time.LocalDateTime;
 import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import cn.iocoder.yudao.module.system.service.notify.NotifyCategorias;
 
 @Mapper
 public interface NotifyMessageMapper extends BaseMapperX<NotifyMessageDO> {
@@ -50,6 +53,52 @@ public interface NotifyMessageMapper extends BaseMapperX<NotifyMessageDO> {
                         .eq(NotifyMessageDO::getUserId, userId)
                         .eq(NotifyMessageDO::getUserType, userType)
                         .eq(NotifyMessageDO::getReadStatus, false));
+    }
+
+    /** Só os da categoria do sino (pelo prefixo do modelo); "outros" = os que não casam com nenhuma */
+    static void daCategoria(QueryWrapperX<NotifyMessageDO> w, String categoria) {
+        if (categoria == null || categoria.isBlank()) {
+            return;
+        }
+        if (NotifyCategorias.OUTROS.equals(categoria)) {
+            NotifyCategorias.prefixosConhecidos().forEach(p -> w.notLikeRight("template_code", p));
+            return;
+        }
+        NotifyCategorias.Categoria c = NotifyCategorias.porId(categoria);
+        List<String> prefixos = c == null ? List.of("~nenhuma~") : c.prefixos();
+        w.and(q -> {
+            for (int i = 0; i < prefixos.size(); i++) {
+                (i == 0 ? q : q.or()).likeRight("template_code", prefixos.get(i));
+            }
+        });
+    }
+
+    default List<NotifyMessageDO> selectUnreadList(Long userId, Integer userType, String categoria, Integer size) {
+        QueryWrapperX<NotifyMessageDO> w = new QueryWrapperX<>();
+        w.eq("user_id", userId).eq("user_type", userType).eq("read_status", false);
+        daCategoria(w, categoria);
+        w.orderByDesc("id").limitN(size);
+        return selectList(w);
+    }
+
+    default int updateCategoriaRead(Long userId, Integer userType, String categoria) {
+        QueryWrapperX<NotifyMessageDO> w = new QueryWrapperX<>();
+        w.eq("user_id", userId).eq("user_type", userType).eq("read_status", false);
+        daCategoria(w, categoria);
+        return update(new NotifyMessageDO().setReadStatus(true).setReadTime(LocalDateTime.now()), w);
+    }
+
+    /** Não lidas por modelo (o serviço agrupa por categoria) */
+    default Map<String, Long> selectUnreadCountByTemplate(Long userId, Integer userType) {
+        QueryWrapperX<NotifyMessageDO> w = new QueryWrapperX<>();
+        w.select("template_code", "count(*) AS total").eq("user_id", userId).eq("user_type", userType)
+                .eq("read_status", false).groupBy("template_code");
+        Map<String, Long> m = new LinkedHashMap<>();
+        for (Map<String, Object> linha : selectMaps(w)) {
+            Object total = linha.get("total");
+            m.put(String.valueOf(linha.get("template_code")), total instanceof Number n ? n.longValue() : 0L);
+        }
+        return m;
     }
 
     default List<NotifyMessageDO> selectUnreadListByUserIdAndUserType(Long userId, Integer userType, Integer size) {

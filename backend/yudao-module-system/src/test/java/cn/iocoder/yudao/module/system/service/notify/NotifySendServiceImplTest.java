@@ -33,6 +33,24 @@ class NotifySendServiceImplTest extends BaseMockitoUnitTest {
     private NotifyTemplateService notifyTemplateService;
     @Mock
     private NotifyMessageService notifyMessageService;
+    @Mock
+    private NotifyCategoriaService notifyCategoriaService;
+
+    @org.junit.jupiter.api.BeforeEach
+    public void categoriasLigadas() {
+        lenient().when(notifyCategoriaService.recebe(any(), any(), any())).thenReturn(true);
+    }
+
+    @Test
+    public void naoAvisaNoSinoQuemDesligouACategoria() {
+        Long userId = randomLongId();
+        NotifyTemplateDO template = randomPojo(NotifyTemplateDO.class, o -> o.setStatus(CommonStatusEnum.ENABLE.getStatus()));
+        when(notifyTemplateService.getNotifyTemplateByCodeFromCache(eq("coti_monitor_caiu"))).thenReturn(template);
+        when(notifyCategoriaService.recebe(eq(userId), eq(UserTypeEnum.ADMIN.getValue()), eq("coti_monitor_caiu"))).thenReturn(false);
+
+        assertNull(notifySendService.sendSingleNotifyToAdmin(userId, "coti_monitor_caiu", Map.of()));
+        verifyNoInteractions(notifyMessageService);
+    }
 
     @Test
     public void testSendSingleNotifyToAdmin() {

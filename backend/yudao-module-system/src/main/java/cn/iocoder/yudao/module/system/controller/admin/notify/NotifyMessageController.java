@@ -32,6 +32,10 @@ public class NotifyMessageController {
 
     @Resource
     private NotifyMessageService notifyMessageService;
+    @Resource
+    private cn.iocoder.yudao.module.system.service.notify.NotifyCategoriaService notifyCategoriaService;
+    @Resource
+    private cn.iocoder.yudao.module.system.dal.mysql.notify.NotifyMessageMapper notifyMessageMapper;
 
     // ========== 管理所有的站内信 ==========
 
@@ -71,20 +75,39 @@ public class NotifyMessageController {
     }
 
     @PutMapping("/update-all-read")
-    @Operation(summary = "标记所有站内信为已读")
-    public CommonResult<Boolean> updateAllNotifyMessageRead() {
-        notifyMessageService.updateAllNotifyMessageRead(getLoginUserId(), UserTypeEnum.ADMIN.getValue());
+    @Operation(summary = "Marcar como lidas todas as notificações (ou só as de uma categoria do sino)")
+    public CommonResult<Boolean> updateAllNotifyMessageRead(@RequestParam(name = "categoria", required = false) String categoria) {
+        if (categoria == null || categoria.isBlank()) {
+            notifyMessageService.updateAllNotifyMessageRead(getLoginUserId(), UserTypeEnum.ADMIN.getValue());
+        } else {
+            notifyMessageMapper.updateCategoriaRead(getLoginUserId(), UserTypeEnum.ADMIN.getValue(), categoria);
+        }
         return success(Boolean.TRUE);
     }
 
     @GetMapping("/get-unread-list")
-    @Operation(summary = "获取当前用户的最新站内信列表，默认 10 条")
+    @Operation(summary = "Notificações sem ler mais recentes (de uma categoria do sino, se informada)")
     @Parameter(name = "size", description = "10")
     public CommonResult<List<NotifyMessageRespVO>> getUnreadNotifyMessageList(
-            @RequestParam(name = "size", defaultValue = "10") Integer size) {
-        List<NotifyMessageDO> list = notifyMessageService.getUnreadNotifyMessageList(
-                getLoginUserId(), UserTypeEnum.ADMIN.getValue(), size);
+            @RequestParam(name = "size", defaultValue = "10") Integer size,
+            @RequestParam(name = "categoria", required = false) String categoria) {
+        List<NotifyMessageDO> list = notifyMessageMapper.selectUnreadList(getLoginUserId(), UserTypeEnum.ADMIN.getValue(),
+                categoria, Math.max(1, Math.min(size, 50)));
         return success(BeanUtils.toBean(list, NotifyMessageRespVO.class));
+    }
+
+    @GetMapping("/categorias")
+    @Operation(summary = "Categorias do sino, se estão ligadas e quantas notificações sem ler há em cada uma")
+    @ApiAccessLog(enable = false)
+    public CommonResult<List<cn.iocoder.yudao.module.system.controller.admin.notify.vo.categoria.NotifyCategoriaRespVO>> categorias() {
+        return success(notifyCategoriaService.resumo(getLoginUserId()));
+    }
+
+    @PutMapping("/categoria")
+    @Operation(summary = "Ligar ou desligar uma categoria no próprio sino (desligar marca as dela como lidas)")
+    public CommonResult<Boolean> alterarCategoria(@RequestParam("categoria") String categoria, @RequestParam("ativa") boolean ativa) {
+        notifyCategoriaService.alterar(getLoginUserId(), categoria, ativa);
+        return success(Boolean.TRUE);
     }
 
     @GetMapping("/get-unread-count")

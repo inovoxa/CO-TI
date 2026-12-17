@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { formatDate } from '@/utils/formatTime'
+import dayjs from 'dayjs'
 import * as NotifyMessageApi from '@/api/system/notify/message'
 import { useUserStoreWithOut } from '@/store/modules/user'
 import { propTypes } from '@/utils/propTypes'
@@ -12,17 +12,82 @@ defineProps({
 })
 
 const { push } = useRouter()
+const message = useMessage()
 const userStore = useUserStoreWithOut()
-const activeName = ref('notice')
-const unreadCount = ref(0) // 未读消息数量
-const list = ref<any[]>([]) // 消息列表
+const TODAS = 'todas'
+const unreadCount = ref(0)
+const list = ref<any[]>([])
+const categorias = ref<NotifyMessageApi.NotifyCategoria[]>([])
+const aba = ref(TODAS)
+const carregando = ref(false)
+/** Engrenagem: troca a lista pelas opções de ligar e desligar cada categoria */
+const configurando = ref(false)
 let unreadCountTimer: ReturnType<typeof setInterval> | undefined
 
 const abertura = ref(false)
 
-// mensagens não lidas; o contador só muda quando a pessoa lê
+const ativas = computed(() => categorias.value.filter((c) => c.ativa))
+const abas = computed(() => [
+  {
+    id: TODAS,
+    nome: 'Todas',
+    icone: 'ep:bell',
+    naoLidas: ativas.value.reduce((t, c) => t + c.naoLidas, 0)
+  },
+  ...ativas.value
+])
+
+/** Mesma regra do servidor (prefixo do modelo), para o ícone de cada aviso na aba Todas */
+const PREFIXOS: [string, string][] = [
+  ['coti_chamado_', 'servicedesk'],
+  ['coti_execucao_ad_', 'servicedesk'],
+  ['coti_monitor_', 'monitoramento'],
+  ['coti_infra_', 'monitoramento'],
+  ['coti_termo_', 'inventario'],
+  ['coti_inventario_', 'inventario'],
+  ['coti_estoque_', 'inventario'],
+  ['coti_agenda_', 'agenda']
+]
+const categoriaDe = (code?: string) =>
+  PREFIXOS.find(([p]) => (code || '').startsWith(p))?.[1] || 'outros'
+const iconeDe = (item: any) =>
+  categorias.value.find((c) => c.id === categoriaDe(item.templateCode))?.icone || 'ep:bell'
+
+/** Hoje: a hora; ontem: "Ontem"; antes: a data */
+const quando = (t: number | string) => {
+  const d = dayjs(t)
+  if (d.isSame(dayjs(), 'day')) return d.format('HH:mm')
+  if (d.isSame(dayjs().subtract(1, 'day'), 'day')) return 'Ontem'
+  return d.format('DD/MM')
+}
+
+const carregarCategorias = async () => {
+  categorias.value = await NotifyMessageApi.getNotifyCategorias()
+  if (aba.value !== TODAS && !ativas.value.some((c) => c.id === aba.value)) aba.value = TODAS
+}
+
+// mensagens não lidas da aba; o contador só muda quando a pessoa lê
 const getList = async () => {
-  list.value = await NotifyMessageApi.getUnreadNotifyMessageList()
+  carregando.value = true
+  try {
+    list.value = await NotifyMessageApi.getUnreadNotifyMessageList(
+      aba.value === TODAS ? undefined : aba.value
+    )
+  } finally {
+    carregando.value = false
+  }
+}
+
+const abrirSino = async () => {
+  configurando.value = false
+  await carregarCategorias()
+  await getList()
+}
+
+const trocarAba = (id: string) => {
+  if (aba.value === id) return
+  aba.value = id
+  getList()
 }
 
 /** Papel gravado no aviso: técnico abre a fila, aprovador as aprovações e os demais os próprios chamados. */
@@ -31,7 +96,8 @@ const destino = (item: any) => {
   // como texto: em { path } o vue-router descarta o ?id= do link
   if (typeof p.link === 'string' && p.link.startsWith('/')) return p.link
   if (!p.chamado) return null
-  if (p.papel === 'tecnico') return { path: '/servicedesk/chamados', query: { id: String(p.chamado) } }
+  if (p.papel === 'tecnico')
+    return { path: '/servicedesk/chamados', query: { id: String(p.chamado) } }
   if (p.papel === 'aprovador') return { path: '/aprovacoes' }
   return { path: '/meus-chamados', query: { chamado: String(p.chamado) } }
 }
@@ -46,33 +112,43 @@ const abrirAviso = async (item: any) => {
 }
 
 const lerTodas = async () => {
-  await NotifyMessageApi.updateAllNotifyMessageRead()
+  await NotifyMessageApi.updateAllNotifyMessageRead(aba.value === TODAS ? undefined : aba.value)
   list.value = []
-  unreadCount.value = 0
+  await Promise.all([getUnreadCount(), carregarCategorias()])
 }
 
-// 获得未读消息数
+const alterarCategoria = async (c: NotifyMessageApi.NotifyCategoria, ativa: boolean) => {
+  try {
+    await NotifyMessageApi.alterarNotifyCategoria(c.id, ativa)
+    c.ativa = ativa
+    if (!ativa) c.naoLidas = 0
+    message.success(ativa ? `${c.nome}: avisos ligados` : `${c.nome}: avisos desligados`)
+    await getUnreadCount()
+  } catch {
+    // o aviso de erro já vem da requisição
+  }
+}
+
+const fecharConfiguracao = async () => {
+  configurando.value = false
+  await carregarCategorias()
+  await getList()
+}
+
 const getUnreadCount = async () => {
-  NotifyMessageApi.getUnreadNotifyMessageCount().then((data) => {
-    unreadCount.value = data
-  })
+  unreadCount.value = await NotifyMessageApi.getUnreadNotifyMessageCount()
 }
 
-// 跳转我的站内信
 const goMyList = () => {
-  push({
-    name: 'MyNotifyMessage'
-  })
+  abertura.value = false
+  push({ name: 'MyNotifyMessage' })
 }
 
 const { on } = useMonitorSocket()
 on('sino', () => getUnreadCount())
 
-// ========== 初始化 =========
 onMounted(() => {
-  // 首次加载小红点
   getUnreadCount()
-  // 轮询刷新小红点
   unreadCountTimer = setInterval(
     () => {
       if (userStore.getIsSetUser) {
@@ -94,48 +170,134 @@ onBeforeUnmount(() => {
 </script>
 <template>
   <div class="message">
-    <ElPopover v-model:visible="abertura" :width="400" placement="bottom" trigger="click">
+    <ElPopover
+      v-model:visible="abertura"
+      :width="430"
+      placement="bottom"
+      popper-class="sino-popover"
+      trigger="click"
+    >
       <template #reference>
         <ElBadge :hidden="!unreadCount" :max="99" :value="unreadCount" class="item">
-          <Icon :size="18" class="cursor-pointer" icon="ep:bell" :color="color" @click="getList" />
+          <Icon
+            :size="18"
+            class="cursor-pointer"
+            icon="ep:bell"
+            :color="color"
+            @click="abrirSino"
+          />
         </ElBadge>
       </template>
-      <ElTabs v-model="activeName">
-        <ElTabPane label="Avisos" name="notice">
-          <el-empty v-if="!list.length" description="Nenhum aviso novo" :image-size="70" />
-          <el-scrollbar v-else class="message-list">
-            <template v-for="item in list" :key="item.id">
-              <div class="message-item cursor-pointer" role="button" tabindex="0" @click="abrirAviso(item)" @keyup.enter="abrirAviso(item)">
-                <img alt="" class="message-icon" src="@/assets/imgs/avatar-padrao.svg" />
-                <div class="message-content">
-                  <span class="message-title">
-                    {{ item.templateNickname }}: {{ item.templateContent }}
-                  </span>
-                  <span class="message-date">
-                    {{ formatDate(item.createTime) }}
-                  </span>
+
+      <div class="sino">
+        <div class="sino-topo">
+          <template v-if="configurando">
+            <button
+              aria-label="Voltar"
+              class="sino-botao"
+              type="button"
+              @click="fecharConfiguracao"
+            >
+              <Icon :size="18" icon="ep:arrow-left" />
+            </button>
+            <span class="sino-titulo">Configurar notificações</span>
+            <span class="w-26px"></span>
+          </template>
+          <template v-else>
+            <span class="sino-titulo">Notificações</span>
+            <el-tooltip content="Escolher as categorias" placement="left">
+              <button
+                aria-label="Configurar notificações"
+                class="sino-botao"
+                type="button"
+                @click="configurando = true"
+              >
+                <Icon :size="18" icon="ep:setting" />
+              </button>
+            </el-tooltip>
+          </template>
+        </div>
+
+        <!-- configuração: uma chave por categoria -->
+        <div v-if="configurando" class="sino-config">
+          <p class="sino-dica">
+            Desligada, a categoria some do sino e deixa de gerar avisos nele (as que estavam sem ler
+            são marcadas como lidas). E-mail e WhatsApp seguem as regras de cada um.
+          </p>
+          <div v-for="c in categorias" :key="c.id" class="sino-config-item">
+            <span class="sino-config-icone"><Icon :size="20" :icon="c.icone" /></span>
+            <span class="flex-1">{{ c.nome }}</span>
+            <el-switch
+              :aria-label="`Avisos de ${c.nome}`"
+              :model-value="c.ativa"
+              @update:model-value="(v) => alterarCategoria(c, !!v)"
+            />
+          </div>
+        </div>
+
+        <template v-else>
+          <div class="sino-abas" role="tablist">
+            <button
+              v-for="a in abas"
+              :key="a.id"
+              :aria-selected="aba === a.id"
+              :class="{ ativa: aba === a.id }"
+              class="sino-aba"
+              role="tab"
+              type="button"
+              @click="trocarAba(a.id)"
+            >
+              <ElBadge :hidden="!a.naoLidas" :max="99" :value="a.naoLidas">
+                <span class="sino-aba-icone"><Icon :size="22" :icon="a.icone" /></span>
+              </ElBadge>
+              <span class="sino-aba-nome">{{ a.nome }}</span>
+            </button>
+          </div>
+
+          <div v-loading="carregando" class="sino-lista">
+            <el-empty
+              v-if="!list.length && !carregando"
+              :image-size="70"
+              description="Nenhum aviso novo"
+            />
+            <el-scrollbar v-else max-height="380px">
+              <div
+                v-for="item in list"
+                :key="item.id"
+                class="sino-item"
+                role="button"
+                tabindex="0"
+                @click="abrirAviso(item)"
+                @keyup.enter="abrirAviso(item)"
+              >
+                <span class="sino-item-icone"><Icon :size="22" :icon="iconeDe(item)" /></span>
+                <div class="sino-item-corpo">
+                  <div class="sino-item-linha">
+                    <span class="sino-item-titulo">{{ item.templateNickname }}</span>
+                    <span class="sino-item-quando">{{ quando(item.createTime) }}</span>
+                  </div>
+                  <div class="sino-item-texto">{{ item.templateContent }}</div>
                 </div>
               </div>
-            </template>
-          </el-scrollbar>
-        </ElTabPane>
-      </ElTabs>
-      <!-- 更多 -->
-      <div style="margin-top: 10px; text-align: right">
-        <el-button v-if="list.length" @click="lerTodas">Marcar todos como lidos</el-button>
-        <el-button type="primary" @click="goMyList">
-          <Icon icon="ep:view" class="mr-1px" /> Ver todas
-        </el-button>
+            </el-scrollbar>
+          </div>
+
+          <div class="sino-rodape">
+            <el-button v-if="list.length" link type="primary" @click="lerTodas">
+              Marcar {{ aba === TODAS ? 'todas' : 'estas' }} como lidas
+            </el-button>
+            <span v-else></span>
+            <el-button link type="primary" @click="goMyList">
+              <Icon class="mr-1px" icon="ep:view" /> Ver todas
+            </el-button>
+          </div>
+        </template>
       </div>
     </ElPopover>
   </div>
 </template>
 <style lang="scss" scoped>
-// 铃铛对齐修复：
-// DOM 链路 div.message > ElPopover > ElBadge(inline-block) > Icon
-// 默认 ElBadge 是 inline-block，在父 flex 容器里按 baseline 对齐，导致图标比其他 ElIcon 视觉偏下 1-2px
-// 解法：让 .message 本身变 flex-center 容器，且穿透设置内部 .el-badge 也为 flex-center
-// 这样从父到子整条链路都走几何中心对齐，不再受 inline-block baseline 影响
+// sino alinhado ao centro, como os outros ícones da barra (ElBadge é inline-block e alinharia pela linha de base)
 .message {
   display: flex;
   align-items: center;
@@ -147,49 +309,193 @@ onBeforeUnmount(() => {
   }
 }
 
-.message-empty {
+.sino-topo {
   display: flex;
-  flex-direction: column;
   align-items: center;
-  justify-content: center;
-  height: 260px;
-  line-height: 45px;
+  justify-content: space-between;
+  padding-bottom: 8px;
 }
 
-.message-list {
-  display: flex;
-  height: 400px;
-  flex-direction: column;
+.sino-titulo {
+  font-size: 16px;
+  font-weight: 600;
+}
 
-  .message-item {
-    display: flex;
-    align-items: center;
-    padding: 20px 0;
-    border-bottom: 1px solid var(--el-border-color-light);
+.sino-botao {
+  display: inline-flex;
+  padding: 4px;
+  color: var(--el-text-color-regular);
+  cursor: pointer;
+  background: none;
+  border: none;
+  border-radius: 6px;
 
-    &:last-child {
-      border: none;
-    }
-
-    .message-icon {
-      width: 40px;
-      height: 40px;
-      margin: 0 20px 0 5px;
-    }
-
-    .message-content {
-      display: flex;
-      flex-direction: column;
-
-      .message-title {
-        margin-bottom: 5px;
-      }
-
-      .message-date {
-        font-size: 12px;
-        color: var(--el-text-color-secondary);
-      }
-    }
+  &:hover,
+  &:focus-visible {
+    color: var(--el-color-primary);
+    background: var(--el-fill-color-light);
+    outline: none;
   }
+}
+
+.sino-abas {
+  display: flex;
+  border-bottom: 1px solid var(--el-border-color-light);
+}
+
+.sino-aba {
+  display: flex;
+  min-width: 0;
+  padding: 6px 2px 8px;
+  color: var(--el-text-color-regular);
+  cursor: pointer;
+  background: none;
+  border: none;
+  border-bottom: 3px solid transparent;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+
+  &:hover,
+  &:focus-visible {
+    color: var(--el-color-primary);
+    outline: none;
+  }
+
+  &.ativa {
+    color: var(--el-color-primary);
+    border-bottom-color: var(--el-color-primary);
+  }
+
+  :deep(.el-badge__content) {
+    transform: translate(60%, -30%);
+  }
+}
+
+.sino-aba-icone {
+  display: inline-flex;
+  width: 36px;
+  height: 36px;
+  color: var(--el-color-primary);
+  background: var(--el-color-primary-light-9);
+  border-radius: 10px;
+  align-items: center;
+  justify-content: center;
+}
+
+.sino-aba-nome {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sino-lista {
+  min-height: 160px;
+}
+
+.sino-item {
+  display: flex;
+  padding: 12px 4px;
+  cursor: pointer;
+  border-bottom: 1px solid var(--el-border-color-lighter);
+  gap: 12px;
+
+  &:last-child {
+    border-bottom: none;
+  }
+
+  &:hover,
+  &:focus-visible {
+    background: var(--el-fill-color-light);
+    outline: none;
+  }
+}
+
+.sino-item-icone {
+  display: inline-flex;
+  width: 44px;
+  height: 44px;
+  color: var(--el-color-primary);
+  border: 1px solid var(--el-border-color-light);
+  border-radius: 8px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+}
+
+.sino-item-corpo {
+  min-width: 0;
+  flex: 1;
+}
+
+.sino-item-linha {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+}
+
+.sino-item-titulo {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1;
+}
+
+.sino-item-quando {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+  flex: none;
+}
+
+.sino-item-texto {
+  display: -webkit-box;
+  margin-top: 2px;
+  overflow: hidden;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--el-text-color-regular);
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.sino-rodape {
+  display: flex;
+  padding-top: 8px;
+  border-top: 1px solid var(--el-border-color-lighter);
+  justify-content: space-between;
+}
+
+.sino-dica {
+  margin: 0 0 8px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--el-text-color-secondary);
+}
+
+.sino-config-item {
+  display: flex;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--el-border-color-lighter);
+  align-items: center;
+  gap: 12px;
+
+  &:last-child {
+    border-bottom: none;
+  }
+}
+
+.sino-config-icone {
+  display: inline-flex;
+  width: 32px;
+  height: 32px;
+  color: var(--el-color-primary);
+  background: var(--el-color-primary-light-9);
+  border-radius: 8px;
+  align-items: center;
+  justify-content: center;
 }
 </style>

@@ -30,6 +30,8 @@ public class NotifySendServiceImpl implements NotifySendService {
 
     @Resource
     private NotifyMessageService notifyMessageService;
+    @Resource
+    private NotifyCategoriaService notifyCategoriaService;
 
     @Override
     public Long sendSingleNotifyToAdmin(Long userId, String templateCode, Map<String, Object> templateParams) {
@@ -50,6 +52,11 @@ public class NotifySendServiceImpl implements NotifySendService {
             return null;
         }
         // 校验参数
+        // categoria que a pessoa desligou no sino: não gera o aviso
+        if (!notifyCategoriaService.recebe(userId, userType, templateCode)) {
+            log.debug("[sendSingleNotify][categoria de {} desligada pelo usuário {}]", templateCode, userId);
+            return null;
+        }
         validateTemplateParams(template, templateParams);
 
         // 发送站内信
