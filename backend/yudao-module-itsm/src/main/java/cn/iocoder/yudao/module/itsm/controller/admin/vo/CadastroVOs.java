@@ -94,4 +94,42 @@ public final class CadastroVOs {
         private Boolean ativo = true;
     }
 
+    @Data
+    public static class SistemaSalvar {
+        private Long id;
+        @NotBlank(message = "Informe o nome")
+        @Size(max = 150, message = "O nome pode ter no máximo 150 caracteres")
+        private String nome;
+        @NotBlank(message = "Informe o escopo")
+        @Pattern(regexp = "^(saude|educacao|geral)$", message = "Escopo inválido: use saude, educacao ou geral")
+        private String escopo;
+        private Boolean exigeDadosSaude = false;
+        private Boolean ativo = true;
+    }
+
+    @Data
+    public static class OcupacaoSalvar {
+        private Long id;
+        @Size(max = 10)
+        @Pattern(regexp = "^[0-9A-Za-z-]*$", message = "O código só pode ter letras, números e hífen")
+        private String codigo;
+        @NotBlank(message = "Informe o nome")
+        @Size(max = 200, message = "O nome pode ter no máximo 200 caracteres")
+        private String nome;
+        private Boolean exigeMicroarea = false;
+        private Boolean ativo = true;
+    }
+
+    /** Sistema na lista do formulário (portal): só o que a pessoa precisa ver e o que as condições usam. */
+    public record SistemaOpcao(String nome, String escopo, boolean dadosSaude) {
+    }
+
+    /** Ocupação na lista do formulário (portal). */
+    public record OcupacaoOpcao(String nome, String codigo, boolean microarea) {
+    }
+
+    /** Aprovador na lista do formulário (portal): o e-mail é o que a pergunta guarda. */
+    public record AprovadorOpcao(String nome, String email, String setor) {
+    }
+
 }

@@ -252,14 +252,15 @@ public class FluxoService {
             case "CORRIGIR" -> {
                 Integer n = FluxoTextos.numero(t);
                 List<Formulario.Pergunta> ps = perguntas(ctx, e);
-                if (n == null || n < 1 || n > ps.size()) {
-                    e.saidas.add("Responda com o número do campo no resumo (de 1 a " + ps.size() + ").");
+                List<Formulario.Pergunta> vis = visiveis(ctx, e);
+                if (n == null || n < 1 || n > vis.size()) {
+                    e.saidas.add("Responda com o número do campo no resumo (de 1 a " + vis.size() + ").");
                     return;
                 }
-                e.indice = n - 1;
+                e.indice = indiceDe(ps, vis.get(n - 1));
                 e.dados.put("corrigindo", true);
                 e.etapa = "PERGUNTA";
-                e.saidas.add(FluxoTextos.pergunta(ps.get(e.indice), n, ps.size()));
+                e.saidas.add(pergunta(ctx, e));
             }
             case "CONSULTA" -> consultaOuMenu(e, ctx, t);
             case "CHAMADO" -> opcaoDoChamado(e, ctx, t);
@@ -437,11 +438,14 @@ public class FluxoService {
         e.etapa = "PERGUNTA";
         e.formularioId = f.getId();
         List<Formulario.Pergunta> ps = f.getDefinicao().perguntas();
-        e.saidas.add("Vamos abrir: *" + f.getCodigo() + " " + f.getNome() + "* (" + ps.size() + " perguntas"
+        long condicionais = ps.stream().filter(p -> p.visivelSe() != null && !p.visivelSe().isEmpty()).count();
+        e.saidas.add("Vamos abrir: *" + f.getCodigo() + " " + f.getNome() + "* (" + (ps.size() - condicionais)
+                + (condicionais > 0 ? " perguntas, mais algumas conforme as respostas" : " perguntas")
                 + (Boolean.TRUE.equals(f.getPrecisaAprovacao()) ? "; o pedido vai para aprovação" : "") + ").\n"
                 + (ctx.web() ? "Quando o seu superior aprovar, a senha provisória chega no *e-mail pessoal* que você informar.\n" : "")
                 + FluxoTextos.AJUDA_COMANDOS);
-        e.saidas.add(FluxoTextos.pergunta(ps.get(0), 1, ps.size()));
+        e.indice = -1;
+        proxima(e, ctx, ps);
     }
 
     private void responder(Estado e, Contexto ctx, Long mensagemId, String t, boolean voltar) {
@@ -452,9 +456,14 @@ public class FluxoService {
             return;
         }
         if (voltar) {
-            e.indice = Math.max(0, e.indice - 1);
+            // a pergunta visível anterior (as ocultas não contam)
+            int i = e.indice - 1;
+            while (i > 0 && !visivel(ctx, e, ps.get(i))) {
+                i--;
+            }
+            e.indice = Math.max(0, i);
             e.respostas.remove(ps.get(e.indice).name());
-            e.saidas.add(FluxoTextos.pergunta(ps.get(e.indice), e.indice + 1, ps.size()));
+            e.saidas.add(pergunta(ctx, e));
             return;
         }
         Formulario.Pergunta p = ps.get(e.indice);
@@ -464,7 +473,7 @@ public class FluxoService {
         } else {
             String erro = FluxoTextos.erro(p, valor);
             if (erro != null) {
-                e.saidas.add("⚠️ " + erro + ". Tente de novo:\n\n" + FluxoTextos.pergunta(p, e.indice + 1, ps.size()));
+                e.saidas.add("⚠️ " + erro + ". Tente de novo:\n\n" + pergunta(ctx, e));
                 return;
             }
             // na tela de login (sem identificação) não confere a conta aqui, para não servir de consulta de logins
@@ -472,10 +481,19 @@ public class FluxoService {
                 Optional<String> login = formularioService.loginDeRede(valor);
                 if (login.isEmpty()) {
                     e.saidas.add("⚠️ Não encontrei o usuário de rede *" + valor + "* (ou a conta está desativada). "
-                            + "Confira e tente de novo:\n\n" + FluxoTextos.pergunta(p, e.indice + 1, ps.size()));
+                            + "Confira e tente de novo:\n\n" + pergunta(ctx, e));
                     return;
                 }
                 valor = login.get();
+            }
+            if (FormularioService.TIPOS_DE_CADASTRO.contains(p.type())) {
+                Optional<String> opcao = formularioService.opcaoDoCadastro(p.type(), valor);
+                if (opcao.isEmpty()) {
+                    e.saidas.add(FluxoTextos.opcaoNaoEncontrada(p.type(), valor, formularioService.opcoesParecidas(p.type(), valor))
+                            + "\n\n" + pergunta(ctx, e));
+                    return;
+                }
+                valor = opcao.get();
             }
             e.respostas.put(p.name(), FluxoTextos.normalizado(p, valor));
             if (FluxoTextos.SENSIVEIS.contains(p.name())) {
@@ -485,30 +503,74 @@ public class FluxoService {
                 preencherEndereco(e, ps, valor);
             }
         }
-        if (Boolean.TRUE.equals(e.dados.remove("corrigindo"))) {
-            mostrarResumo(e, ctx, ps);
+        if (Boolean.TRUE.equals(e.dados.get("corrigindo"))) {
+            // a correção pode ter feito aparecer perguntas obrigatórias (ex.: escolheu um sistema da Saúde)
+            e.indice = -1;
+            proxima(e, ctx, ps, true);
             return;
         }
         proxima(e, ctx, ps);
     }
 
-    /** Próxima pergunta ainda sem resposta (o CEP pode ter preenchido algumas); no fim, o resumo. */
     private void proxima(Estado e, Contexto ctx, List<Formulario.Pergunta> ps) {
+        proxima(e, ctx, ps, false);
+    }
+
+    /**
+     * Próxima pergunta visível ainda sem resposta (o CEP pode ter preenchido algumas; as condições escondem outras);
+     * depois de uma correção, só as obrigatórias. No fim, o resumo.
+     */
+    private void proxima(Estado e, Contexto ctx, List<Formulario.Pergunta> ps, boolean soObrigatorias) {
         e.indice++;
-        while (e.indice < ps.size() && e.respostas.containsKey(ps.get(e.indice).name())) {
+        while (e.indice < ps.size() && (e.respostas.containsKey(ps.get(e.indice).name())
+                || (soObrigatorias && !ps.get(e.indice).required()) || !visivel(ctx, e, ps.get(e.indice)))) {
             e.indice++;
         }
         if (e.indice >= ps.size()) {
+            e.dados.remove("corrigindo");
             mostrarResumo(e, ctx, ps);
             return;
         }
-        e.saidas.add(FluxoTextos.pergunta(ps.get(e.indice), e.indice + 1, ps.size()));
+        e.saidas.add(pergunta(ctx, e));
     }
 
     private void mostrarResumo(Estado e, Contexto ctx, List<Formulario.Pergunta> ps) {
         CatalogoVOs.FormularioCatalogo f = formulario(ctx, e.formularioId);
         e.etapa = "CONFIRMAR";
-        e.saidas.add(FluxoTextos.resumo(f.getCodigo() + " " + f.getNome(), ps, e.respostas));
+        if (f.getTermo() != null && !f.getTermo().isBlank()) {
+            e.saidas.add(FluxoTextos.termo(f.getTermo()));
+        }
+        e.saidas.add(FluxoTextos.resumo(f.getCodigo() + " " + f.getNome(), visiveis(ctx, e), e.respostas,
+                f.getTermo() != null && !f.getTermo().isBlank()));
+    }
+
+    /** A pergunta aparece com as respostas dadas até aqui? (condições do formulário, com os marcadores dos cadastros) */
+    private boolean visivel(Contexto ctx, Estado e, Formulario.Pergunta p) {
+        CatalogoVOs.FormularioCatalogo f = formulario(ctx, e.formularioId);
+        return p.visivelSe() == null || p.visivelSe().isEmpty()
+                || Formulario.visivel(f.getDefinicao(), p, e.respostas, formularioService.marcadores());
+    }
+
+    private List<Formulario.Pergunta> visiveis(Contexto ctx, Estado e) {
+        return perguntas(ctx, e).stream().filter(p -> visivel(ctx, e, p)).toList();
+    }
+
+    private static int indiceDe(List<Formulario.Pergunta> ps, Formulario.Pergunta p) {
+        for (int i = 0; i < ps.size(); i++) {
+            if (ps.get(i).name().equals(p.name())) {
+                return i;
+            }
+        }
+        return 0;
+    }
+
+    /** A pergunta atual, numerada entre as visíveis */
+    private String pergunta(Contexto ctx, Estado e) {
+        List<Formulario.Pergunta> ps = perguntas(ctx, e);
+        List<Formulario.Pergunta> vis = visiveis(ctx, e);
+        Formulario.Pergunta p = ps.get(e.indice);
+        int pos = indiceDe(vis, p) + 1;
+        return FluxoTextos.pergunta(p, pos, Math.max(vis.size(), pos));
     }
 
     private void confirmar(Estado e, Contexto ctx, String t) {
@@ -532,6 +594,9 @@ public class FluxoService {
         CatalogoVOs.EnviarReq req = new CatalogoVOs.EnviarReq();
         req.setFormularioId(e.formularioId);
         req.setRespostas(new HashMap<>(e.respostas));
+        // o resumo mostrou o termo; confirmar vale como aceite e declaração de veracidade
+        req.setExigirTermo(true);
+        req.setAceiteTermo(f.getTermo() != null);
         Long solicitante = ctx.contato().getUserId();
         String observacao = null;
         Map<String, String> extras = Map.of();
@@ -602,13 +667,18 @@ public class FluxoService {
             if (!r.ok() || Boolean.TRUE.equals(r.json().get("erro")) || "true".equals(String.valueOf(r.json().get("erro")))) {
                 return;
             }
-            Map<String, String> mapa = Map.of("logradouro", "logradouro", "bairro", "bairro", "cidade", "localidade");
+            Map<String, String> mapa = Map.of("logradouro", "logradouro", "bairro", "bairro", "cidade", "localidade", "uf", "uf");
+            // com uma pergunta "uf" no formulário, a cidade vai sem a UF
+            boolean temUf = ps.stream().anyMatch(p -> "uf".equals(p.name()));
             List<String> achados = new ArrayList<>();
             for (Formulario.Pergunta p : ps) {
                 String campo = mapa.get(p.name());
                 Object v = campo == null ? null : r.json().get(campo);
+                if ("uf".equals(p.name()) && v != null && p.values() != null && !p.values().contains(v.toString())) {
+                    continue;
+                }
                 if (v != null && !v.toString().isBlank() && !e.respostas.containsKey(p.name())) {
-                    String valor = "cidade".equals(p.name()) && r.json().get("uf") != null ? v + "/" + r.json().get("uf") : v.toString();
+                    String valor = "cidade".equals(p.name()) && !temUf && r.json().get("uf") != null ? v + "/" + r.json().get("uf") : v.toString();
                     e.respostas.put(p.name(), valor);
                     achados.add(valor);
                 }

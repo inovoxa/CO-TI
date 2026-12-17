@@ -1,7 +1,12 @@
 package cn.iocoder.yudao.module.itsm.controller.admin;
 
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
+import cn.iocoder.yudao.module.itsm.controller.admin.vo.CadastroVOs;
 import cn.iocoder.yudao.module.itsm.controller.admin.vo.CatalogoVOs;
+import cn.iocoder.yudao.module.itsm.service.CadastroService;
+import cn.iocoder.yudao.module.system.api.dept.DeptApi;
+import cn.iocoder.yudao.module.system.api.dept.dto.DeptRespDTO;
+import cn.iocoder.yudao.module.system.dal.dataobject.user.AdminUserDO;
 import cn.iocoder.yudao.module.itsm.service.AprovacaoService;
 import cn.iocoder.yudao.module.itsm.service.CelularDoPerfil;
 import cn.iocoder.yudao.module.itsm.service.FormularioService;
@@ -13,6 +18,8 @@ import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils.getLoginUserId;
@@ -32,6 +39,10 @@ public class PortalCatalogoController {
     private AprovacaoService aprovacaoService;
     @Resource
     private CelularDoPerfil celularDoPerfil;
+    @Resource
+    private CadastroService cadastroService;
+    @Resource
+    private DeptApi deptApi;
 
     @GetMapping("/catalogo")
     @Operation(summary = "Formulários ativos, agrupados pelo campo grupo")
@@ -43,9 +54,38 @@ public class PortalCatalogoController {
     @Operation(summary = "Enviar um formulário: abre o chamado e devolve o número")
     public CommonResult<Long> enviar(@Valid @RequestBody CatalogoVOs.EnviarReq req) {
         req.setExigirUnidade(true);
+        req.setExigirTermo(true);
         Long id = formularioService.enviar(req, getLoginUserId());
         celularDoPerfil.preencherSeVazio(getLoginUserId(), req.getRespostas());
         return success(id);
+    }
+
+    @GetMapping("/sistemas")
+    @Operation(summary = "Sistemas ativos, para as perguntas do tipo sistema")
+    public CommonResult<List<CadastroVOs.SistemaOpcao>> sistemas() {
+        return success(cadastroService.listarSistemas(true).stream()
+                .map(s -> new CadastroVOs.SistemaOpcao(s.getNome(), s.getEscopo(), Boolean.TRUE.equals(s.getExigeDadosSaude()))).toList());
+    }
+
+    @GetMapping("/ocupacoes")
+    @Operation(summary = "Ocupações (CBO) ativas, para as perguntas do tipo ocupacao")
+    public CommonResult<List<CadastroVOs.OcupacaoOpcao>> ocupacoes() {
+        return success(cadastroService.listarOcupacoes(true).stream()
+                .map(o -> new CadastroVOs.OcupacaoOpcao(o.getNome(), o.getCodigo(), Boolean.TRUE.equals(o.getExigeMicroarea()))).toList());
+    }
+
+    /**
+     * Quem pode aprovar, para a pergunta do tipo aprovador: nome, setor e o e-mail institucional, que é o que a pergunta
+     * guarda. Só quem tem o papel Aprovador e e-mail cadastrado; os demais usuários continuam sem e-mail exposto.
+     */
+    @GetMapping("/aprovadores")
+    @Operation(summary = "Buscar aprovadores por nome ou login (no máximo 30), com o e-mail")
+    public CommonResult<List<CadastroVOs.AprovadorOpcao>> aprovadores(@RequestParam(value = "nome", required = false) String nome) {
+        List<AdminUserDO> lista = aprovacaoService.buscarAprovadores(nome).stream()
+                .filter(u -> u.getEmail() != null && !u.getEmail().isBlank()).toList();
+        Map<Long, DeptRespDTO> setores = deptApi.getDeptMap(lista.stream().map(AdminUserDO::getDeptId).filter(Objects::nonNull).toList());
+        return success(lista.stream().map(u -> new CadastroVOs.AprovadorOpcao(u.getNickname(), u.getEmail().trim().toLowerCase(java.util.Locale.ROOT),
+                u.getDeptId() == null || setores.get(u.getDeptId()) == null ? null : setores.get(u.getDeptId()).getName())).toList());
     }
 
     @GetMapping("/meu-celular")

@@ -14,7 +14,7 @@ public final class FluxoTextos {
     }
 
     /** Campos com dado pessoal: aparecem mascarados no resumo e na conversa depois do envio */
-    public static final Set<String> SENSIVEIS = Set.of("cpf", "data_nascimento", "email_pessoal", "matricula", "celular", "celular_contato");
+    public static final Set<String> SENSIVEIS = Set.of("cpf", "cns", "data_nascimento", "email_pessoal", "matricula", "celular", "celular_contato");
 
     public static final String MENU = """
             1️⃣ Abrir um chamado
@@ -87,6 +87,12 @@ public final class FluxoTextos {
             }
             case "email" -> s.append("\n_(e-mail)_");
             case "usuario" -> s.append("\n_(usuário de rede, ex.: nome.sobrenome)_");
+            case "aprovador" -> s.append("\n_(e-mail institucional de quem vai aprovar)_");
+            case "cpf" -> s.append("\n_(só os 11 números)_");
+            case "sistema" -> s.append("\n_(nome do sistema)_");
+            case "cns" -> s.append("\n_(os 15 números do cartão)_");
+            case "ocupacao" -> s.append("\n_(nome da ocupação ou código CBO)_");
+            case "location" -> s.append("\n_(nome da unidade)_");
             case "number" -> s.append("\n_(só números)_");
             case "select", "radios" -> {
                 for (int i = 0; i < p.values().size(); i++) {
@@ -127,6 +133,27 @@ public final class FluxoTextos {
         return t;
     }
 
+    /**
+     * Opção digitada (sistema, ocupação, unidade) que não bate com uma só do cadastro: as parecidas (ou todas), numa
+     * lista curta, para a pessoa copiar o nome.
+     */
+    public static String opcaoNaoEncontrada(String tipo, String digitado, List<String> sugestoes) {
+        String oQue = switch (tipo) {
+            case "ocupacao" -> "uma ocupação só";
+            case "location" -> "uma unidade só";
+            default -> "um sistema só";
+        };
+        StringBuilder s = new StringBuilder("⚠️ Não encontrei ").append(oQue).append(" com *").append(digitado.strip()).append("*.");
+        if (!sugestoes.isEmpty()) {
+            s.append(" Envie o nome de um destes:");
+            sugestoes.stream().limit(15).forEach(n -> s.append("\n• ").append(n));
+            if (sugestoes.size() > 15) {
+                s.append("\n_(e mais ").append(sugestoes.size() - 15).append("; digite parte do nome para filtrar)_");
+            }
+        }
+        return s.toString();
+    }
+
     /** Erro de uma resposta isolada, pelas mesmas regras do portal. Null = válida. */
     public static String erro(Formulario.Pergunta p, String valor) {
         Formulario.Definicao d = new Formulario.Definicao(List.of(new Formulario.Secao("x",
@@ -165,6 +192,16 @@ public final class FluxoTextos {
 
     /** Resumo numerado para confirmar (dados pessoais mascarados). */
     public static String resumo(String nomeServico, List<Formulario.Pergunta> perguntas, Map<String, String> respostas) {
+        return resumo(nomeServico, perguntas, respostas, false);
+    }
+
+    /** O termo do formulário, numa mensagem antes do resumo. */
+    public static String termo(String texto) {
+        return "*Termo de responsabilidade*\n\n" + texto.strip();
+    }
+
+    /** Idem; com termo (enviado antes, em {@link #termo}), confirmar vale como aceite e declaração de veracidade. */
+    public static String resumo(String nomeServico, List<Formulario.Pergunta> perguntas, Map<String, String> respostas, boolean comTermo) {
         StringBuilder s = new StringBuilder("*Confira o pedido: ").append(nomeServico).append("*\n");
         int i = 1;
         for (Formulario.Pergunta p : perguntas) {
@@ -172,7 +209,12 @@ public final class FluxoTextos {
             s.append("\n").append(i++).append(". ").append(p.label().strip()).append(": ")
                     .append(v == null || v.isBlank() ? "—" : mascarar(p.name(), v));
         }
-        s.append("\n\n1️⃣ Confirmar e abrir o chamado\n2️⃣ Cancelar\n3️⃣ Corrigir um campo");
+        if (comTermo) {
+            s.append("\n\n_Ao confirmar, você declara que as informações acima são verdadeiras e aceita o termo de responsabilidade._");
+            s.append("\n\n1️⃣ Confirmar, aceitar o termo e abrir o chamado\n2️⃣ Cancelar\n3️⃣ Corrigir um campo");
+        } else {
+            s.append("\n\n1️⃣ Confirmar e abrir o chamado\n2️⃣ Cancelar\n3️⃣ Corrigir um campo");
+        }
         return s.toString();
     }
 

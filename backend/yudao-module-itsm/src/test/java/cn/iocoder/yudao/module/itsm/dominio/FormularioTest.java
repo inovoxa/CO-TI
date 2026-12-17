@@ -60,9 +60,10 @@ class FormularioTest {
     }
 
     @Test
-    void soFormularioComCondicaoOuMultiplaFicaForaDoWhatsApp() {
+    void soFormularioComMultiplaFicaForaDoWhatsApp() {
         assertTrue(CONDICIONAL.perguntas().get(0).soNoPortal());
-        assertTrue(CONDICIONAL.perguntas().get(1).soNoPortal());
+        // condição o WhatsApp segue: pula a pergunta oculta
+        assertFalse(CONDICIONAL.perguntas().get(1).soNoPortal());
         assertFalse(new Pergunta("a", "A", "radios", true, List.of("x"), null).soNoPortal());
     }
 
@@ -146,6 +147,119 @@ class FormularioTest {
             assertEquals("Usuário de rede inválido", Formulario.validar(d, Map.of("perfil_referencia", ruim)).erros()
                     .get("perfil_referencia"), ruim);
         }
+    }
+
+    private static final Definicao ACESSO = new Definicao(List.of(new Secao("Acesso", List.of(
+            new Pergunta("cpf", "CPF", "cpf", true, null, null),
+            new Pergunta("email_superior", "Superior direto", "aprovador", true, null, null),
+            new Pergunta("qual_sistema", "Para qual sistema?", "sistema", true, null, null)))));
+
+    @Test
+    void cpfConfereOsDigitosVerificadoresEGuardaSoOsNumeros() {
+        assertTrue(Formulario.validarDefinicao(ACESSO).isEmpty());
+        for (String ok : List.of("52998224725", "529.982.247-25", "111.444.777-35")) {
+            Resultado r = Formulario.validar(ACESSO, Map.of("cpf", ok, "email_superior", "a@b.gov.br", "qual_sistema", "X"));
+            assertTrue(r.valido(), ok);
+            assertEquals(ok.replaceAll("\\D", ""), r.respostas().get("cpf"));
+        }
+        for (String ruim : List.of("52998224724", "11111111111", "1234567890", "529982247251", "abc.def.ghi-jk")) {
+            assertEquals("CPF inválido", Formulario.validar(ACESSO, Map.of("cpf", ruim)).erros().get("cpf"), ruim);
+        }
+    }
+
+    @Test
+    void aprovadorEUmEmailESistemaEUmTexto() {
+        Resultado r = Formulario.validar(ACESSO, Map.of("cpf", "52998224725", "email_superior", "Chefe@Prefeitura.gov.br",
+                "qual_sistema", "PEC - ESUS"));
+        assertTrue(r.valido());
+        assertEquals("chefe@prefeitura.gov.br", r.respostas().get("email_superior"));
+        assertEquals("PEC - ESUS", r.respostas().get("qual_sistema"));
+        assertEquals("E-mail inválido", Formulario.validar(ACESSO, Map.of("email_superior", "Fulano de Tal")).erros()
+                .get("email_superior"));
+    }
+
+    @Test
+    void confirmarVemDoJsonESobreviveAoSemObrigatorios() throws Exception {
+        Definicao d = new com.fasterxml.jackson.databind.ObjectMapper().readValue("""
+                {"secoes":[{"nome":"s","perguntas":[
+                  {"name":"email_pessoal","label":"E-mail pessoal","type":"email","required":true,"confirmar":true},
+                  {"name":"nome","label":"Nome","type":"text","required":true}]}]}""", Definicao.class);
+        assertEquals(Boolean.TRUE, d.perguntas().get(0).confirmar());
+        assertNull(d.perguntas().get(1).confirmar());
+        assertEquals(Boolean.TRUE, Formulario.semObrigatorios(d).perguntas().get(0).confirmar());
+    }
+
+    @Test
+    void cnsConfereODigitoEGuardaSoOsNumeros() {
+        Definicao d = new Definicao(List.of(new Secao("s", List.of(new Pergunta("cns", "CNS", "cns", true, null, null)))));
+        // 1/2: vindos do PIS (inclusive o caso do dígito 10, que leva "001"); 7/8/9: soma múltipla de 11
+        for (String ok : List.of("100000000000007", "123456789010000", "298765432100018", "700000000000005", "1234 5678 9010 000")) {
+            Resultado r = Formulario.validar(d, Map.of("cns", ok));
+            assertTrue(r.valido(), ok);
+            assertEquals(ok.replaceAll("\\D", ""), r.respostas().get("cns"));
+        }
+        for (String ruim : List.of("100000000000008", "298765432100008", "700000000000006", "300000000000000", "12345678901000")) {
+            assertEquals("CNS inválido", Formulario.validar(d, Map.of("cns", ruim)).erros().get("cns"), ruim);
+        }
+    }
+
+    private static final Definicao SAUDE = new Definicao(List.of(new Secao("s", List.of(
+            new Pergunta("qual_sistema", "Sistema", "sistema", true, null, null),
+            new Pergunta("cbo", "Cargo", "ocupacao", true, null, null),
+            new Pergunta("cns", "CNS", "cns", true, null, null, null,
+                    List.of(new Condicao("qual_sistema", List.of("dados_saude")))),
+            new Pergunta("micro_area", "Microárea", "text", true, null, null, null,
+                    List.of(new Condicao("qual_sistema", List.of("dados_saude")), new Condicao("cbo", List.of("microarea"))))))));
+
+    /** Como o serviço: PEC pede os dados da Saúde; agente comunitário pede a microárea. */
+    private static final Marcadores MARCADORES = (p, v) -> switch (p.type()) {
+        case "sistema" -> "PEC - ESUS".equals(v) ? Set.of("escopo:saude", "dados_saude") : Set.of("escopo:geral");
+        case "ocupacao" -> "Agente comunitário de saúde".equals(v) ? Set.of("microarea") : Set.of();
+        default -> Set.of();
+    };
+
+    @Test
+    void condicaoCasaComOsMarcadoresDaOpcaoEscolhida() {
+        // sistema que não pede: a seção some e o que vier dela é descartado
+        Resultado geral = Formulario.validar(SAUDE, Map.of("qual_sistema", "SEI", "cbo", "Assistente", "cns", "x"), MARCADORES);
+        assertTrue(geral.valido());
+        assertFalse(geral.respostas().containsKey("cns"));
+        // da Saúde: o CNS passa a ser obrigatório; a microárea só para quem a ocupação pede
+        Resultado pec = Formulario.validar(SAUDE, Map.of("qual_sistema", "PEC - ESUS", "cbo", "Assistente"), MARCADORES);
+        assertEquals(Set.of("cns"), pec.erros().keySet());
+        Resultado acs = Formulario.validar(SAUDE, Map.of("qual_sistema", "PEC - ESUS", "cbo", "Agente comunitário de saúde",
+                "cns", "700000000000005"), MARCADORES);
+        assertEquals(Set.of("micro_area"), acs.erros().keySet());
+        // sem marcadores (sem banco), a condição só casa com o próprio valor
+        assertTrue(Formulario.validar(SAUDE, Map.of("qual_sistema", "PEC - ESUS", "cbo", "Assistente")).valido());
+    }
+
+    @Test
+    void visivelPelasRespostasDadasAteAqui() {
+        Pergunta cns = SAUDE.perguntas().get(2);
+        Pergunta micro = SAUDE.perguntas().get(3);
+        assertFalse(Formulario.visivel(SAUDE, cns, Map.of(), MARCADORES));
+        assertFalse(Formulario.visivel(SAUDE, cns, Map.of("qual_sistema", "SEI"), MARCADORES));
+        assertTrue(Formulario.visivel(SAUDE, cns, Map.of("qual_sistema", "PEC - ESUS"), MARCADORES));
+        assertTrue(Formulario.visivel(SAUDE, micro, Map.of("qual_sistema", "PEC - ESUS", "cbo", "Agente comunitário de saúde"), MARCADORES));
+        assertFalse(Formulario.visivel(SAUDE, micro, Map.of("qual_sistema", "SEI", "cbo", "Agente comunitário de saúde"), MARCADORES));
+    }
+
+    @Test
+    void soNoPortalSoAMultiplaEscolha() {
+        assertFalse(SAUDE.perguntas().get(2).soNoPortal());
+        assertTrue(new Pergunta("x", "X", "multipla", true, List.of("a", "b"), null).soNoPortal());
+    }
+
+    /** Definições como a V128 deixa os formulários 1.x (exportadas do banco); -Dformularios.v128=arquivo para conferir. */
+    @Test
+    void definicoesDaMigracaoSaoValidas() throws Exception {
+        String arquivo = System.getProperty("formularios.v128");
+        org.junit.jupiter.api.Assumptions.assumeTrue(arquivo != null);
+        Map<String, Definicao> defs = new com.fasterxml.jackson.databind.ObjectMapper().readValue(new java.io.File(arquivo),
+                new com.fasterxml.jackson.core.type.TypeReference<Map<String, Definicao>>() {
+                });
+        defs.forEach((codigo, d) -> assertEquals(List.of(), Formulario.validarDefinicao(d), codigo));
     }
 
 }

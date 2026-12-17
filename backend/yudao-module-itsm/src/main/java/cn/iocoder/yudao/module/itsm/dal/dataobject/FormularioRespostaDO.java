@@ -26,6 +26,10 @@ public class FormularioRespostaDO {
     private Long userId;
     /** JSON {name: valor} */
     private String respostas;
+    /** Texto exato do termo aceito no envio (nulo se o formulário não tinha termo ou veio de integração) */
+    private String termo;
+    /** SHA-256 do termo aceito (código de verificação) */
+    private String termoHash;
     private java.time.LocalDateTime criadoEm;
 
 }

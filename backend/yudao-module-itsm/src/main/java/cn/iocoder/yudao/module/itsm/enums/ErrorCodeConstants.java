@@ -34,6 +34,10 @@ public interface ErrorCodeConstants {
     ErrorCode EQUIPE_EM_USO = new ErrorCode(1_101_001_012, "A equipe está em chamados abertos; desative em vez de excluir");
     ErrorCode ORIGEM_NAO_EXISTE = new ErrorCode(1_101_001_020, "Origem não encontrada");
     ErrorCode ORIGEM_EM_USO = new ErrorCode(1_101_001_021, "A origem está em uso; desative em vez de excluir");
+    ErrorCode SISTEMA_NAO_EXISTE = new ErrorCode(1_101_001_030, "Sistema não encontrado");
+    ErrorCode SISTEMA_NOME_DUPLICADO = new ErrorCode(1_101_001_031, "Já existe um sistema com esse nome");
+    ErrorCode OCUPACAO_NAO_EXISTE = new ErrorCode(1_101_001_040, "Ocupação não encontrada");
+    ErrorCode OCUPACAO_DUPLICADA = new ErrorCode(1_101_001_041, "Já existe uma ocupação com esse nome ou código");
 
     // SLA 1-101-002-xxx
     ErrorCode SLA_NAO_EXISTE = new ErrorCode(1_101_002_000, "SLA não encontrado");
@@ -64,6 +68,7 @@ public interface ErrorCodeConstants {
     ErrorCode FORMULARIO_RESPOSTAS_INVALIDAS = new ErrorCode(1_101_003_022, "Confira os campos destacados: {}");
     ErrorCode FORMULARIO_CODIGO_DUPLICADO = new ErrorCode(1_101_003_023, "Já existe um formulário com esse código");
     ErrorCode FORMULARIO_EM_USO = new ErrorCode(1_101_003_024, "O formulário já tem pedidos; desative em vez de excluir");
+    ErrorCode FORMULARIO_TERMO_NAO_ACEITO = new ErrorCode(1_101_003_025, "Para enviar, leia e aceite o termo de responsabilidade e confirme que as informações são verdadeiras");
     ErrorCode EXECUCAO_NAO_EXISTE = new ErrorCode(1_101_003_030, "Execução não encontrada");
     ErrorCode EXECUCAO_ESTADO_INVALIDO = new ErrorCode(1_101_003_031, "Esta execução não pode ser alterada na situação atual");
     ErrorCode EXECUCAO_SENHA_INDISPONIVEL = new ErrorCode(1_101_003_032, "Não há senha provisória para ver (ela é mostrada uma única vez)");

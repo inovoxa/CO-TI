@@ -8,7 +8,9 @@ import cn.iocoder.yudao.module.itsm.service.planilha.PlanilhaCalendarios;
 import cn.iocoder.yudao.module.itsm.service.planilha.PlanilhaCategorias;
 import cn.iocoder.yudao.module.itsm.service.planilha.PlanilhaEquipes;
 import cn.iocoder.yudao.module.itsm.service.planilha.PlanilhaFeriados;
+import cn.iocoder.yudao.module.itsm.service.planilha.PlanilhaOcupacoes;
 import cn.iocoder.yudao.module.itsm.service.planilha.PlanilhaOrigens;
+import cn.iocoder.yudao.module.itsm.service.planilha.PlanilhaSistemas;
 import cn.iocoder.yudao.module.itsm.service.planilha.PlanilhaSlas;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -42,6 +44,10 @@ public class PlanilhaCadastroController {
     private PlanilhaEquipes planilhaEquipes;
     @Resource
     private PlanilhaOrigens planilhaOrigens;
+    @Resource
+    private PlanilhaSistemas planilhaSistemas;
+    @Resource
+    private PlanilhaOcupacoes planilhaOcupacoes;
     @Resource
     private PlanilhaSlas planilhaSlas;
     @Resource
@@ -119,6 +125,54 @@ public class PlanilhaCadastroController {
     public CommonResult<PlanilhaVOs.Resultado> importarOrigens(@RequestParam("arquivo") MultipartFile arquivo,
                                                                @RequestParam(value = "removerIds", required = false) List<Long> ids) throws IOException {
         return success(aplicar(planilhaOrigens, arquivo, ids));
+    }
+
+    // -------- sistemas --------
+
+    @GetMapping("/sistema/exportar")
+    @Operation(summary = "Planilha dos sistemas que os formulários oferecem")
+    @PreAuthorize("@ss.hasPermission('itsm:sistema:query')")
+    public void exportarSistemas(HttpServletResponse resposta) throws IOException {
+        Planilha.responder(resposta, "sistemas.xlsx", planilhaSistemas.planilha());
+    }
+
+    @PostMapping("/sistema/importar/analisar")
+    @Operation(summary = "Prévia da planilha de sistemas, sem gravar nada")
+    @PreAuthorize("@ss.hasAnyPermissions('itsm:sistema:create', 'itsm:sistema:update')")
+    public CommonResult<PlanilhaVOs.Previa> analisarSistemas(@RequestParam("arquivo") MultipartFile arquivo) throws IOException {
+        return success(analisar(planilhaSistemas, arquivo));
+    }
+
+    @PostMapping("/sistema/importar")
+    @Operation(summary = "Aplicar a planilha de sistemas; só desativa os ausentes indicados em removerIds")
+    @PreAuthorize("@ss.hasAnyPermissions('itsm:sistema:create', 'itsm:sistema:update')")
+    public CommonResult<PlanilhaVOs.Resultado> importarSistemas(@RequestParam("arquivo") MultipartFile arquivo,
+            @RequestParam(value = "removerIds", required = false) List<Long> ids) throws IOException {
+        return success(aplicar(planilhaSistemas, arquivo, ids));
+    }
+
+    // -------- ocupações (CBO) --------
+
+    @GetMapping("/ocupacao/exportar")
+    @Operation(summary = "Planilha das ocupações (CBO)")
+    @PreAuthorize("@ss.hasPermission('itsm:ocupacao:query')")
+    public void exportarOcupacoes(HttpServletResponse resposta) throws IOException {
+        Planilha.responder(resposta, "ocupacoes.xlsx", planilhaOcupacoes.planilha());
+    }
+
+    @PostMapping("/ocupacao/importar/analisar")
+    @Operation(summary = "Prévia da planilha de ocupações, sem gravar nada")
+    @PreAuthorize("@ss.hasAnyPermissions('itsm:ocupacao:create', 'itsm:ocupacao:update')")
+    public CommonResult<PlanilhaVOs.Previa> analisarOcupacoes(@RequestParam("arquivo") MultipartFile arquivo) throws IOException {
+        return success(analisar(planilhaOcupacoes, arquivo));
+    }
+
+    @PostMapping("/ocupacao/importar")
+    @Operation(summary = "Aplicar a planilha de ocupações; só desativa as ausentes indicadas em removerIds")
+    @PreAuthorize("@ss.hasAnyPermissions('itsm:ocupacao:create', 'itsm:ocupacao:update')")
+    public CommonResult<PlanilhaVOs.Resultado> importarOcupacoes(@RequestParam("arquivo") MultipartFile arquivo,
+            @RequestParam(value = "removerIds", required = false) List<Long> ids) throws IOException {
+        return success(aplicar(planilhaOcupacoes, arquivo, ids));
     }
 
     // -------- SLAs --------

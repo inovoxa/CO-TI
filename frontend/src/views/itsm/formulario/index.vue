@@ -174,7 +174,23 @@ v-hasRole="['super_admin']"
             <div v-if="form.acaoAd" class="dica">
               Roda o Executar_AD_Automatico.ps1 depois da aprovação. As perguntas precisam ter os
               nomes que o script lê (ex.: <code>login_usuario_reset</code>,
-              <code>nome_completo</code>, <code>perfil_referencia</code>).
+              <code>nome_completo</code>, <code>perfil_referencia</code>). Sem
+              <code>perfil_referencia</code> respondido, Criar, Reativar e Transferir não rodam: o
+              chamado avisa que a TI faz à mão.
+            </div>
+          </el-form-item>
+          <el-form-item label="Termo de responsabilidade">
+            <el-input
+              v-model="form.termo"
+              :autosize="{ minRows: 3, maxRows: 10 }"
+              maxlength="20000"
+              placeholder="Vazio: o pedido não pede aceite"
+              type="textarea"
+            />
+            <div class="dica">
+              Com texto, o portal mostra o termo e pede duas confirmações (informações verdadeiras e
+              aceite do termo); pelo WhatsApp, confirmar o resumo vale como aceite. O chamado guarda o
+              texto aceito e o código SHA-256 dele.
             </div>
           </el-form-item>
           <el-row :gutter="12">
@@ -211,6 +227,7 @@ v-hasRole="['super_admin']"
                 <el-option v-for="t in TIPOS" :key="t.valor" :label="t.rotulo" :value="t.valor" />
               </el-select>
               <el-checkbox v-model="p.required">obrigatória</el-checkbox>
+              <el-checkbox v-if="p.type === 'email'" v-model="p.confirmar">pedir 2 vezes</el-checkbox>
               <el-button link @click="mover(s.perguntas, pi, -1)"
                 ><Icon icon="ep:arrow-up"
               /></el-button>
@@ -331,8 +348,13 @@ const TIPOS = [
   { valor: 'radios', rotulo: 'Opções' },
   { valor: 'multipla', rotulo: 'Múltipla escolha' },
   { valor: 'regex', rotulo: 'Formato (regex)' },
-  { valor: 'location', rotulo: 'Local' },
-  { valor: 'usuario', rotulo: 'Usuário de rede (lista de pessoas)' }
+  { valor: 'location', rotulo: 'Unidade (lista de Unidades e endereços)' },
+  { valor: 'usuario', rotulo: 'Usuário de rede (lista de pessoas)' },
+  { valor: 'aprovador', rotulo: 'Aprovador (lista; guarda o e-mail)' },
+  { valor: 'sistema', rotulo: 'Sistema (cadastro de Sistemas)' },
+  { valor: 'ocupacao', rotulo: 'Ocupação (cadastro de Ocupações/CBO)' },
+  { valor: 'cpf', rotulo: 'CPF' },
+  { valor: 'cns', rotulo: 'CNS (Cartão Nacional de Saúde)' }
 ]
 
 const loading = ref(true)
@@ -377,7 +399,7 @@ const filtrados = computed(() => {
 const perguntasEmail = computed(() =>
   form.value.definicao.secoes
     .flatMap((s) => s.perguntas)
-    .filter((p) => p.name && (p.type === 'email' || p.type === 'regex' || p.type === 'text'))
+    .filter((p) => p.name && ['email', 'aprovador', 'regex', 'text'].includes(p.type))
 )
 /** Pré-visualização só com perguntas já nomeadas (evita chaves vazias no formulário). */
 const definicaoValida = computed<ItsmApi.Definicao>(() => ({

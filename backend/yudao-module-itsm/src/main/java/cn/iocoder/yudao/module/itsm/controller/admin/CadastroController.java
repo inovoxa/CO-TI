@@ -3,7 +3,9 @@ package cn.iocoder.yudao.module.itsm.controller.admin;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.module.itsm.controller.admin.vo.CadastroVOs;
 import cn.iocoder.yudao.module.itsm.dal.dataobject.CategoriaDO;
+import cn.iocoder.yudao.module.itsm.dal.dataobject.OcupacaoDO;
 import cn.iocoder.yudao.module.itsm.dal.dataobject.OrigemDO;
+import cn.iocoder.yudao.module.itsm.dal.dataobject.SistemaDO;
 import cn.iocoder.yudao.module.itsm.service.CadastroService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -71,6 +73,54 @@ public class CadastroController {
     @PreAuthorize("@ss.hasPermission('itsm:equipe:delete')")
     public CommonResult<Boolean> excluirEquipe(@RequestParam("id") Long id) {
         cadastroService.excluirEquipe(id);
+        return success(true);
+    }
+
+    // -------- sistemas (perguntas "sistema" dos formulários) --------
+
+    @GetMapping("/sistema/list")
+    @Operation(summary = "Sistemas que os formulários oferecem")
+    @PreAuthorize("@ss.hasAnyPermissions('itsm:sistema:query', 'itsm:formulario:query')")
+    public CommonResult<List<SistemaDO>> sistemas(@RequestParam(value = "somenteAtivos", defaultValue = "false") boolean ativos) {
+        return success(cadastroService.listarSistemas(ativos));
+    }
+
+    @PostMapping("/sistema/save")
+    @Operation(summary = "Criar ou editar sistema")
+    @PreAuthorize("@ss.hasAnyPermissions('itsm:sistema:create', 'itsm:sistema:update')")
+    public CommonResult<Long> salvarSistema(@Valid @RequestBody CadastroVOs.SistemaSalvar req) {
+        return success(cadastroService.salvarSistema(req));
+    }
+
+    @DeleteMapping("/sistema/delete")
+    @Operation(summary = "Excluir sistema")
+    @PreAuthorize("@ss.hasPermission('itsm:sistema:delete')")
+    public CommonResult<Boolean> excluirSistema(@RequestParam("id") Long id) {
+        cadastroService.excluirSistema(id);
+        return success(true);
+    }
+
+    // -------- ocupações / CBO (perguntas "ocupacao" dos formulários) --------
+
+    @GetMapping("/ocupacao/list")
+    @Operation(summary = "Ocupações (CBO) que os formulários oferecem")
+    @PreAuthorize("@ss.hasAnyPermissions('itsm:ocupacao:query', 'itsm:formulario:query')")
+    public CommonResult<List<OcupacaoDO>> ocupacoes(@RequestParam(value = "somenteAtivas", defaultValue = "false") boolean ativas) {
+        return success(cadastroService.listarOcupacoes(ativas));
+    }
+
+    @PostMapping("/ocupacao/save")
+    @Operation(summary = "Criar ou editar ocupação")
+    @PreAuthorize("@ss.hasAnyPermissions('itsm:ocupacao:create', 'itsm:ocupacao:update')")
+    public CommonResult<Long> salvarOcupacao(@Valid @RequestBody CadastroVOs.OcupacaoSalvar req) {
+        return success(cadastroService.salvarOcupacao(req));
+    }
+
+    @DeleteMapping("/ocupacao/delete")
+    @Operation(summary = "Excluir ocupação")
+    @PreAuthorize("@ss.hasPermission('itsm:ocupacao:delete')")
+    public CommonResult<Boolean> excluirOcupacao(@RequestParam("id") Long id) {
+        cadastroService.excluirOcupacao(id);
         return success(true);
     }
 

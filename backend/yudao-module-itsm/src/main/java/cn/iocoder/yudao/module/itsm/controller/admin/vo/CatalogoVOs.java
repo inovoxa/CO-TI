@@ -99,6 +99,9 @@ public final class CatalogoVOs {
         private String acaoAd;
         @Schema(description = "Desligada: a operação no AD espera um técnico confirmar antes de rodar")
         private Boolean automacaoLigada = true;
+        @Schema(description = "Termo de responsabilidade aceito no envio (texto simples); vazio = sem termo")
+        @Size(max = 20000)
+        private String termo;
         private Boolean destaque = false;
         private Boolean ativo = true;
         @Min(0) @Max(100000)
@@ -127,6 +130,7 @@ public final class CatalogoVOs {
         private String aprovador;
         private String acaoAd;
         private Boolean automacaoLigada;
+        private String termo;
         private Boolean ativo;
         private Integer ordem;
     }
@@ -143,6 +147,8 @@ public final class CatalogoVOs {
         private Formulario.Definicao definicao;
         private Boolean precisaAprovacao;
         private Boolean destaque;
+        /** Termo de responsabilidade a aceitar no envio; nulo = sem termo */
+        private String termo;
     }
 
     @Data
@@ -153,9 +159,15 @@ public final class CatalogoVOs {
         private Map<String, Object> respostas = new HashMap<>();
         /** Unidade atendida (id em Unidades e endereços; não é setor); obrigatória no portal */
         private Long unidadeId;
+        /** Leu e aceitou o termo do formulário e declarou que as informações são verdadeiras */
+        private Boolean aceiteTermo;
         @io.swagger.v3.oas.annotations.media.Schema(hidden = true)
         @com.fasterxml.jackson.annotation.JsonIgnore
         private boolean exigirUnidade;
+        /** Quem pede é uma pessoa (portal, WhatsApp): o termo do formulário precisa ser aceito */
+        @io.swagger.v3.oas.annotations.media.Schema(hidden = true)
+        @com.fasterxml.jackson.annotation.JsonIgnore
+        private boolean exigirTermo;
     }
 
     @Data

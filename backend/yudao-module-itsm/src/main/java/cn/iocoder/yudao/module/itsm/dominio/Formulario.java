@@ -19,11 +19,23 @@ import java.util.regex.PatternSyntaxException;
  *
  * <p>Tipo do CO-TI: "multipla", várias opções, gravadas separadas por "; ". Uma pergunta com "visivelSe" só vale quando
  * as condições casam: oculta, não é obrigatória e a resposta é descartada, inclusive se vier no envio.
+ *
+ * <p>Tipos do CO-TI: "cpf" (confere os dígitos verificadores e guarda só os 11 números), "aprovador" (no portal, lista
+ * de quem tem o papel Aprovador; guarda o e-mail, como uma pergunta de e-mail) e "sistema" (no portal, lista do
+ * cadastro de sistemas; aqui só o tamanho, o serviço confere se o sistema existe). "confirmar" numa pergunta de e-mail
+ * faz o portal pedir o e-mail duas vezes.
+ *
+ * <p>Tipos do CO-TI: "cns" (Cartão Nacional de Saúde, com o dígito conferido; guarda os 15 números) e "ocupacao" (no
+ * portal, lista do cadastro de ocupações/CBO; o serviço confere). "location" é, no portal, a lista de Unidades e
+ * endereços; o serviço confere o nome.
+ *
+ * <p>Condições sobre perguntas de cadastro casam também com os marcadores da opção escolhida (ver {@link Marcadores}):
+ * um sistema traz "escopo:saude" e, se pedir, "dados_saude"; uma ocupação que pede microárea traz "microarea".
  */
 public final class Formulario {
 
     public static final Set<String> TIPOS = Set.of("text", "textarea", "email", "number", "date", "select", "radios",
-            "regex", "location", "usuario", "multipla");
+            "regex", "location", "usuario", "multipla", "cpf", "aprovador", "sistema", "cns", "ocupacao");
     private static final String SEPARADOR = "; ";
     private static final Pattern NOME = Pattern.compile("^[a-z][a-z0-9_]{0,63}$");
     /** sAMAccountName (até 20 no AD, folga para UPN) ou DOMINIO\login / login@dominio, que o serviço reduz ao login. */
@@ -36,6 +48,17 @@ public final class Formulario {
     private static final int MAX_TEXTO = 500;
     private static final int MAX_TEXTO_LONGO = 10_000;
 
+    /**
+     * Marcadores de uma resposta de cadastro (sistema, ocupação), além do próprio valor, para as condições. Quem tem o
+     * banco (o serviço) informa; sem banco, nenhum.
+     */
+    @FunctionalInterface
+    public interface Marcadores {
+        Marcadores NENHUM = (p, v) -> Set.of();
+
+        Set<String> de(Pergunta p, String valor);
+    }
+
     /** Casa quando a resposta de "campo", pergunta anterior do formulário, tem um dos "valores". */
     public record Condicao(String campo, List<String> valores) {
     }
@@ -43,17 +66,23 @@ public final class Formulario {
     /**
      * @param ajuda     texto de apoio abaixo da pergunta
      * @param visivelSe condições (todas precisam casar); vazio = sempre visível
+     * @param confirmar pergunta de e-mail: o portal pede para digitar de novo
      */
     public record Pergunta(String name, String label, String type, boolean required, List<String> values, String regex,
-                           String ajuda, List<Condicao> visivelSe) {
+                           String ajuda, List<Condicao> visivelSe, Boolean confirmar) {
 
         public Pergunta(String name, String label, String type, boolean required, List<String> values, String regex) {
-            this(name, label, type, required, values, regex, null, null);
+            this(name, label, type, required, values, regex, null, null, null);
         }
 
-        /** O fluxo do WhatsApp pergunta uma coisa de cada vez e não trata condição nem múltipla escolha. */
+        public Pergunta(String name, String label, String type, boolean required, List<String> values, String regex,
+                        String ajuda, List<Condicao> visivelSe) {
+            this(name, label, type, required, values, regex, ajuda, visivelSe, null);
+        }
+
+        /** O fluxo do WhatsApp pergunta uma coisa de cada vez e não trata múltipla escolha (as condições, sim). */
         public boolean soNoPortal() {
-            return "multipla".equals(type) || (visivelSe != null && !visivelSe.isEmpty());
+            return "multipla".equals(type);
         }
     }
 
@@ -125,10 +154,17 @@ public final class Formulario {
 
     /** Valida e normaliza as respostas; perguntas que não existem no formulário são descartadas. */
     public static Resultado validar(Definicao d, Map<String, ?> entrada) {
+        return validar(d, entrada, Marcadores.NENHUM);
+    }
+
+    /** Idem, com os marcadores das respostas de cadastro para as condições. */
+    public static Resultado validar(Definicao d, Map<String, ?> entrada, Marcadores marcadores) {
         Map<String, String> ok = new LinkedHashMap<>();
         Map<String, String> erros = new LinkedHashMap<>();
+        Map<String, Pergunta> porNome = new HashMap<>();
+        d.perguntas().forEach(p -> porNome.putIfAbsent(p.name(), p));
         for (Pergunta p : d.perguntas()) {
-            if (!visivel(p, ok)) {
+            if (!visivel(p, ok, porNome, marcadores)) {
                 continue;
             }
             String v = texto(entrada == null ? null : entrada.get(p.name()));
@@ -157,14 +193,40 @@ public final class Formulario {
         return bruto == null ? "" : String.valueOf(bruto).trim();
     }
 
+    /**
+     * A pergunta aparece com estas respostas? Pelo WhatsApp, que pergunta uma a uma: as respostas das perguntas
+     * anteriores que estão ocultas são ignoradas, como no portal.
+     */
+    public static boolean visivel(Definicao d, Pergunta p, Map<String, String> respostas, Marcadores marcadores) {
+        Map<String, String> visiveis = new LinkedHashMap<>();
+        Map<String, Pergunta> porNome = new HashMap<>();
+        d.perguntas().forEach(q -> porNome.putIfAbsent(q.name(), q));
+        for (Pergunta q : d.perguntas()) {
+            if (q.name().equals(p.name())) {
+                return visivel(q, visiveis, porNome, marcadores);
+            }
+            if (visivel(q, visiveis, porNome, marcadores) && respostas.containsKey(q.name())) {
+                visiveis.put(q.name(), respostas.get(q.name()));
+            }
+        }
+        return false;
+    }
+
     /** As respostas já validadas das perguntas anteriores decidem; pergunta oculta não tem resposta, e a cadeia cai. */
-    private static boolean visivel(Pergunta p, Map<String, String> respostas) {
+    private static boolean visivel(Pergunta p, Map<String, String> respostas, Map<String, Pergunta> porNome, Marcadores marcadores) {
         if (p.visivelSe() == null || p.visivelSe().isEmpty()) {
             return true;
         }
         return p.visivelSe().stream().allMatch(c -> {
             String r = respostas.get(c.campo());
-            return r != null && c.valores() != null && Arrays.stream(r.split(SEPARADOR)).anyMatch(c.valores()::contains);
+            if (r == null || c.valores() == null) {
+                return false;
+            }
+            if (Arrays.stream(r.split(SEPARADOR)).anyMatch(c.valores()::contains)) {
+                return true;
+            }
+            Pergunta origem = porNome.get(c.campo());
+            return origem != null && marcadores.de(origem, r).stream().anyMatch(c.valores()::contains);
         });
     }
 
@@ -174,7 +236,9 @@ public final class Formulario {
             return "Texto longo demais (máximo " + max + " caracteres)";
         }
         return switch (p.type()) {
-            case "email" -> EMAIL.matcher(v).matches() ? null : "E-mail inválido";
+            case "email", "aprovador" -> EMAIL.matcher(v).matches() ? null : "E-mail inválido";
+            case "cpf" -> cpfValido(v) ? null : "CPF inválido";
+            case "cns" -> cnsValido(v) ? null : "CNS inválido";
             case "number" -> v.matches("^-?\\d{1,15}([.,]\\d{1,6})?$") ? null : "Número inválido";
             case "date" -> data(v) == null ? "Data inválida (use dd/mm/aaaa)" : null;
             case "select", "radios" -> p.values().contains(v) ? null : "Opção inválida";
@@ -192,10 +256,76 @@ public final class Formulario {
         if ("date".equals(p.type())) {
             return BR.format(data(v));
         }
-        if ("email".equals(p.type())) {
+        if ("email".equals(p.type()) || "aprovador".equals(p.type())) {
             return v.toLowerCase(Locale.ROOT);
         }
+        if ("cpf".equals(p.type()) || "cns".equals(p.type())) {
+            return digitos(v);
+        }
         return v;
+    }
+
+    private static String digitos(String v) {
+        return v.replaceAll("[\\s.\\-/]", "");
+    }
+
+    /**
+     * Cartão Nacional de Saúde: 15 números (espaços aceitos). Começando por 1 ou 2, o número vem do PIS e termina com o
+     * dígito calculado; por 7, 8 ou 9, a soma ponderada é múltipla de 11.
+     */
+    static boolean cnsValido(String v) {
+        String c = digitos(v);
+        if (!c.matches("\\d{15}")) {
+            return false;
+        }
+        char inicio = c.charAt(0);
+        if (inicio == '1' || inicio == '2') {
+            String pis = c.substring(0, 11);
+            int soma = 0;
+            for (int i = 0; i < 11; i++) {
+                soma += (pis.charAt(i) - '0') * (15 - i);
+            }
+            int dv = 11 - soma % 11;
+            if (dv == 11) {
+                dv = 0;
+            }
+            String esperado;
+            if (dv == 10) {
+                soma += 2;
+                dv = 11 - soma % 11;
+                esperado = pis + "001" + dv;
+            } else {
+                esperado = pis + "000" + dv;
+            }
+            return esperado.equals(c);
+        }
+        if (inicio == '7' || inicio == '8' || inicio == '9') {
+            int soma = 0;
+            for (int i = 0; i < 15; i++) {
+                soma += (c.charAt(i) - '0') * (15 - i);
+            }
+            return soma % 11 == 0;
+        }
+        return false;
+    }
+
+    /** 11 números (pontuação aceita), não todos iguais, com os dois dígitos verificadores certos. */
+    static boolean cpfValido(String v) {
+        String c = digitos(v);
+        if (!c.matches("\\d{11}") || c.chars().distinct().count() == 1) {
+            return false;
+        }
+        for (int dv = 9; dv <= 10; dv++) {
+            int soma = 0;
+            for (int i = 0; i < dv; i++) {
+                soma += (c.charAt(i) - '0') * (dv + 1 - i);
+            }
+            int resto = soma * 10 % 11 % 10;
+            if (resto != c.charAt(dv) - '0') {
+                return false;
+            }
+        }
+        return true;
     }
 
     private static LocalDate data(String v) {
@@ -259,7 +389,7 @@ public final class Formulario {
     /** A mesma definição sem campos obrigatórios: pedido de outro sistema traz só o que aquele sistema conhece. */
     public static Definicao semObrigatorios(Definicao d) {
         return new Definicao(d.secoes().stream().map(s -> new Secao(s.nome(), s.perguntas().stream()
-                .map(p -> new Pergunta(p.name(), p.label(), p.type(), false, p.values(), p.regex(), p.ajuda(), p.visivelSe())).toList())).toList());
+                .map(p -> new Pergunta(p.name(), p.label(), p.type(), false, p.values(), p.regex(), p.ajuda(), p.visivelSe(), p.confirmar())).toList())).toList());
     }
 
     /** Escapa texto para entrar em HTML. */

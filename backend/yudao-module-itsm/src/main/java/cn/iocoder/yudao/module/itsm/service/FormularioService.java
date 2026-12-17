@@ -58,6 +58,8 @@ public class FormularioService {
     private AdminUserApi adminUserApi;
     @Resource
     private VinculoAdMapper vinculoAdMapper;
+    @Resource
+    private cn.iocoder.yudao.module.system.service.monitor.UnidadeDoSetorService unidadeDoSetorService;
 
     // ------------------------------------------------------------------ cadastro
 
@@ -90,6 +92,7 @@ public class FormularioService {
             r.setAprovador(u == null ? null : u.getNickname());
             r.setAcaoAd(f.getAcaoAd());
             r.setAutomacaoLigada(!Boolean.FALSE.equals(f.getAutomacaoLigada()));
+            r.setTermo(f.getTermo());
             r.setDestaque(f.getDestaque());
             r.setAtivo(f.getAtivo());
             r.setOrdem(f.getOrdem());
@@ -150,6 +153,7 @@ public class FormularioService {
                 .aprovadorId("fixo".equals(req.getAprovacao()) ? req.getAprovadorId() : null)
                 .acaoAd(req.getAcaoAd() == null || req.getAcaoAd().isBlank() ? null : req.getAcaoAd())
                 .automacaoLigada(!Boolean.FALSE.equals(req.getAutomacaoLigada()))
+                .termo(req.getTermo() == null || req.getTermo().isBlank() ? null : req.getTermo().strip())
                 .destaque(Boolean.TRUE.equals(req.getDestaque())).ativo(req.getAtivo()).ordem(req.getOrdem()).build();
         if (req.getId() == null) {
             formularioMapper.insert(f);
@@ -161,7 +165,8 @@ public class FormularioService {
                     .eq(FormularioDO::getId, f.getId())
                     .set(FormularioDO::getCodigo, f.getCodigo()).set(FormularioDO::getCategoriaId, f.getCategoriaId())
                     .set(FormularioDO::getAprovadorCampo, f.getAprovadorCampo()).set(FormularioDO::getAprovadorId, f.getAprovadorId())
-                    .set(FormularioDO::getAcaoAd, f.getAcaoAd()).set(FormularioDO::getTituloModelo, f.getTituloModelo()));
+                    .set(FormularioDO::getAcaoAd, f.getAcaoAd()).set(FormularioDO::getTituloModelo, f.getTituloModelo())
+                    .set(FormularioDO::getTermo, f.getTermo()));
         }
         return f.getId();
     }
@@ -191,6 +196,7 @@ public class FormularioService {
                     c.setIcone(f.getIcone());
                     c.setDefinicao(definicao(f));
                     c.setPrecisaAprovacao(!"nenhuma".equals(f.getAprovacao()));
+                    c.setTermo(f.getTermo() == null || f.getTermo().isBlank() ? null : f.getTermo());
                     c.setDestaque(f.getDestaque());
                     return c;
                 }).toList();
@@ -230,8 +236,14 @@ public class FormularioService {
             throw exception(FORMULARIO_NAO_EXISTE);
         }
         Formulario.Definicao d = definicao(f);
-        Formulario.Resultado r = Formulario.validar(d, req.getRespostas());
+        String termo = f.getTermo() == null || f.getTermo().isBlank() ? null : f.getTermo().strip();
+        // quem pede (portal, WhatsApp) aceita o termo e declara a veracidade; uma integração não tem pessoa para aceitar
+        if (termo != null && req.isExigirTermo() && !Boolean.TRUE.equals(req.getAceiteTermo())) {
+            throw exception(FORMULARIO_TERMO_NAO_ACEITO);
+        }
+        Formulario.Resultado r = Formulario.validar(d, req.getRespostas(), marcadores());
         conferirUsuarios(d, r);
+        conferirCadastros(d, r);
         if (!r.valido()) {
             Map<String, String> rotulos = d.perguntas().stream()
                     .collect(Collectors.toMap(Formulario.Pergunta::name, Formulario.Pergunta::label, (a, b) -> a));
@@ -268,11 +280,15 @@ public class FormularioService {
             throw exception(APROVACAO_PROPRIO_SOLICITANTE);
         }
 
+        boolean aceito = termo != null && Boolean.TRUE.equals(req.getAceiteTermo());
+        String hashTermo = aceito ? cn.iocoder.yudao.module.itsm.dominio.Termo.hash(termo) : null;
         ChamadoVOs.CriarReq c = new ChamadoVOs.CriarReq();
         c.setTitulo(Formulario.titulo(f.getTituloModelo(), f.getNome(), respostas));
         c.setDescricao((observacao == null ? "" : "<p><b>⚠️ " + Formulario.escaparHtml(observacao) + "</b></p>")
                 + "<p><b>Pedido pelo catálogo: " + Formulario.escaparHtml(f.getNome()) + "</b></p>"
-                + Formulario.descricaoHtml(d, respostas));
+                + Formulario.descricaoHtml(d, respostas)
+                + (aceito ? "<p>✔ O solicitante declarou que as informações são verdadeiras e aceitou o termo de responsabilidade"
+                        + " (código " + hashTermo.substring(0, 16) + ").</p>" : ""));
         c.setTipo(f.getTipo());
         c.setUrgencia(f.getUrgencia());
         c.setImpacto(f.getImpacto());
@@ -281,8 +297,10 @@ public class FormularioService {
         c.setExigirUnidade(req.isExigirUnidade());
         Long chamadoId = chamadoService.criar(c, userId, f.getId());
 
+        // o texto exato aceito e o resumo dele ficam com as respostas: o termo do formulário pode mudar depois
         respostaMapper.insert(FormularioRespostaDO.builder().formularioId(f.getId()).chamadoId(chamadoId).userId(userId)
-                .respostas(JsonUtils.toJsonString(respostas)).criadoEm(LocalDateTime.now()).build());
+                .respostas(JsonUtils.toJsonString(respostas)).termo(aceito ? termo : null).termoHash(aceito ? hashTermo : null)
+                .criadoEm(LocalDateTime.now()).build());
         if (aprovador != null) {
             aprovacaoService.solicitar(chamadoId, List.of(aprovador), "Pedido pelo formulário \"" + f.getNome() + "\""
                     + (observacao == null ? "" : ". " + observacao), null);
@@ -299,6 +317,12 @@ public class FormularioService {
                 dados.putIfAbsent("login_solicitante", v.getLogin());
             }
             boolean ligada = !Boolean.FALSE.equals(f.getAutomacaoLigada());
+            if (ACOES_COM_REFERENCIA.contains(f.getAcaoAd()) && (respostas.get(PERFIL_REFERENCIA) == null || respostas.get(PERFIL_REFERENCIA).isBlank())) {
+                // sem colega de referência o script não sabe que grupos e OU copiar: a TI faz à mão
+                chamadoService.acompanhamentoSistema(chamadoId, null, "Pedido sem usuário de referência: a operação \"" + f.getAcaoAd()
+                        + "\" no AD não será automática. Configure a conta e os acessos descritos pelo solicitante e registre a solução.", true);
+                return chamadoId;
+            }
             execucaoAdService.criar(chamadoId, f.getAcaoAd(), dados, aguarda, ligada);
             if (!ligada && !"desligado".equals(execucaoAdService.modo())) {
                 chamadoService.acompanhamentoSistema(chamadoId, null, "A automação no AD está desligada neste formulário: a operação \""
@@ -310,6 +334,22 @@ public class FormularioService {
             }
         }
         return chamadoId;
+    }
+
+    /** Operações do AD que copiam grupos e OU de um colega (a pergunta perfil_referencia) */
+    static final Set<String> ACOES_COM_REFERENCIA = Set.of("Criar", "Reativar", "Transferir");
+    static final String PERFIL_REFERENCIA = "perfil_referencia";
+
+    /**
+     * Marcadores das respostas de cadastro para as condições do formulário: o sistema escolhido diz o escopo e se pede
+     * os dados da Saúde; a ocupação, se pede a microárea.
+     */
+    public Formulario.Marcadores marcadores() {
+        return (p, v) -> switch (p.type()) {
+            case "sistema" -> cadastros.marcadoresDoSistema(cadastros.sistemaPorNome(v).orElse(v));
+            case "ocupacao" -> cadastros.marcadoresDaOcupacao(cadastros.ocupacaoPorNome(v).orElse(v));
+            default -> Set.of();
+        };
     }
 
     /** O que uma integração pede além de abrir o chamado. */
@@ -425,6 +465,7 @@ public class FormularioService {
                 s.setAprovadorCampo(texto(m.get("aprovador_campo")));
                 s.setAcaoAd(texto(m.get("acao_ad")));
                 s.setAutomacaoLigada(!"false".equals(texto(m.get("automacao_ligada"))));
+                s.setTermo(m.get("termo") == null ? null : String.valueOf(m.get("termo")));
                 s.setDestaque(Boolean.parseBoolean(texto(m.get("destaque"))));
                 s.setOrdem(m.get("ordem") != null ? inteiro(m.get("ordem"), ordem) : ordem);
                 s.setDefinicao(JsonUtils.parseObject(JsonUtils.toJsonString(Map.of("secoes", m.get("secoes"))),
@@ -527,6 +568,7 @@ public class FormularioService {
             m.put("aprovador_username", aprovador == null ? null : aprovador.getUsername());
             m.put("acao_ad", f.getAcaoAd());
             m.put("automacao_ligada", !Boolean.FALSE.equals(f.getAutomacaoLigada()));
+            m.put("termo", f.getTermo());
             m.put("destaque", Boolean.TRUE.equals(f.getDestaque()));
             m.put("ativo", f.getAtivo());
             m.put("ordem", f.getOrdem());
@@ -580,6 +622,55 @@ public class FormularioService {
         String conta = AuthLoginReqVO.contaDoLogin(digitado);
         AdminUserRespDTO u = conta == null || conta.isBlank() ? null : adminUserApi.getUserByUsername(conta);
         return u == null || !CommonStatusEnum.isEnable(u.getStatus()) ? Optional.empty() : Optional.of(u.getUsername());
+    }
+
+    /** Tipos de pergunta cuja resposta precisa ser um nome de cadastro (sistema, ocupação, unidade) */
+    public static final Set<String> TIPOS_DE_CADASTRO = Set.of("sistema", "ocupacao", "location");
+
+    /**
+     * Opção do cadastro que corresponde ao digitado, para as perguntas de {@link #TIPOS_DE_CADASTRO}: sem diferença de
+     * acento e maiúscula, ou a única que contém o trecho.
+     */
+    public Optional<String> opcaoDoCadastro(String tipo, String digitado) {
+        return switch (tipo) {
+            case "sistema" -> cadastros.sistemaPorNome(digitado);
+            case "ocupacao" -> cadastros.ocupacaoPorNome(digitado);
+            case "location" -> CadastroService.casar(digitado, unidades());
+            default -> Optional.ofNullable(digitado);
+        };
+    }
+
+    /** Opções que contêm o trecho (todas, se nenhuma contiver), para sugerir pelo WhatsApp. */
+    public List<String> opcoesParecidas(String tipo, String digitado) {
+        List<String> todas = switch (tipo) {
+            case "sistema" -> cadastros.sistemasParecidos("");
+            case "ocupacao" -> cadastros.ocupacoesParecidas("");
+            case "location" -> unidades();
+            default -> List.of();
+        };
+        List<String> l = CadastroService.parecidos(digitado, todas);
+        return l.isEmpty() ? todas : l;
+    }
+
+    private List<String> unidades() {
+        return List.copyOf(unidadeDoSetorService.porId().values());
+    }
+
+    /** Perguntas de cadastro: a resposta precisa ser uma opção ativa e fica com o nome como está no cadastro. */
+    private void conferirCadastros(Formulario.Definicao d, Formulario.Resultado r) {
+        for (Formulario.Pergunta p : d.perguntas()) {
+            String v = TIPOS_DE_CADASTRO.contains(p.type()) ? r.respostas().get(p.name()) : null;
+            if (v != null) {
+                opcaoDoCadastro(p.type(), v).ifPresentOrElse(nome -> r.respostas().put(p.name(), nome), () -> {
+                    r.respostas().remove(p.name());
+                    r.erros().put(p.name(), switch (p.type()) {
+                        case "sistema" -> "Sistema não encontrado na lista";
+                        case "ocupacao" -> "Ocupação não encontrada na lista";
+                        default -> "Unidade não encontrada em Unidades e endereços";
+                    });
+                });
+            }
+        }
     }
 
     /** Perguntas "usuario": a conta precisa existir e estar ativa; a resposta fica com o login do cadastro. */

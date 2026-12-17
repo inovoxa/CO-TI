@@ -45,6 +45,8 @@ public class FormularioDO extends BaseDO {
     private String acaoAd;
     /** Desligada: a operação no AD espera um técnico confirmar antes de rodar */
     private Boolean automacaoLigada;
+    /** Termo de responsabilidade que quem pede lê e aceita (com a declaração de veracidade); vazio = sem termo */
+    private String termo;
     /** Aparece com realce no catálogo */
     private Boolean destaque;
     private Boolean ativo;

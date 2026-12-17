@@ -89,6 +89,18 @@
         :definicao="atual.definicao"
         :desabilitado="enviando"
       />
+      <div v-if="atual.termo" class="termo-bloco">
+        <div class="termo-titulo">Termo de responsabilidade</div>
+        <el-scrollbar max-height="220px">
+          <div class="termo-texto">{{ atual.termo }}</div>
+        </el-scrollbar>
+        <el-checkbox v-model="aceiteVeracidade" :disabled="enviando">
+          Declaro que as informações deste pedido são verdadeiras.
+        </el-checkbox>
+        <el-checkbox v-model="aceiteTermo" :disabled="enviando">
+          Li e aceito o termo de responsabilidade.
+        </el-checkbox>
+      </div>
     </template>
     <template #footer>
       <el-button :loading="enviando" type="primary" @click="enviar">Enviar pedido</el-button>
@@ -122,12 +134,15 @@ const temCampoCelular = (f: ItsmApi.FormularioCatalogo) =>
   f.definicao.secoes.some((s) => s.perguntas.some((p) => p.name === CAMPO_CELULAR))
 /** Só os dígitos, se for celular com DDD (11 dígitos, o terceiro é 9) */
 const celular = (v: unknown) => {
-  const d = String(v ?? '').replace(/D/g, '')
+  const d = String(v ?? '').replace(/\D/g, '')
   return d.length === 11 && d[2] === '9' ? d : null
 }
 const comMascara = (d: string) => `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`
 const formRef = ref()
 const enviando = ref(false)
+/** Com termo no formulário: as duas caixas precisam estar marcadas (o servidor guarda o texto aceito e o SHA-256) */
+const aceiteVeracidade = ref(false)
+const aceiteTermo = ref(false)
 const larguraDialogo = computed(() => (window.innerWidth < 900 ? '100%' : '820px'))
 
 const normal = (s?: string) => (s || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
@@ -179,6 +194,8 @@ const abrir = (f: ItsmApi.FormularioCatalogo) => {
   respostas.value =
     temCampoCelular(f) && meuCelular.value ? { [CAMPO_CELULAR]: meuCelular.value } : {}
   unidadeId.value = minhaUnidade.value
+  aceiteVeracidade.value = false
+  aceiteTermo.value = false
   visivel.value = true
   nextTick(() => formRef.value?.limpar())
 }
@@ -189,9 +206,21 @@ const enviar = async () => {
     message.warning('Escolha a unidade onde é o atendimento')
     return
   }
+  const comTermo = !!atual.value?.termo
+  if (comTermo && !(aceiteVeracidade.value && aceiteTermo.value)) {
+    message.warning(
+      'Para enviar, confirme que as informações são verdadeiras e aceite o termo de responsabilidade'
+    )
+    return
+  }
   enviando.value = true
   try {
-    const id = await ItsmApi.enviarFormulario(atual.value!.id, respostas.value, unidadeId.value)
+    const id = await ItsmApi.enviarFormulario(
+      atual.value!.id,
+      respostas.value,
+      unidadeId.value,
+      comTermo ? true : undefined
+    )
     visivel.value = false
     message.success(`Pedido registrado: chamado #${id}. Acompanhe em Meus chamados.`)
     await levarCelularAoPerfil(celular(respostas.value[CAMPO_CELULAR]))
@@ -237,6 +266,26 @@ onMounted(async () => {
 </script>
 
 <style scoped>
+.termo-bloco {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px;
+  margin-top: 8px;
+  border: 1px solid var(--el-border-color);
+  border-radius: 8px;
+}
+.termo-titulo {
+  font-weight: 600;
+}
+.termo-texto {
+  padding-right: 8px;
+  font-size: 13px;
+  line-height: 1.5;
+  white-space: pre-line;
+  color: var(--el-text-color-regular);
+}
+
 .cartao.destaque {
   background: var(--el-color-primary-light-9);
   border: 2px solid var(--el-color-primary);

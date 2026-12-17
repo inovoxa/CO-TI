@@ -153,6 +153,34 @@ export interface Origem {
   ativo: boolean
 }
 
+export type EscopoSistema = 'saude' | 'educacao' | 'geral'
+
+export const ESCOPOS_SISTEMA: { valor: EscopoSistema; rotulo: string }[] = [
+  { valor: 'saude', rotulo: 'Saúde' },
+  { valor: 'educacao', rotulo: 'Educação' },
+  { valor: 'geral', rotulo: 'Gerais' }
+]
+
+/** Sistema oferecido nas perguntas do tipo sistema dos formulários */
+export interface Sistema {
+  id?: number
+  nome: string
+  escopo: EscopoSistema
+  /** O formulário pede os dados da Saúde (CNS, conselho, endereço) quando este sistema é escolhido */
+  exigeDadosSaude: boolean
+  ativo: boolean
+}
+
+/** Ocupação (CBO) oferecida nas perguntas do tipo ocupacao dos formulários */
+export interface Ocupacao {
+  id?: number
+  codigo?: string
+  nome: string
+  /** Agente comunitário e afins: a seção da Saúde pede a microárea */
+  exigeMicroarea: boolean
+  ativo: boolean
+}
+
 // ========== rótulos ==========
 
 export const STATUS = [
@@ -277,6 +305,18 @@ export const salvarOrigem = (data: Origem): Promise<number> =>
   request.post({ url: '/itsm/origem/save', data })
 export const excluirOrigem = (id: number) =>
   request.delete({ url: '/itsm/origem/delete', params: { id } })
+export const getSistemas = (somenteAtivos = false): Promise<Sistema[]> =>
+  request.get({ url: '/itsm/sistema/list', params: { somenteAtivos } })
+export const salvarSistema = (data: Sistema): Promise<number> =>
+  request.post({ url: '/itsm/sistema/save', data })
+export const excluirSistema = (id: number) =>
+  request.delete({ url: '/itsm/sistema/delete', params: { id } })
+export const getOcupacoes = (somenteAtivas = false): Promise<Ocupacao[]> =>
+  request.get({ url: '/itsm/ocupacao/list', params: { somenteAtivas } })
+export const salvarOcupacao = (data: Ocupacao): Promise<number> =>
+  request.post({ url: '/itsm/ocupacao/save', data })
+export const excluirOcupacao = (id: number) =>
+  request.delete({ url: '/itsm/ocupacao/delete', params: { id } })
 
 // ========== planilhas dos cadastros (exportar e importar com prévia) ==========
 
@@ -299,6 +339,8 @@ const planilhaDoCadastro = (base: string) => ({
 export const planilhaCategorias = planilhaDoCadastro('/itsm/categoria')
 export const planilhaEquipes = planilhaDoCadastro('/itsm/equipe')
 export const planilhaOrigens = planilhaDoCadastro('/itsm/origem')
+export const planilhaSistemas = planilhaDoCadastro('/itsm/sistema')
+export const planilhaOcupacoes = planilhaDoCadastro('/itsm/ocupacao')
 export const planilhaSlas = planilhaDoCadastro('/itsm/sla')
 export const planilhaCalendarios = planilhaDoCadastro('/itsm/calendario')
 export const planilhaFeriados = planilhaDoCadastro('/itsm/feriado')
@@ -409,11 +451,18 @@ export interface Pergunta {
     | 'location'
     | 'usuario'
     | 'multipla'
+    | 'cpf'
+    | 'aprovador'
+    | 'sistema'
+    | 'cns'
+    | 'ocupacao'
   required: boolean
   values?: string[]
   regex?: string
   ajuda?: string
   visivelSe?: { campo: string; valores: string[] }[]
+  /** Pergunta de e-mail: o portal pede para digitar de novo */
+  confirmar?: boolean
 }
 
 export interface Secao {
@@ -435,6 +484,8 @@ export interface FormularioCatalogo {
   definicao: Definicao
   precisaAprovacao: boolean
   destaque?: boolean
+  /** Termo de responsabilidade a aceitar no envio (texto simples); vazio = sem termo */
+  termo?: string
 }
 
 export interface Formulario {
@@ -459,6 +510,8 @@ export interface Formulario {
   acaoAd?: string
   /** Desligada: a operação no AD espera um técnico confirmar antes de rodar */
   automacaoLigada?: boolean
+  /** Termo de responsabilidade aceito no envio, com a declaração de veracidade; vazio = sem termo */
+  termo?: string
   ativo: boolean
   ordem: number
 }
@@ -556,11 +609,12 @@ export const getCatalogo = (): Promise<FormularioCatalogo[]> =>
 export const enviarFormulario = (
   formularioId: number,
   respostas: Record<string, any>,
-  unidadeId?: number
+  unidadeId?: number,
+  aceiteTermo?: boolean
 ): Promise<number> =>
   request.post({
     url: '/itsm/portal/catalogo/enviar',
-    data: { formularioId, respostas, unidadeId }
+    data: { formularioId, respostas, unidadeId, aceiteTermo }
   })
 /** Unidades e endereços (id da unidade) e a sugerida: a do último chamado da pessoa */
 export interface UnidadesChamado {
@@ -587,6 +641,19 @@ export const revelarSenha = (id: number): Promise<string> =>
 // equipe técnica
 export const getAprovacoesDoChamado = (id: number): Promise<Aprovacao[]> =>
   request.get({ url: '/itsm/chamado/aprovacoes', params: { id } })
+/** Portal: sistemas ativos, para as perguntas do tipo sistema */
+export const getSistemasDoPortal = (): Promise<
+  { nome: string; escopo: EscopoSistema; dadosSaude: boolean }[]
+> => request.get({ url: '/itsm/portal/sistemas' })
+/** Portal: ocupações (CBO) ativas, para as perguntas do tipo ocupacao */
+export const getOcupacoesDoPortal = (): Promise<
+  { nome: string; codigo?: string; microarea: boolean }[]
+> => request.get({ url: '/itsm/portal/ocupacoes' })
+/** Portal: quem pode aprovar, com o e-mail (que a pergunta do tipo aprovador guarda) */
+export const buscarAprovadoresDoPortal = (
+  nome: string
+): Promise<{ nome: string; email: string; setor?: string }[]> =>
+  request.get({ url: '/itsm/portal/aprovadores', params: { nome } })
 /** Só quem tem o papel Aprovador (busca por nome ou login, no máximo 30) */
 export const buscarAprovadores = (nome: string): Promise<{ id: number; nickname: string }[]> =>
   request.get({ url: '/itsm/chamado/aprovadores', params: { nome } })
