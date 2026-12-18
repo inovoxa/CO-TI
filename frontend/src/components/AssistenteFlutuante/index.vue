@@ -2,7 +2,12 @@
      Dois modos: texto (digita e lê) e voz (fala e ouve a resposta). A conversa continua ao trocar de tela. -->
 <template>
   <transition name="assistente-flutuante">
-    <div v-show="assistenteAberto" class="assistente-flutuante" role="dialog" aria-label="Assistente de IA">
+    <div
+      v-show="assistenteAberto"
+      class="assistente-flutuante"
+      role="dialog"
+      aria-label="Assistente de IA"
+    >
       <!-- topo -->
       <div class="topo">
         <div class="titulo">
@@ -14,7 +19,9 @@
         </div>
         <div class="flex items-center gap-2px">
           <el-tooltip content="Nova conversa" placement="bottom">
-            <el-button link :disabled="enviando" @click="novaConversa"><Icon icon="ep:plus" /></el-button>
+            <el-button link :disabled="enviando" @click="novaConversa"
+              ><Icon icon="ep:plus"
+            /></el-button>
           </el-tooltip>
           <el-tooltip content="Abrir com o histórico de conversas" placement="bottom">
             <el-button link @click="abrirPagina"><Icon icon="ep:full-screen" /></el-button>
@@ -26,8 +33,12 @@
       </div>
       <div class="modos">
         <el-radio-group v-model="modo" size="small" @change="trocarModo">
-          <el-radio-button value="texto"><Icon class="mr-4px" icon="ep:chat-line-round" />Texto</el-radio-button>
-          <el-radio-button value="voz"><Icon class="mr-4px" icon="ep:microphone" />Voz</el-radio-button>
+          <el-radio-button value="texto"
+            ><Icon class="mr-4px" icon="ep:chat-line-round" />Texto</el-radio-button
+          >
+          <el-radio-button value="voz"
+            ><Icon class="mr-4px" icon="ep:microphone" />Voz</el-radio-button
+          >
         </el-radio-group>
         <el-checkbox v-if="modo === 'voz' && como" v-model="maosLivres" size="small">
           Continuar ouvindo
@@ -39,8 +50,9 @@
         <div v-if="!mensagens.length" class="vazio">
           <div class="mb-6px text-15px font-bold">{{ saudacao }}, {{ primeiroNome }}!</div>
           <div class="mb-12px text-12px text-[var(--el-text-color-secondary)]">
-            Pergunte sobre inventário, chamados, problemas, mudanças, conversas, base de conhecimento,
-            licenças, pessoas, links e logs. Respondo só com o que você tem permissão para ver.
+            Pergunte sobre inventário, chamados, problemas, mudanças, conversas, base de
+            conhecimento, licenças, pessoas, links e logs. Respondo só com o que você tem permissão
+            para ver.
           </div>
           <div class="flex flex-col items-stretch gap-6px">
             <el-button
@@ -98,22 +110,45 @@
         </div>
       </div>
 
-      <!-- entrada: texto -->
+      <!-- entrada: texto, no mesmo jeito da caixa do chat interno (pílula e botão redondo) -->
       <div v-if="modo === 'texto'" class="entrada">
-        <el-input
-          ref="campo"
-          v-model="texto"
-          :autosize="{ minRows: 1, maxRows: 4 }"
-          :disabled="enviando"
-          maxlength="4000"
-          placeholder="Pergunte algo (Enter envia)"
-          resize="none"
-          type="textarea"
-          @keydown.enter.exact.prevent="perguntar()"
-        />
-        <el-button :disabled="!texto.trim()" :loading="enviando" type="primary" @click="perguntar()">
-          <Icon icon="ep:promotion" />
-        </el-button>
+        <div class="caixa">
+          <el-input
+            ref="campo"
+            v-model="texto"
+            :autosize="{ minRows: 1, maxRows: 5 }"
+            class="campo"
+            :disabled="enviando"
+            maxlength="4000"
+            placeholder="Pergunte algo"
+            resize="none"
+            type="textarea"
+            @keydown.enter.exact.prevent="perguntar()"
+          />
+        </div>
+        <button
+          v-if="!texto.trim() && como && !enviando"
+          class="enviar"
+          title="Perguntar falando"
+          type="button"
+          @click="falarAgora"
+        >
+          <Icon icon="ep:microphone" :size="20" />
+        </button>
+        <button
+          v-else
+          class="enviar"
+          :disabled="!texto.trim() || enviando"
+          title="Enviar (Enter). Shift+Enter quebra a linha"
+          type="button"
+          @click="perguntar()"
+        >
+          <Icon
+            :class="{ 'is-loading': enviando }"
+            :icon="enviando ? 'ep:loading' : 'ep:promotion'"
+            :size="18"
+          />
+        </button>
       </div>
 
       <!-- entrada: voz -->
@@ -144,7 +179,13 @@
 <script lang="ts" setup>
 import * as Api from '@/api/assistente'
 import { CONSULTAS } from '@/api/assistente'
-import { EXEMPLOS, detalheLogs, markdown, textoFalado, useConversa } from '@/views/assistente/conversa'
+import {
+  EXEMPLOS,
+  detalheLogs,
+  markdown,
+  textoFalado,
+  useConversa
+} from '@/views/assistente/conversa'
 import { useUserStore } from '@/store/modules/user'
 import { assistenteAberto } from './estado'
 import { calar, comoOuvir, type Escuta, falar, motivoSemVoz, ouvir } from './voz'
@@ -236,7 +277,7 @@ const iconeVoz = computed(
 
 const subtitulo = computed(() =>
   modo.value === 'texto'
-    ? 'Consulta os dados do CO-TI para você'
+    ? 'Consulta os dados do CTI para você'
     : estadoVoz.value === 'parado'
       ? 'Conversa por voz'
       : rotuloVoz.value
@@ -305,6 +346,12 @@ const carregarVoz = async () => {
   }
 }
 
+/** Microfone na caixa de texto: passa para o modo voz e já começa a ouvir. */
+const falarAgora = () => {
+  modo.value = 'voz'
+  trocarModo()
+  nextTick(tocarMicrofone)
+}
 const trocarModo = () => {
   gravarPref('modo', modo.value)
   if (modo.value === 'texto') {
@@ -352,7 +399,10 @@ onBeforeUnmount(() => {
 /** Abre a tela "Detalhes da pesquisa" com a consulta de logs da resposta (a pergunta vem da mensagem anterior) */
 const verDetalhes = (i: number) => {
   const anterior = mensagens.value[i - 1]
-  const destino = detalheLogs(mensagens.value[i].consultas, anterior?.papel === 'user' ? anterior.conteudo : undefined)
+  const destino = detalheLogs(
+    mensagens.value[i].consultas,
+    anterior?.papel === 'user' ? anterior.conteudo : undefined
+  )
   if (destino) router.push(destino)
 }
 </script>
@@ -511,10 +561,82 @@ const verDetalhes = (i: number) => {
 
 .entrada {
   display: flex;
-  padding: 10px 12px 12px;
+  padding: 8px 10px;
+  background: #f0f2f5;
   border-top: 1px solid var(--el-border-color-lighter);
   gap: 8px;
   align-items: flex-end;
+}
+
+html.dark .entrada {
+  background: #1f2328;
+}
+
+.caixa {
+  display: flex;
+  min-width: 0;
+  min-height: 40px;
+  padding: 2px 12px;
+  background: var(--el-bg-color);
+  border-radius: 20px;
+  box-shadow: 0 1px 1px rgb(0 0 0 / 6%);
+  flex: 1;
+  align-items: center;
+  transition: box-shadow 0.15s;
+}
+
+html.dark .caixa {
+  background: #2b3036;
+  box-shadow: none;
+}
+
+.caixa:focus-within {
+  box-shadow: 0 0 0 1px var(--el-color-primary-light-5);
+}
+
+.campo :deep(.el-textarea__inner) {
+  min-height: 36px !important;
+  padding: 8px 0;
+  font-size: 14px;
+  line-height: 20px;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+
+.campo :deep(.el-input__count) {
+  display: none;
+}
+
+.enviar {
+  display: flex;
+  width: 40px;
+  height: 40px;
+  color: #fff;
+  cursor: pointer;
+  background: var(--el-color-primary);
+  border: 0;
+  border-radius: 50%;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  transition:
+    transform 0.12s,
+    background 0.15s,
+    opacity 0.15s;
+}
+
+.enviar:hover:not(:disabled) {
+  background: var(--el-color-primary-dark-2);
+}
+
+.enviar:active:not(:disabled) {
+  transform: scale(0.92);
+}
+
+.enviar:disabled {
+  cursor: default;
+  opacity: 0.45;
 }
 
 .voz {

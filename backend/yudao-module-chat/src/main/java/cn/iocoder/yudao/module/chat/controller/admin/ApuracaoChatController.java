@@ -26,7 +26,7 @@ import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils.getLoginUserId;
 
 /** Apuração das conversas do chat: só leitura, com motivo e trilha de auditoria em cada consulta. */
-@Tag(name = "CO-TI - Chat - Apuração")
+@Tag(name = "CTI - Chat - Apuração")
 @RestController
 @RequestMapping("/chat/apuracao")
 @Validated

@@ -16,10 +16,13 @@ public final class ChatRegras {
 
     /** Só tipos do dia a dia: executável, script e página não entram, nem renomeados para outra coisa da lista. */
     private static final Set<String> EXTENSOES = Set.of("png", "jpg", "jpeg", "gif", "webp", "pdf", "txt", "csv", "doc",
-            "docx", "xls", "xlsx", "ppt", "pptx", "odt", "ods", "odp", "zip");
+            "docx", "xls", "xlsx", "ppt", "pptx", "odt", "ods", "odp", "zip",
+            // mensagem de voz gravada no navegador: webm/ogg (Chrome, Edge, Firefox) e m4a (Safari)
+            "webm", "ogg", "m4a");
     private static final Map<String, String> MIMES = Map.ofEntries(Map.entry("png", "image/png"), Map.entry("jpg", "image/jpeg"),
             Map.entry("jpeg", "image/jpeg"), Map.entry("gif", "image/gif"), Map.entry("webp", "image/webp"),
-            Map.entry("pdf", "application/pdf"), Map.entry("txt", "text/plain"), Map.entry("csv", "text/csv"));
+            Map.entry("pdf", "application/pdf"), Map.entry("txt", "text/plain"), Map.entry("csv", "text/csv"),
+            Map.entry("webm", "audio/webm"), Map.entry("ogg", "audio/ogg"), Map.entry("m4a", "audio/mp4"));
 
     private ChatRegras() {
     }
@@ -40,6 +43,11 @@ public final class ChatRegras {
 
     public static boolean imagem(String nome) {
         return Set.of("png", "jpg", "jpeg", "gif", "webp").contains(extensao(nome));
+    }
+
+    /** Mensagem de voz: o chat mostra um tocador em vez do link de baixar. */
+    public static boolean audio(String nome) {
+        return Set.of("webm", "ogg", "m4a").contains(extensao(nome));
     }
 
     /** O tipo vem da extensão já conferida, não do que o navegador informou. */
@@ -67,6 +75,9 @@ public final class ChatRegras {
             case "webp" -> comeca(c, 'R', 'I', 'F', 'F') && c.length > 11 && c[8] == 'W' && c[9] == 'E' && c[10] == 'B' && c[11] == 'P';
             case "pdf" -> comeca(c, '%', 'P', 'D', 'F');
             case "zip", "docx", "xlsx", "pptx", "odt", "ods", "odp" -> comeca(c, 'P', 'K');
+            case "webm" -> comeca(c, 0x1A, 0x45, 0xDF, 0xA3);
+            case "ogg" -> comeca(c, 'O', 'g', 'g', 'S');
+            case "m4a" -> c != null && c.length > 7 && c[4] == 'f' && c[5] == 't' && c[6] == 'y' && c[7] == 'p';
             case "doc", "xls", "ppt" -> comeca(c, 0xD0, 0xCF, 0x11, 0xE0);
             default -> true;
         };

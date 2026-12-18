@@ -30,7 +30,7 @@ export const comoOuvir = (voz?: Api.Voz): ComoOuvir => {
 
 export const motivoSemVoz = (voz?: Api.Voz) => {
   if (typeof window !== 'undefined' && !window.isSecureContext) {
-    return 'O navegador só libera o microfone em endereço seguro: abra o CO-TI por https (ou em localhost no próprio servidor).'
+    return 'O navegador só libera o microfone em endereço seguro: abra o CTI por https (ou em localhost no próprio servidor).'
   }
   if (!voz?.transcricao && !Reconhecimento) {
     return 'Este navegador não reconhece fala e o servidor não tem transcrição: configure um modelo de áudio em Infraestrutura → Inteligência artificial, ou use Chrome/Edge.'

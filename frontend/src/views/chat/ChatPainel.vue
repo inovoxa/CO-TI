@@ -109,7 +109,7 @@
           <div v-if="respondendo" class="contexto">
             <span class="truncate"
               >Respondendo a <b>{{ respondendo.remetente }}</b
-              >: {{ (respondendo.conteudo || 'Anexo').slice(0, 80) }}</span
+              >: {{ resumoDe(respondendo).slice(0, 80) }}</span
             >
             <el-button link @click="respondendo = null"><Icon icon="ep:close" /></el-button>
           </div>
@@ -138,42 +138,85 @@
               >{{ s.nome }}</div
             >
           </div>
-          <div class="flex items-end gap-6px">
-            <el-upload
-              v-if="config.anexosLigados"
-              :auto-upload="false"
-              :disabled="!!editando"
-              :on-change="(f: any) => subir(f.raw)"
-              :show-file-list="false"
-              multiple
-            >
-              <el-button
+          <!-- no jeito do WhatsApp: campo em pílula com emoji e clipe, e botão redondo de enviar -->
+          <div class="linha-escrever">
+            <div v-if="gravando" class="caixa gravacao">
+              <el-button title="Descartar o áudio" @click="cancelarGravacao">
+                <Icon icon="ep:delete" :size="18" />
+              </el-button>
+              <span class="ponto"></span>
+              <span class="tempo">{{ relogioGravacao }}</span>
+              <span class="ondas" aria-hidden="true">
+                <i v-for="n in 18" :key="n" :style="{ animationDelay: `${(n * 137) % 900}ms` }"></i>
+              </span>
+              <span class="dica-gravacao">{{
+                segundosGravados >= MAX_GRAVACAO - 15 ? 'Quase no limite' : 'Gravando'
+              }}</span>
+            </div>
+            <div v-else class="caixa">
+              <ChatEmojis @escolher="inserirEmoji" />
+              <el-input
+                ref="campo"
+                v-model="texto"
+                :autosize="{ minRows: 1, maxRows: compacto ? 5 : 7 }"
+                class="campo"
+                maxlength="10000"
+                :placeholder="
+                  compacto ? 'Mensagem' : 'Digite uma mensagem (@ menciona, Ctrl+V cola um print)'
+                "
+                type="textarea"
+                @input="aoDigitar"
+                @keydown.enter="aoEnter"
+                @paste="aoColar"
+              />
+              <el-upload
+                v-if="config.anexosLigados"
+                :auto-upload="false"
                 :disabled="!!editando"
-                :loading="subindo"
-                :title="`Anexar ou colar um print (até ${config.anexoMaxMb} MB${config.anexosHoras ? `, apagado depois de ${config.anexosHoras} horas` : ''})`"
-                ><Icon icon="ep:paperclip"
-              /></el-button>
-            </el-upload>
-            <ChatEmojis @escolher="inserirEmoji" />
-            <slot name="botoes"></slot>
-            <el-input
-              ref="campo"
-              v-model="texto"
-              :autosize="{ minRows: 1, maxRows: compacto ? 4 : 6 }"
-              maxlength="10000"
-              :placeholder="
-                compacto
-                  ? 'Mensagem (Enter envia, Ctrl+V cola print)'
-                  : 'Escreva uma mensagem. Enter envia, Shift+Enter quebra a linha, @ menciona, Ctrl+V cola um print.'
+                :on-change="(f: any) => subir(f.raw)"
+                :show-file-list="false"
+                multiple
+              >
+                <el-button
+                  :disabled="!!editando"
+                  :loading="subindo"
+                  :title="`Anexar ou colar um print (até ${config.anexoMaxMb} MB${config.anexosHoras ? `, apagado depois de ${config.anexosHoras} horas` : ''})`"
+                  ><Icon icon="ep:paperclip" :size="18"
+                /></el-button>
+              </el-upload>
+              <slot name="botoes"></slot>
+            </div>
+            <button
+              v-if="gravando"
+              class="enviar"
+              title="Enviar o áudio"
+              type="button"
+              @click="concluirGravacao"
+            >
+              <Icon icon="ep:promotion" :size="18" />
+            </button>
+            <button
+              v-else-if="podeGravar && !podeEnviar && !editando"
+              class="enviar"
+              :disabled="subindo"
+              title="Gravar mensagem de voz"
+              type="button"
+              @click="comecarGravacao"
+            >
+              <Icon icon="ep:microphone" :size="20" />
+            </button>
+            <button
+              v-else
+              class="enviar"
+              :disabled="!podeEnviar"
+              :title="
+                editando ? 'Salvar a edição (Enter)' : 'Enviar (Enter). Shift+Enter quebra a linha'
               "
-              type="textarea"
-              @input="aoDigitar"
-              @keydown.enter="aoEnter"
-              @paste="aoColar"
-            />
-            <el-button :disabled="!podeEnviar" type="primary" @click="enviar">
-              <Icon icon="ep:promotion" />
-            </el-button>
+              type="button"
+              @click="enviar"
+            >
+              <Icon :icon="editando ? 'ep:check' : 'ep:promotion'" :size="18" />
+            </button>
           </div>
         </template>
       </footer>
@@ -253,6 +296,7 @@ import {
 } from './useChat'
 import ChatMensagem from './ChatMensagem.vue'
 import ChatEmojis from './ChatEmojis.vue'
+import { ehAudio, nomeDaGravacao } from './aparencia'
 
 /** O painel confia no número sequencial: a mensagem nova entra pelo WebSocket e, se faltar alguma, ela é buscada. */
 const props = defineProps<{
@@ -453,9 +497,7 @@ const novaProvisoria = (conteudo: string, nomes: Api.Membro[], comAnexos: Api.An
   editada: false,
   mencoes: nomes.map((p) => ({ id: p.id, nome: p.nome })),
   anexos: comAnexos,
-  resposta: r
-    ? { id: r.id, remetente: r.remetente, trecho: (r.conteudo || 'Anexo').slice(0, 120) }
-    : undefined,
+  resposta: r ? { id: r.id, remetente: r.remetente, trecho: resumoDe(r).slice(0, 120) } : undefined,
   criadaEm: Date.now(),
   enviando: true,
   falhou: false
@@ -541,6 +583,99 @@ const subir = async (arquivo: File) => {
   } finally {
     subindo.value = false
   }
+}
+
+// ------------------------------------------------------------------ mensagem de voz
+/** Mensagem sem texto: diz se é áudio ou outro anexo. */
+const resumoDe = (m: any): string =>
+  m?.conteudo || (m?.anexos?.some((a: any) => ehAudio(a.nome)) ? '🎤 Mensagem de voz' : 'Anexo')
+
+/** Cinco minutos: em Opus a 32 kbps dá pouco mais de 1 MB, abaixo de qualquer limite de anexo. */
+const MAX_GRAVACAO = 300
+const podeGravar = computed(
+  () =>
+    config.anexosLigados &&
+    typeof MediaRecorder !== 'undefined' &&
+    !!navigator.mediaDevices?.getUserMedia
+)
+const gravando = ref(false)
+const segundosGravados = ref(0)
+const relogioGravacao = computed(() => {
+  const t = Math.floor(segundosGravados.value)
+  return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`
+})
+let gravador: MediaRecorder | null = null
+let fluxo: MediaStream | null = null
+let pedacos: Blob[] = []
+let inicioGravacao = 0
+let cronometro: ReturnType<typeof setInterval> | undefined
+
+const comecarGravacao = async () => {
+  if (gravando.value || !atual.value) return
+  try {
+    fluxo = await navigator.mediaDevices.getUserMedia({ audio: true })
+  } catch {
+    message.warning('Sem acesso ao microfone. Libere o microfone para este site no navegador.')
+    return
+  }
+  const tipo = ['audio/webm;codecs=opus', 'audio/ogg;codecs=opus', 'audio/mp4'].find((t) =>
+    MediaRecorder.isTypeSupported(t)
+  )
+  gravador = new MediaRecorder(
+    fluxo,
+    tipo ? { mimeType: tipo, audioBitsPerSecond: 32000 } : undefined
+  )
+  pedacos = []
+  gravador.ondataavailable = (e) => e.data.size && pedacos.push(e.data)
+  gravador.start(250)
+  inicioGravacao = Date.now()
+  segundosGravados.value = 0
+  gravando.value = true
+  cronometro = setInterval(() => {
+    segundosGravados.value = (Date.now() - inicioGravacao) / 1000
+    if (segundosGravados.value >= MAX_GRAVACAO) concluirGravacao()
+  }, 200)
+}
+
+const pararGravador = () =>
+  new Promise<Blob | null>((resolve) => {
+    const g = gravador
+    if (!g) return resolve(null)
+    const juntar = () => resolve(new Blob(pedacos, { type: g.mimeType || 'audio/webm' }))
+    if (g.state === 'inactive') return juntar()
+    g.onstop = juntar
+    g.stop()
+  })
+
+const soltarMicrofone = () => {
+  clearInterval(cronometro)
+  fluxo?.getTracks().forEach((t) => t.stop())
+  fluxo = null
+  gravador = null
+  gravando.value = false
+}
+
+const cancelarGravacao = async () => {
+  clearInterval(cronometro)
+  await pararGravador()
+  soltarMicrofone()
+}
+
+const concluirGravacao = async () => {
+  if (!gravando.value) return
+  clearInterval(cronometro)
+  const duracao = (Date.now() - inicioGravacao) / 1000
+  const blob = await pararGravador()
+  soltarMicrofone()
+  if (!blob || !blob.size || duracao < 1) {
+    message.info('Áudio curto demais: grave pelo menos 1 segundo')
+    return
+  }
+  const tipo = blob.type.split(';')[0]
+  const arquivo = new File([blob], nomeDaGravacao(duracao, tipo), { type: tipo })
+  const antes = anexos.value.length
+  await subir(arquivo).catch(() => {})
+  if (anexos.value.length > antes) enviar()
 }
 
 /** Print colado vem como "image.png": ganha nome com data e hora, para não virar vários "image.png" iguais. */
@@ -767,6 +902,8 @@ onMounted(() => {
   document.addEventListener('visibilitychange', aoVoltarATela)
 })
 onBeforeUnmount(() => {
+  // trocou de conversa ou fechou a janela no meio da gravação: descarta e solta o microfone
+  if (gravando.value) cancelarGravacao()
   soltar?.()
   document.removeEventListener('visibilitychange', aoVoltarATela)
   desligar.forEach((off) => off())
@@ -843,23 +980,223 @@ defineExpose({ irParaMensagem })
   padding: 8px 10px;
 }
 
+/* caixa de escrever no jeito do WhatsApp: faixa clara, campo em pílula e botão redondo de enviar */
 .compor {
   position: relative;
-  padding: 10px 14px;
+  padding: 8px 12px;
+  background: #f0f2f5;
   border-top: 1px solid var(--el-border-color-lighter);
 }
 
+html.dark .compor {
+  background: #1f2328;
+}
+
 .compacto .compor {
-  padding: 8px 10px;
+  padding: 6px 8px;
+}
+
+.linha-escrever {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.caixa {
+  display: flex;
+  min-width: 0;
+  min-height: 42px;
+  padding: 3px 6px;
+  background: var(--el-bg-color);
+  border-radius: 21px;
+  box-shadow: 0 1px 1px rgb(0 0 0 / 6%);
+  flex: 1;
+  align-items: flex-end;
+  gap: 2px;
+  transition: box-shadow 0.15s;
+}
+
+html.dark .caixa {
+  background: #2b3036;
+  box-shadow: none;
+}
+
+.caixa:focus-within {
+  box-shadow: 0 0 0 1px var(--el-color-primary-light-5);
+}
+
+.caixa :deep(.el-button) {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  margin: 0;
+  font-size: 18px;
+  color: var(--el-text-color-secondary);
+  background: transparent;
+  border: 0;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.caixa :deep(.el-button:hover:not(.is-disabled)) {
+  color: var(--el-text-color-primary);
+  background: var(--el-fill-color-light);
+}
+
+.caixa :deep(.el-button--warning) {
+  color: var(--el-color-warning);
+}
+
+.caixa :deep(.el-upload) {
+  display: flex;
+}
+
+.campo {
+  min-width: 0;
+  flex: 1;
+}
+
+.campo :deep(.el-textarea__inner) {
+  min-height: 36px !important;
+  padding: 8px 4px;
+  font-size: 14px;
+  line-height: 20px;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  resize: none;
+}
+
+.campo :deep(.el-input__count) {
+  display: none;
+}
+
+.enviar {
+  display: flex;
+  width: 42px;
+  height: 42px;
+  color: #fff;
+  cursor: pointer;
+  background: var(--el-color-primary);
+  border: 0;
+  border-radius: 50%;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  transition:
+    transform 0.12s,
+    background 0.15s,
+    opacity 0.15s;
+}
+
+.enviar:hover:not(:disabled) {
+  background: var(--el-color-primary-dark-2);
+}
+
+.enviar:active:not(:disabled) {
+  transform: scale(0.92);
+}
+
+.enviar:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+
+.gravacao {
+  align-items: center;
+  gap: 8px;
+}
+
+.ponto {
+  width: 10px;
+  height: 10px;
+  background: var(--el-color-danger);
+  border-radius: 50%;
+  flex-shrink: 0;
+  animation: piscar 1s ease-in-out infinite;
+}
+
+.tempo {
+  min-width: 36px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  color: var(--el-text-color-primary);
+}
+
+.ondas {
+  display: flex;
+  height: 22px;
+  overflow: hidden;
+  flex: 1;
+  align-items: center;
+  gap: 3px;
+}
+
+.ondas i {
+  width: 3px;
+  height: 100%;
+  background: var(--el-color-primary);
+  border-radius: 2px;
+  opacity: 0.7;
+  flex-shrink: 0;
+  animation: onda 0.9s ease-in-out infinite;
+}
+
+.dica-gravacao {
+  padding-right: 8px;
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+
+.compacto .dica-gravacao {
+  display: none;
+}
+
+@keyframes piscar {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+@keyframes onda {
+  0%,
+  100% {
+    transform: scaleY(0.25);
+  }
+
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+.compacto .caixa {
+  min-height: 38px;
+  border-radius: 19px;
+}
+
+.compacto .enviar {
+  width: 38px;
+  height: 38px;
+}
+
+.compacto .caixa :deep(.el-button) {
+  width: 32px;
+  height: 32px;
+}
+
+.compacto .campo :deep(.el-textarea__inner) {
+  min-height: 32px !important;
+  padding: 6px 4px;
 }
 
 .contexto {
   display: flex;
-  padding: 4px 8px;
+  padding: 6px 10px;
   margin-bottom: 6px;
   font-size: 12px;
-  background: var(--el-fill-color-light);
-  border-radius: 4px;
+  background: var(--el-bg-color);
+  border-left: 3px solid var(--el-color-primary);
+  border-radius: 8px;
   justify-content: space-between;
   align-items: center;
   gap: 6px;

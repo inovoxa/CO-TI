@@ -705,6 +705,12 @@ public class ChatService {
                     .forEach(m -> comMensagem.stream().filter(c -> c.getId().equals(m.getConversaId()) && c.getUltimaSeq().equals(m.getSeq()))
                             .findFirst().ifPresent(c -> ultimas.put(c.getId(), m)));
         }
+        // última mensagem só com áudio aparece como mensagem de voz, não como "Anexo"
+        List<Long> soAnexo = ultimas.values().stream().filter(m -> m.getApagadaEm() == null && m.getConteudo().isEmpty())
+                .map(ChatMensagemDO::getId).toList();
+        Set<Long> deVoz = soAnexo.isEmpty() ? Set.of() : chatAnexoMapper.selectList(new LambdaQueryWrapperX<ChatAnexoDO>()
+                        .in(ChatAnexoDO::getMensagemId, soAnexo)).stream()
+                .filter(a -> ChatRegras.audio(a.getNome())).map(ChatAnexoDO::getMensagemId).collect(Collectors.toSet());
         Set<Long> pessoas = todos.stream().map(ChatParticipanteDO::getUserId).collect(Collectors.toSet());
         Map<Long, AdminUserDO> us = usuarios(pessoas);
         Map<Long, Boolean> online = presencas(pessoas);
@@ -747,7 +753,8 @@ public class ChatService {
             ChatMensagemDO ult = ultimas.get(c.getId());
             // não mostra na lista a última mensagem de antes de a pessoa entrar
             if (ult != null && ult.getSeq() > eu.getDesdeSeq()) {
-                r.setUltimoTexto(ult.getApagadaEm() != null ? "Mensagem apagada" : ult.getConteudo().isEmpty() ? "Anexo" : resumo(ult.getConteudo(), 80));
+                r.setUltimoTexto(ult.getApagadaEm() != null ? "Mensagem apagada" : ult.getConteudo().isEmpty()
+                        ? (deVoz.contains(ult.getId()) ? "🎤 Mensagem de voz" : "Anexo") : resumo(ult.getConteudo(), 80));
             }
             if (comMembros) {
                 r.setMembros(deles.stream().map(p -> {

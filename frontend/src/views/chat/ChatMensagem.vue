@@ -36,6 +36,7 @@
           <span v-if="a.expirado" class="expirado">
             <Icon class="mr-4px" icon="ep:document-delete" />{{ a.nome }}: anexo expirado
           </span>
+          <ChatAudio v-else-if="ehAudio(a.nome)" :anexo="a" />
           <img
             v-else-if="a.imagem && imagens[a.id]"
             :alt="a.nome"
@@ -122,6 +123,8 @@
 
 <script lang="ts" setup>
 import download from '@/utils/download'
+import ChatAudio from './ChatAudio.vue'
+import { ehAudio } from './aparencia'
 import * as Api from '@/api/chat'
 
 /** Tudo vira texto escapado pelo Vue, sem v-html: mensagem não executa nada na tela de quem lê. */

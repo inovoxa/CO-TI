@@ -17,7 +17,10 @@
             <div class="sub">{{ subtitulo }}</div>
           </div>
         </div>
-        <div class="flex items-center gap-2px">
+        <div class="acoes">
+          <el-tooltip v-if="!janela.conversaId" content="Nova conversa" placement="bottom">
+            <el-button link @click="novaConversa"><Icon icon="ep:edit-pen" /></el-button>
+          </el-tooltip>
           <el-tooltip
             :content="
               abrirAoReceber
@@ -40,18 +43,23 @@
       </div>
 
       <div v-if="novas.length" class="novas">
-        <span class="mr-4px">Nova mensagem:</span>
-        <el-tag
+        <Icon class="shrink-0" icon="ep:bell-filled" :size="13" />
+        <span class="shrink-0">Nova mensagem de</span>
+        <button
           v-for="n in novas"
           :key="n.id"
-          class="cursor-pointer"
-          closable
-          size="small"
-          type="danger"
+          class="nova"
+          type="button"
           @click="abrirJanela(n.id)"
-          @close="janela.novas = janela.novas.filter((x) => x !== n.id)"
-          >{{ n.nome }}</el-tag
         >
+          {{ n.nome }}
+          <Icon
+            icon="ep:close"
+            :size="11"
+            title="Dispensar"
+            @click.stop="janela.novas = janela.novas.filter((x) => x !== n.id)"
+          />
+        </button>
       </div>
 
       <ChatPainel
@@ -66,42 +74,73 @@
       <template v-else>
         <div class="procura">
           <el-input
+            ref="campoBusca"
             v-model="busca"
             clearable
             placeholder="Procurar conversa ou pessoa"
-            size="small"
             @input="procurar"
           >
             <template #prefix><Icon icon="ep:search" /></template>
           </el-input>
+          <div v-if="!busca && conversas.length" class="filtros">
+            <button
+              v-for="f in FILTROS"
+              :key="f.id"
+              class="filtro"
+              :class="{ ativo: filtro === f.id }"
+              type="button"
+              @click="filtro = f.id"
+            >
+              {{ f.nome }}
+              <span v-if="f.id === 'naoLidas' && naoLidas" class="filtro-num">{{ naoLidas }}</span>
+            </button>
+          </div>
         </div>
         <ChatLista
           :carregadas="conversasCarregadas"
           compacto
           :conversas="listaVisivel"
           :filtro="busca"
+          :vazio="vazioDoFiltro"
           @abrir="(id: number) => abrirJanela(id)"
         />
-        <template v-if="pessoas.length">
+        <div v-if="busca.trim().length >= 2" class="comecar">
           <div class="rotulo">Começar conversa com</div>
+          <div v-if="procurando" class="dica">Procurando…</div>
+          <div v-else-if="!pessoas.length" class="dica">Ninguém mais com esse nome</div>
           <div class="pessoas">
-            <div v-for="p in pessoas" :key="p.id" class="pessoa" @click="conversarCom(p)">
-              <el-badge
-                :hidden="!p.online && !p.inativo"
-                is-dot
-                :type="p.online ? 'success' : 'warning'"
-              >
-                <el-avatar :size="26" :src="p.avatar">{{ p.nome.charAt(0) }}</el-avatar>
-              </el-badge>
+            <div
+              v-for="p in pessoas"
+              :key="p.id"
+              class="pessoa"
+              role="button"
+              tabindex="0"
+              @click="conversarCom(p)"
+              @keydown.enter="conversarCom(p)"
+            >
+              <span class="foto">
+                <el-avatar
+                  :size="36"
+                  :src="p.avatar"
+                  :style="p.avatar ? undefined : { background: corDoAvatar(p.nome) }"
+                  >{{ iniciais(p.nome) }}</el-avatar
+                >
+                <span
+                  v-if="p.online || p.inativo"
+                  class="status"
+                  :class="p.online ? 'online' : 'inativo'"
+                ></span>
+              </span>
               <div class="min-w-0 flex-1">
-                <div class="truncate">{{ p.nome }}</div>
-                <div class="truncate text-11px text-[var(--el-text-color-secondary)]">{{
-                  p.unidade
+                <div class="truncate font-500">{{ p.nome }}</div>
+                <div class="truncate text-12px text-[var(--el-text-color-secondary)]">{{
+                  p.unidade || 'Sem unidade'
                 }}</div>
               </div>
+              <Icon class="seta" icon="ep:chat-line-round" :size="16" />
             </div>
           </div>
-        </template>
+        </div>
       </template>
     </div>
   </transition>
@@ -113,6 +152,7 @@ import { assistenteAberto } from '@/components/AssistenteFlutuante/estado'
 import { abrirJanela, carregarConversas, fecharJanela, iniciarChat, useChat } from './useChat'
 import ChatLista from './ChatLista.vue'
 import ChatPainel from './ChatPainel.vue'
+import { corDoAvatar, iniciais } from './aparencia'
 
 const router = useRouter()
 const { janela, conversas, conversasCarregadas, abrirAoReceber, naoLidas, nomeDaConversa } =
@@ -130,27 +170,58 @@ const novas = computed(() => janela.novas.map((id) => ({ id, nome: nomeDaConvers
 
 // ------------------------------------------------------------------ lista e procura
 const busca = ref('')
+const campoBusca = ref()
 const pessoas = ref<Api.Pessoa[]>([])
+const procurando = ref(false)
+
+const FILTROS = [
+  { id: 'todas', nome: 'Todas' },
+  { id: 'naoLidas', nome: 'Não lidas' },
+  { id: 'grupos', nome: 'Grupos' }
+] as const
+type Filtro = (typeof FILTROS)[number]['id']
+const filtro = ref<Filtro>('todas')
+
 const listaVisivel = computed(() => {
   const f = busca.value.trim().toLowerCase()
-  return f ? conversas.value.filter((c) => c.nome?.toLowerCase().includes(f)) : conversas.value
+  // procurando por nome, o filtro de cima não atrapalha
+  if (f) return conversas.value.filter((c) => c.nome?.toLowerCase().includes(f))
+  if (filtro.value === 'naoLidas') return conversas.value.filter((c) => c.naoLidas > 0)
+  if (filtro.value === 'grupos') return conversas.value.filter((c) => c.tipo === 'grupo')
+  return conversas.value
 })
+const vazioDoFiltro = computed(() => {
+  if (busca.value.trim() || !conversas.value.length) return undefined
+  if (filtro.value === 'naoLidas') return 'Tudo lido por aqui'
+  if (filtro.value === 'grupos') return 'Você não está em nenhum grupo'
+  return undefined
+})
+
 let atraso: ReturnType<typeof setTimeout> | undefined
 const procurar = () => {
   clearTimeout(atraso)
   const t = busca.value.trim()
   if (t.length < 2) {
     pessoas.value = []
+    procurando.value = false
     return
   }
+  procurando.value = true
   atraso = setTimeout(async () => {
     const achadas: Api.Pessoa[] = await Api.getPessoas(t).catch(() => [])
+    if (busca.value.trim() !== t) return // já digitou outra coisa
     // quem já tem conversa direta aparece na lista de cima
     const comConversa = new Set(
       conversas.value.filter((c) => c.tipo === 'direta').map((c) => c.outroId)
     )
     pessoas.value = achadas.filter((p) => !comConversa.has(p.id)).slice(0, 8)
+    procurando.value = false
   }, 250)
+}
+/** Nova conversa começa pela procura: põe o cursor no campo. */
+const novaConversa = () => {
+  filtro.value = 'todas'
+  nextTick(() => campoBusca.value?.focus())
 }
 const conversarCom = async (p: Api.Pessoa) => {
   const id = await Api.abrirDireta(p.id)
@@ -206,7 +277,7 @@ onBeforeUnmount(() => window.removeEventListener('resize', aoRedimensionar))
 
 .barra {
   display: flex;
-  padding: 10px 10px 8px 14px;
+  padding: 10px 8px 10px 14px;
   border-bottom: 1px solid var(--el-border-color-lighter);
   align-items: center;
   justify-content: space-between;
@@ -240,42 +311,195 @@ onBeforeUnmount(() => window.removeEventListener('resize', aoRedimensionar))
   white-space: nowrap;
 }
 
+.acoes {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.acoes :deep(.el-button) {
+  width: 30px;
+  height: 30px;
+  margin: 0;
+  font-size: 16px;
+  color: var(--el-text-color-secondary);
+  border-radius: 50%;
+}
+
+.acoes :deep(.el-button:hover) {
+  color: var(--el-text-color-primary);
+  background: var(--el-fill-color-light);
+}
+
 .novas {
   display: flex;
-  padding: 6px 10px;
+  padding: 7px 12px;
   font-size: 12px;
-  background: var(--el-color-danger-light-9);
+  color: var(--el-color-primary);
+  background: var(--el-color-primary-light-9);
+  border-bottom: 1px solid var(--el-color-primary-light-7);
   flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.nova {
+  display: inline-flex;
+  padding: 2px 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #fff;
+  cursor: pointer;
+  background: var(--el-color-primary);
+  border: 0;
+  border-radius: 10px;
   align-items: center;
   gap: 4px;
 }
 
-.procura {
-  padding: 8px 10px;
+.nova:hover {
+  background: var(--el-color-primary-dark-2);
 }
 
-.rotulo {
-  padding: 6px 10px 2px;
+.procura {
+  padding: 10px 12px 8px;
+}
+
+/* busca em pílula, como a caixa de escrever */
+.procura :deep(.el-input__wrapper) {
+  padding: 0 12px;
+  background: var(--el-fill-color-light);
+  border-radius: 18px;
+  box-shadow: none;
+}
+
+.procura :deep(.el-input__wrapper.is-focus) {
+  background: var(--el-bg-color);
+  box-shadow: 0 0 0 1px var(--el-color-primary-light-5);
+}
+
+.procura :deep(.el-input__inner) {
+  height: 34px;
+}
+
+.filtros {
+  display: flex;
+  margin-top: 8px;
+  gap: 6px;
+}
+
+.filtro {
+  display: inline-flex;
+  padding: 4px 12px;
   font-size: 12px;
-  color: var(--el-text-color-secondary);
+  color: var(--el-text-color-regular);
+  cursor: pointer;
+  background: var(--el-fill-color-light);
+  border: 0;
+  border-radius: 14px;
+  align-items: center;
+  gap: 5px;
+  transition:
+    background 0.12s,
+    color 0.12s;
+}
+
+.filtro:hover {
+  background: var(--el-fill-color);
+}
+
+.filtro.ativo {
+  font-weight: 600;
+  color: var(--el-color-primary);
+  background: var(--el-color-primary-light-9);
+}
+
+.filtro-num {
+  min-width: 16px;
+  padding: 0 4px;
+  font-size: 10px;
+  line-height: 16px;
+  color: #fff;
+  background: var(--el-color-primary);
+  border-radius: 8px;
+}
+
+.comecar {
   border-top: 1px solid var(--el-border-color-lighter);
 }
 
+.rotulo {
+  padding: 10px 12px 4px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--el-color-primary);
+  text-transform: uppercase;
+}
+
+.dica {
+  padding: 4px 12px 10px;
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+
 .pessoas {
-  max-height: 180px;
+  max-height: 200px;
   overflow-y: auto;
 }
 
 .pessoa {
   display: flex;
-  padding: 6px 10px;
+  padding: 8px 12px;
   cursor: pointer;
+  outline: none;
   align-items: center;
-  gap: 8px;
+  gap: 12px;
 }
 
-.pessoa:hover {
+.pessoa:hover,
+.pessoa:focus-visible {
   background: var(--el-fill-color-light);
+}
+
+.pessoa .seta {
+  color: var(--el-text-color-placeholder);
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+
+.pessoa:hover .seta {
+  color: var(--el-color-primary);
+  opacity: 1;
+}
+
+.foto {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.foto :deep(.el-avatar) {
+  font-size: 13px;
+  font-weight: 600;
+  color: #fff;
+}
+
+.status {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--el-bg-color-overlay);
+  border-radius: 50%;
+}
+
+.status.online {
+  background: var(--el-color-success);
+}
+
+.status.inativo {
+  background: var(--el-color-warning);
 }
 
 .chat-janela-enter-active,

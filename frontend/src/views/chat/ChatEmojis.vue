@@ -1,7 +1,9 @@
 <template>
   <el-popover v-model:visible="visivel" placement="top-start" trigger="click" :width="300">
     <template #reference>
-      <el-button :disabled="desabilitado" title="Emojis" @mousedown.prevent>😀</el-button>
+      <el-button :disabled="desabilitado" title="Emojis" @mousedown.prevent>
+        <Icon icon="fa:smile-o" :size="20" />
+      </el-button>
     </template>
     <div v-for="g in GRUPOS" :key="g.nome" class="mb-6px">
       <div class="text-12px text-[var(--el-text-color-secondary)]">{{ g.nome }}</div>

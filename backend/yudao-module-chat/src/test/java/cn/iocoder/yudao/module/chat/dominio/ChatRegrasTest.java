@@ -35,6 +35,22 @@ class ChatRegrasTest {
     }
 
     @Test
+    void mensagemDeVozEntraSoComConteudoDeAudio() {
+        assertTrue(ChatRegras.extensaoPermitida("mensagem-de-voz-12s.webm"));
+        assertTrue(ChatRegras.audio("voz.ogg"));
+        assertTrue(ChatRegras.audio("voz.M4A"));
+        assertFalse(ChatRegras.audio("foto.png"));
+        assertEquals("audio/webm", ChatRegras.mime("voz.webm"));
+        assertEquals("audio/mp4", ChatRegras.mime("voz.m4a"));
+        assertTrue(ChatRegras.conteudoCombina("voz.webm", new byte[]{0x1A, 0x45, (byte) 0xDF, (byte) 0xA3, 1}));
+        assertFalse(ChatRegras.conteudoCombina("voz.webm", "MZ executavel".getBytes()));
+        assertTrue(ChatRegras.conteudoCombina("voz.ogg", "OggS\0\2".getBytes()));
+        assertFalse(ChatRegras.conteudoCombina("voz.ogg", "<script>".getBytes()));
+        assertTrue(ChatRegras.conteudoCombina("voz.m4a", new byte[]{0, 0, 0, 0x20, 'f', 't', 'y', 'p', 'M', '4', 'A'}));
+        assertFalse(ChatRegras.conteudoCombina("voz.m4a", "PK zip".getBytes()));
+    }
+
+    @Test
     void nomeNaoLevaCaminho() {
         assertEquals("segredo.txt", ChatRegras.nomeSeguro("../../etc/segredo.txt"));
         assertEquals("a.txt", ChatRegras.nomeSeguro("C:\\pasta\\a.txt"));
