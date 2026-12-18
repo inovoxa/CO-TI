@@ -17,23 +17,27 @@ import java.util.regex.Pattern;
 public final class ComandoAcessoRemoto {
 
     public enum Programa {
-        TIGHTVNC("tightvnc", "TightVNC", 5900, false),
-        ULTRAVNC("ultravnc", "UltraVNC", 5900, false),
-        ASPIA("aspia", "Aspia", 8050, true),
-        RUSTDESK("rustdesk", "RustDesk", 21118, false),
-        RDP("rdp", "Área de Trabalho Remota (RDP)", 3389, true);
+        TIGHTVNC("tightvnc", "TightVNC", 5900, false, true),
+        REALVNC("realvnc", "RealVNC Viewer", 5900, false, false),
+        ULTRAVNC("ultravnc", "UltraVNC", 5900, false, true),
+        ASPIA("aspia", "Aspia", 8050, true, true),
+        RUSTDESK("rustdesk", "RustDesk", 21118, false, true),
+        RDP("rdp", "Área de Trabalho Remota (RDP)", 3389, true, true);
 
         public final String chave;
         public final String rotulo;
         public final int portaPadrao;
         /** O programa precisa do nome de usuário (no cofre) além da senha */
         public final boolean pedeUsuario;
+        /** Recebe a senha do lançador; o RealVNC Viewer não aceita senha em texto e pede na tela */
+        public final boolean aceitaSenha;
 
-        Programa(String chave, String rotulo, int portaPadrao, boolean pedeUsuario) {
+        Programa(String chave, String rotulo, int portaPadrao, boolean pedeUsuario, boolean aceitaSenha) {
             this.chave = chave;
             this.rotulo = rotulo;
             this.portaPadrao = portaPadrao;
             this.pedeUsuario = pedeUsuario;
+            this.aceitaSenha = aceitaSenha;
         }
 
         public static Optional<Programa> de(String chave) {
@@ -102,6 +106,7 @@ public final class ComandoAcessoRemoto {
                 }
                 a.add("-scale=auto");
             }
+            case REALVNC -> a.add(host + "::" + p);
             case ULTRAVNC -> {
                 a.add(host + "::" + p);
                 if (temTexto(senha)) {

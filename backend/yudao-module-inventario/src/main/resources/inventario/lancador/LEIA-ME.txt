@@ -1,16 +1,16 @@
 CTI - Lançador de acesso remoto
 ================================
 
-Com o lançador, o botão "Acesso remoto" da ficha da máquina abre o programa (VNC, Aspia,
-RustDesk ou Área de Trabalho Remota) já conectado. A senha vem do Cofre do CTI direto para
+Com o lançador, o botão "Acesso remoto" da ficha da máquina abre o programa (TightVNC, RealVNC,
+UltraVNC, Aspia, RustDesk ou Área de Trabalho Remota) já conectado. A senha vem do Cofre do CTI direto para
 o programa: ninguém precisa decorar nem guardar senha em arquivo .bat.
 
 Instalar (uma vez em cada computador de técnico, sem precisar ser administrador)
 1. Extraia este .zip numa pasta.
 2. Copie para a mesma pasta os programas que você usa: tvnviewer.exe (TightVNC),
-   aspia_client.exe (Aspia), vncviewer.exe (UltraVNC). RustDesk e RDP usam o que já está
-   instalado no Windows.
-3. Clique com o botão direito em instalar.ps1 > "Executar com o PowerShell".
+   aspia_client.exe (Aspia). RealVNC Viewer, UltraVNC, RustDesk e RDP usam o que já está
+   instalado no Windows (caminhos no config.json).
+3. Dê dois cliques em instalar.cmd.
 4. No navegador, na primeira vez, marque "Sempre permitir" quando ele perguntar se pode
    abrir o cti-acesso.
 
@@ -29,6 +29,9 @@ Bom saber
 - Para usar uma senha, você precisa estar na pasta do Cofre onde ela está guardada.
 - VNC e Aspia recebem a senha pela linha de comando (é assim que esses programas
   funcionam); ela fica visível para quem já tem acesso administrativo a este computador.
+- RealVNC Viewer não aceita senha pela linha de comando: ele abre já conectando e pede a
+  senha na tela (dá para marcar "Lembrar senha" nele). Para entrar sem digitar, use o
+  TightVNC (tvnviewer.exe), que também conecta nos servidores VNC.
 - RustDesk por IP: a máquina precisa ter "Permitir acesso direto por IP" ligado.
 
 Remover: execute desinstalar.ps1.

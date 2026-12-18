@@ -148,6 +148,10 @@
           </el-select>
         </el-form-item>
       </div>
+      <p v-if="programaAtual && !programaAtual.aceitaSenha" class="dica">
+        {{ programaAtual.rotulo }} não aceita senha vinda de fora: abre já conectando e pede a senha na
+        tela. Para entrar sem digitar, use o TightVNC, que também conecta nos servidores VNC.
+      </p>
       <p v-if="programaAtual?.pedeUsuario" class="dica">
         {{ programaAtual.rotulo }} usa usuário e senha: preencha os dois no segredo do cofre.
       </p>

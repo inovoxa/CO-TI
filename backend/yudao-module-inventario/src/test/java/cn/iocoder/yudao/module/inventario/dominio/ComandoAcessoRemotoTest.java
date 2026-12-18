@@ -25,6 +25,13 @@ class ComandoAcessoRemotoTest {
     }
 
     @Test
+    void realVncSoRecebeEnderecoEPorta() {
+        Comando c = ComandoAcessoRemoto.montar(Programa.REALVNC, "10.20.1.5", 9890, null, "nao-vai", null);
+        assertEquals(List.of("10.20.1.5::9890"), c.argumentos());
+        assertFalse(Programa.REALVNC.aceitaSenha);
+    }
+
+    @Test
     void aspiaComRoteador() {
         Comando c = ComandoAcessoRemoto.montar(Programa.ASPIA, "10.0.5.9", null, "suporte", "x",
                 new Roteador("10.0.100.80", 8060, "rot", "y"));

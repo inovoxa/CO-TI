@@ -167,7 +167,7 @@ public class AcessoRemotoService {
     }
 
     public static List<AcessoRemotoVOs.ProgramaInfo> programas() {
-        return Arrays.stream(Programa.values()).map(p -> new AcessoRemotoVOs.ProgramaInfo(p.chave, p.rotulo, p.portaPadrao, p.pedeUsuario)).toList();
+        return Arrays.stream(Programa.values()).map(p -> new AcessoRemotoVOs.ProgramaInfo(p.chave, p.rotulo, p.portaPadrao, p.pedeUsuario, p.aceitaSenha)).toList();
     }
 
     // ------------------------------------------------------------------ botão da ficha
@@ -184,7 +184,7 @@ public class AcessoRemotoService {
                 .orElse(perfis.isEmpty() ? null : perfis.get(0).getId());
         return perfis.stream().map(p -> new AcessoRemotoVOs.Opcao(p.getId(), p.getNome(), p.getPrograma(),
                 Programa.de(p.getPrograma()).map(x -> x.rotulo).orElse(p.getPrograma()), p.getId().equals(sugerido),
-                p.getSegredoId() == null)).toList();
+                p.getSegredoId() == null || !Programa.de(p.getPrograma()).map(x -> x.aceitaSenha).orElse(true))).toList();
     }
 
     /**
@@ -255,10 +255,12 @@ public class AcessoRemotoService {
         }
         Programa programa = Programa.de(p.getPrograma())
                 .orElseThrow(() -> exception(ACESSO_REMOTO_INVALIDO, "programa desconhecido"));
-        if ((p.getSegredoId() != null || p.getRoteadorSegredoId() != null) && !permissionApi.hasAnyPermissions(userId, "cofre:segredo:usar")) {
+        boolean usaSenha = programa.aceitaSenha && p.getSegredoId() != null;
+        if ((usaSenha || p.getRoteadorSegredoId() != null) && !permissionApi.hasAnyPermissions(userId, "cofre:segredo:usar")) {
             throw exception(ACESSO_REMOTO_INVALIDO, "sem permissão para usar o cofre de senhas");
         }
-        CofreService.Credencial c = p.getSegredoId() == null ? null : cofreService.usarNoAcessoRemoto(p.getSegredoId(), userId, maquina);
+        // programa que não aceita senha (RealVNC) nem tira a senha do cofre
+        CofreService.Credencial c = !usaSenha ? null : cofreService.usarNoAcessoRemoto(p.getSegredoId(), userId, maquina);
         ComandoAcessoRemoto.Roteador roteador = null;
         if (p.getRoteadorEndereco() != null) {
             CofreService.Credencial r = p.getRoteadorSegredoId() == null ? null
@@ -287,7 +289,7 @@ public class AcessoRemotoService {
 
     // ------------------------------------------------------------------ lançador
 
-    private static final String[] ARQUIVOS_LANCADOR = {"cti-acesso.ps1", "instalar.ps1", "desinstalar.ps1", "LEIA-ME.txt"};
+    private static final String[] ARQUIVOS_LANCADOR = {"cti-acesso.ps1", "instalar.cmd", "instalar.ps1", "desinstalar.ps1", "LEIA-ME.txt"};
     private static final Pattern SERVIDOR = Pattern.compile("^https?://[A-Za-z0-9.\\-]+(:\\d{1,5})?$");
 
     /** O lançador em .zip, já apontando para este servidor (o endereço que o técnico usa no navegador). */
@@ -308,7 +310,8 @@ public class AcessoRemotoService {
             config.put("servidor", s);
             Map<String, String> programas = new LinkedHashMap<>();
             programas.put("tightvnc", "tvnviewer.exe");
-            programas.put("ultravnc", "vncviewer.exe");
+            programas.put("realvnc", "C:\\Program Files\\RealVNC\\VNC Viewer\\vncviewer.exe");
+            programas.put("ultravnc", "C:\\Program Files\\uvnc bvba\\UltraVNC\\vncviewer.exe");
             programas.put("aspia", "aspia_client.exe");
             programas.put("rustdesk", "C:\\Program Files\\RustDesk\\rustdesk.exe");
             programas.put("rdp", "mstsc.exe");

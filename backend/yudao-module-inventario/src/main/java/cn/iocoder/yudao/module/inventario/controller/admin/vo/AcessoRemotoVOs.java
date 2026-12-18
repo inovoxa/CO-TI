@@ -108,6 +108,7 @@ public class AcessoRemotoVOs {
         private String rotulo;
         private int portaPadrao;
         private boolean pedeUsuario;
+        private boolean aceitaSenha;
     }
 
 }

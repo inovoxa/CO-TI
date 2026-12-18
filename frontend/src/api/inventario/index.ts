@@ -1029,6 +1029,8 @@ export interface AcessoRemotoPrograma {
   rotulo: string
   portaPadrao: number
   pedeUsuario: boolean
+  /** false: o programa pede a senha na tela (RealVNC) */
+  aceitaSenha: boolean
 }
 
 /** Registra o pedido e devolve o IP; com perfil, também o ticket de uso único do lançador */

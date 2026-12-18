@@ -1,5 +1,6 @@
 ﻿<#
   CTI - instala o lançador de acesso remoto para o usuário atual (não precisa ser administrador).
+  Dê dois cliques em instalar.cmd (ele chama este script).
   Copia esta pasta para %LOCALAPPDATA%\CTI\acesso e registra o endereço cti-acesso:// no Windows.
   Coloque antes, nesta mesma pasta, os programas que você usa (tvnviewer.exe, aspia_client.exe...): eles são copiados junto.
 #>
@@ -14,11 +15,20 @@ foreach ($f in Get-ChildItem -Path $PSScriptRoot -File) {
         $novo = Get-Content -Raw -Encoding UTF8 $f.FullName | ConvertFrom-Json
         $atual = Get-Content -Raw -Encoding UTF8 $manter | ConvertFrom-Json
         $atual.servidor = $novo.servidor
+        # programas novos desta versão entram; os caminhos já ajustados aqui ficam
+        foreach ($prop in $novo.programas.PSObject.Properties) {
+            if (-not $atual.programas.PSObject.Properties[$prop.Name]) {
+                $atual.programas | Add-Member -NotePropertyName $prop.Name -NotePropertyValue $prop.Value
+            }
+        }
         $atual | ConvertTo-Json -Depth 5 | Set-Content -Encoding UTF8 $manter
         continue
     }
     Copy-Item -Force $f.FullName $destino
 }
+
+# arquivo baixado vem marcado como "da internet"; tira a marca para o Windows não bloquear o lançador
+Get-ChildItem -Path $destino -File | Unblock-File
 
 $script = Join-Path $destino 'cti-acesso.ps1'
 $base = 'HKCU:\Software\Classes\cti-acesso'
