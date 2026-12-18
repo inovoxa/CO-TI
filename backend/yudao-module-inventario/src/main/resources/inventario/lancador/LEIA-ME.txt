@@ -1,0 +1,34 @@
+CTI - Lançador de acesso remoto
+================================
+
+Com o lançador, o botão "Acesso remoto" da ficha da máquina abre o programa (VNC, Aspia,
+RustDesk ou Área de Trabalho Remota) já conectado. A senha vem do Cofre do CTI direto para
+o programa: ninguém precisa decorar nem guardar senha em arquivo .bat.
+
+Instalar (uma vez em cada computador de técnico, sem precisar ser administrador)
+1. Extraia este .zip numa pasta.
+2. Copie para a mesma pasta os programas que você usa: tvnviewer.exe (TightVNC),
+   aspia_client.exe (Aspia), vncviewer.exe (UltraVNC). RustDesk e RDP usam o que já está
+   instalado no Windows.
+3. Clique com o botão direito em instalar.ps1 > "Executar com o PowerShell".
+4. No navegador, na primeira vez, marque "Sempre permitir" quando ele perguntar se pode
+   abrir o cti-acesso.
+
+config.json
+- servidor: endereço do CTI (já vem preenchido).
+- programas: onde está cada programa. Nome sem caminho = procura na pasta do lançador e
+  depois no PATH do Windows.
+- ignorarCertificado: deixe false. Use true só se o servidor tiver certificado próprio que
+  este computador não reconhece e você não puder instalá-lo.
+
+Sem o lançador, o botão continua copiando o IP da máquina.
+
+Bom saber
+- O pedido vale uma vez e por 60 segundos; cada uso fica na auditoria e no histórico da
+  máquina, e no Cofre aparece como "Usou no acesso remoto".
+- Para usar uma senha, você precisa estar na pasta do Cofre onde ela está guardada.
+- VNC e Aspia recebem a senha pela linha de comando (é assim que esses programas
+  funcionam); ela fica visível para quem já tem acesso administrativo a este computador.
+- RustDesk por IP: a máquina precisa ter "Permitir acesso direto por IP" ligado.
+
+Remover: execute desinstalar.ps1.

@@ -996,8 +996,69 @@ export const getComputadoresPorUnidade = (): Promise<Record<number, number>> =>
 // ========== acesso remoto (programa do técnico, ex.: Aspia) ==========
 
 /** O IP da máquina para colar no programa (o pedido fica na auditoria e no histórico do ativo) */
-export const registrarAcessoRemoto = (id: number): Promise<string> =>
-  request.post({ url: '/inventario/ativo/acesso-remoto', params: { id } })
+// ========== Acesso remoto ==========
+
+export interface AcessoRemotoPerfil {
+  id?: number
+  nome: string
+  programa: string
+  programaRotulo?: string
+  porta?: number
+  /** segredo do cofre com usuário e senha (a senha nunca vem para a tela) */
+  segredoId?: number
+  segredoNome?: string
+  roteadorEndereco?: string
+  roteadorPorta?: number
+  roteadorSegredoId?: number
+  roteadorSegredoNome?: string
+  /** faixas CIDR, uma por linha */
+  faixas?: string
+  ordem?: number
+  ativo: boolean
+}
+export interface AcessoRemotoOpcao {
+  id: number
+  nome: string
+  programa: string
+  programaRotulo: string
+  sugerido: boolean
+  semCredencial: boolean
+}
+export interface AcessoRemotoPrograma {
+  chave: string
+  rotulo: string
+  portaPadrao: number
+  pedeUsuario: boolean
+}
+
+/** Registra o pedido e devolve o IP; com perfil, também o ticket de uso único do lançador */
+export const registrarAcessoRemoto = (
+  id: number,
+  perfilId?: number
+): Promise<{ ip: string; ticket?: string }> =>
+  request.post({ url: '/inventario/ativo/acesso-remoto', params: { id, perfilId } })
+export const getAcessoRemotoOpcoes = (ativoId: number): Promise<AcessoRemotoOpcao[]> =>
+  request.get({ url: '/inventario/acesso-remoto/opcoes', params: { ativoId } })
+export const getAcessoRemotoPerfis = (): Promise<AcessoRemotoPerfil[]> =>
+  request.get({ url: '/inventario/acesso-remoto/perfil/lista' })
+export const getAcessoRemotoProgramas = (): Promise<AcessoRemotoPrograma[]> =>
+  request.get({ url: '/inventario/acesso-remoto/programas' })
+export const salvarAcessoRemotoPerfil = (data: AcessoRemotoPerfil): Promise<number> =>
+  request.post({ url: '/inventario/acesso-remoto/perfil/salvar', data })
+export const excluirAcessoRemotoPerfil = (id: number) =>
+  request.delete({ url: '/inventario/acesso-remoto/perfil/excluir', params: { id } })
+export const baixarLancadorAcessoRemoto = (servidor: string): Promise<Blob> =>
+  request.download({ url: '/inventario/acesso-remoto/lancador', params: { servidor } })
+export const planilhaAcessoRemoto = {
+  exportar: (): Promise<Blob> => request.download({ url: '/inventario/acesso-remoto/perfil/exportar' }),
+  analisar: (arquivo: File) =>
+    enviarPlanilha<ImportacaoPrevia>('/inventario/acesso-remoto/perfil/importar/analisar', { arquivo }),
+  aplicar: (arquivo: File, removerIds: number[]) =>
+    enviarPlanilha<ImportacaoResultado>('/inventario/acesso-remoto/perfil/importar', {
+      arquivo,
+      removerIds: removerIds.join(',')
+    })
+}
 
 export const getUnidadesAtivo = (): Promise<UnidadeAtivo[]> =>
   request.get({ url: '/inventario/ativo/unidades' })

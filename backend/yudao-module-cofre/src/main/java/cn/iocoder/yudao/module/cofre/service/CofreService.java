@@ -132,7 +132,7 @@ public class CofreService {
                     v.setNome(p.getNome());
                     v.setDescricao(p.getDescricao());
                     v.setUnidadeId(p.getUnidadeId());
-                    v.setUnidade(unidades.get(p.getUnidadeId()));
+                    v.setUnidade(p.getUnidadeId() == null ? null : unidades.get(p.getUnidadeId()));
                     v.setMeuPapel(papel);
                     // quem só administra não vê nem quantas senhas há na pasta
                     v.setTotalSegredos(papel == null ? null : segredoMapper.selectCount(SegredoDO::getPastaId, p.getId()));
@@ -290,7 +290,7 @@ public class CofreService {
             v.setPastaId(s.getPastaId());
             v.setPasta(p == null ? null : p.getNome());
             v.setUnidadeId(p == null ? null : p.getUnidadeId());
-            v.setUnidade(p == null ? null : unidades.get(p.getUnidadeId()));
+            v.setUnidade(p == null || p.getUnidadeId() == null ? null : unidades.get(p.getUnidadeId()));
             v.setTrocarPorSaida(trocar.getOrDefault(s.getId(), 0));
             v.setNome(s.getNome());
             v.setUsuario(s.getUsuario());
@@ -376,6 +376,45 @@ public class CofreService {
         return r;
     }
 
+    /** Usuário e senha de um segredo, para um programa usar sem mostrar na tela. */
+    public record Credencial(String nome, String usuario, String senha) {
+    }
+
+    /**
+     * Credencial para o acesso remoto do inventário: o lançador do técnico recebe e passa ao programa (VNC, Aspia,
+     * RustDesk...), sem a senha aparecer na tela. Vale a mesma regra de quem pode ver (ser membro da pasta); o código do
+     * autenticador não é pedido a cada conexão porque a senha não é exibida. Fica na trilha como "senha_usada".
+     */
+    public Credencial usarNoAcessoRemoto(Long id, Long userId, String maquina) {
+        exigirChave();
+        SegredoDO s = segredoExistente(id);
+        exigirPapel(s.getPastaId(), userId, VER);
+        Credencial c = new Credencial(s.getNome(), s.getUsuario(), cifrador.decifrar(s.getSenhaCifrada(), contextoSenha(id)));
+        auditoria.registrar("cofre.senha_usada", userId, null, Map.of("segredo", id, "pasta", s.getPastaId(), "nome", s.getNome(),
+                "para", "acesso remoto", "maquina", maquina == null ? "" : maquina));
+        return c;
+    }
+
+    /** Ids dos segredos com este nome (maiúsculas e espaços não contam), para importar planilhas que citam o segredo pelo nome. */
+    public List<Long> idsPorNome(String nome) {
+        if (nome == null || nome.isBlank()) {
+            return List.of();
+        }
+        return segredoMapper.selectList(new LambdaQueryWrapperX<SegredoDO>().apply("lower(trim(nome)) = lower(trim({0}))", nome))
+                .stream().map(SegredoDO::getId).toList();
+    }
+
+    /** Nome de cada segredo, para as telas que só guardam o id (sem checar acesso: o nome não é segredo). */
+    public Map<Long, String> nomes(Collection<Long> ids) {
+        List<Long> validos = ids.stream().filter(Objects::nonNull).distinct().toList();
+        // HashMap: quem chama consulta com id nulo (perfil sem segredo) e Map.of() não aceita
+        Map<Long, String> m = new HashMap<>();
+        if (!validos.isEmpty()) {
+            segredoMapper.selectBatchIds(validos).forEach(d -> m.put(d.getId(), d.getNome()));
+        }
+        return m;
+    }
+
     /**
      * Quem viu, criou ou alterou a senha, lido da trilha de auditoria. Só para quem edita a pasta: é quem precisa
      * saber se deve trocar a senha depois que alguém sai.
@@ -402,7 +441,7 @@ public class CofreService {
                 AdminUserRespDTO u = us.get(uid.longValue());
                 e.setUserId(uid.longValue());
                 e.setPessoa(u == null ? "#" + uid : u.getNickname());
-                e.setUnidade(u == null ? null : unidades.get(u.getDeptId()));
+                e.setUnidade(u == null || u.getDeptId() == null ? null : unidades.get(u.getDeptId()));
                 // desativada no sistema não tem mais acesso, mesmo que siga na lista da pasta
                 e.setTemAcesso(u != null && Objects.equals(u.getStatus(), 0) && membrosHoje.contains(uid.longValue()));
             }

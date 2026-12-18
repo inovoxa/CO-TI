@@ -17,6 +17,8 @@ const marca = useMarcaStore()
 const show = ref(true)
 
 const title = computed(() => appStore.getTitle)
+/** Nome longo (ex.: Centro de Tecnologia da Informação) vai em duas linhas, com letra menor. */
+const longo = computed(() => (title.value || '').length > 18)
 
 const layout = computed(() => appStore.getLayout)
 
@@ -81,7 +83,8 @@ watch(
       <div
         v-if="show"
         :class="[
-          'ml-10px text-16px font-700',
+          'titulo ml-10px',
+          longo ? 'titulo--longo' : 'text-16px font-700',
           {
             'text-[var(--logo-title-text-color)]': getLayoutRenderMode(layout) === 'classic',
             'text-[var(--top-header-text-color)]':
@@ -96,3 +99,25 @@ watch(
     </router-link>
   </div>
 </template>
+
+<style scoped>
+.titulo {
+  min-width: 0;
+  padding-right: 10px;
+  font-family: 'Segoe UI', Inter, Roboto, 'Helvetica Neue', Arial, sans-serif;
+  letter-spacing: 0.1px;
+}
+
+.titulo--longo {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: 0.2px;
+  opacity: 0.95;
+  -webkit-box-orient: vertical;
+  text-wrap: balance;
+  -webkit-line-clamp: 2;
+}
+</style>

@@ -545,7 +545,12 @@ const fechar = async () => {
 
 // ------------------------------------------------------------ histórico
 
-const ACOES: Record<string, string> = { vista: 'Viu', criada: 'Criou', alterada: 'Alterou' }
+const ACOES: Record<string, string> = {
+  vista: 'Viu',
+  usada: 'Usou no acesso remoto',
+  criada: 'Criou',
+  alterada: 'Alterou'
+}
 const historico = reactive({
   visivel: false,
   nome: '',

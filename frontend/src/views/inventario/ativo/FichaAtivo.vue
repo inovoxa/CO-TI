@@ -29,15 +29,49 @@
         <el-button @click="emit('editar', detalhe.d.ativo)"
           ><Icon class="mr-4px" icon="ep:edit" />Editar</el-button
         >
-        <el-tooltip
+        <el-dropdown
           v-if="detalhe.d.ativo.ip"
-          :content="`Copia o IP ${detalhe.d.ativo.ip} para colar no Aspia (Conectar). Fica registrado no histórico.`"
-          placement="bottom"
+          split-button
+          trigger="click"
+          type="primary"
+          :disabled="remoto.abrindo"
+          @click="acessar(detalhe.d.ativo, sugerido?.id)"
+          @command="(c: number | string) => escolher(detalhe.d!.ativo, c)"
         >
-          <el-button :loading="remoto.abrindo" type="primary" @click="acessar(detalhe.d.ativo)"
-            ><Icon class="mr-4px" icon="ep:monitor" />Acesso remoto</el-button
+          <span
+            :title="
+              sugerido
+                ? `Abre ${sugerido.nome} (${sugerido.programaRotulo}) pelo lançador e copia o IP ${detalhe.d.ativo.ip}`
+                : `Copia o IP ${detalhe.d.ativo.ip}. Fica registrado no histórico.`
+            "
+            ><Icon class="mr-4px" icon="ep:monitor" />Acesso remoto<template v-if="sugerido">
+              · {{ sugerido.nome }}</template
+            ></span
           >
-        </el-tooltip>
+          <template #dropdown>
+            <el-dropdown-menu>
+              <el-dropdown-item v-for="o in remoto.opcoes" :key="o.id" :command="o.id">
+                <div class="opcao-remoto">
+                  <span>
+                    {{ o.nome }}
+                    <el-tag v-if="o.sugerido" class="ml-4px" round size="small" type="success"
+                      >sugerido</el-tag
+                    >
+                  </span>
+                  <small>
+                    {{ o.programaRotulo }}{{ o.semCredencial ? ' · pede a senha na tela' : '' }}
+                  </small>
+                </div>
+              </el-dropdown-item>
+              <el-dropdown-item :divided="remoto.opcoes.length > 0" command="ip">
+                <Icon class="mr-6px" icon="ep:document-copy" />Só copiar o IP
+              </el-dropdown-item>
+              <el-dropdown-item command="lancador">
+                <Icon class="mr-6px" icon="ep:download" />Baixar o lançador
+              </el-dropdown-item>
+            </el-dropdown-menu>
+          </template>
+        </el-dropdown>
       </div>
       <el-alert
         v-for="al in detalhe.d.alertas"
@@ -507,6 +541,7 @@ import {
 } from '@/api/inventario'
 import { checkPermi } from '@/utils/permission'
 import download from '@/utils/download'
+import { ElMessageBox } from 'element-plus'
 
 defineOptions({ name: 'FichaAtivo' })
 const emit = defineEmits<{ editar: [ativo: Inv.Ativo] }>()
@@ -517,10 +552,35 @@ const pode = checkPermi(['inventario:ativo:update'])
 
 // ---------- acesso remoto: copia o IP para o técnico colar no Aspia (que não abre por link) ----------
 const message = useMessage()
-const remoto = reactive({ abrindo: false })
+const remoto = reactive({ abrindo: false, opcoes: [] as Inv.AcessoRemotoOpcao[], ativoId: 0 })
+const sugerido = computed(() => remoto.opcoes.find((o) => o.sugerido))
+/** Perfis de acesso (VNC, Aspia, RustDesk...) com o sugerido pela faixa de IP da máquina */
+const carregarOpcoes = async (ativoId?: number) => {
+  if (!pode || !ativoId || remoto.ativoId === ativoId) return
+  remoto.ativoId = ativoId
+  remoto.opcoes = []
+  try {
+    const l = await Inv.getAcessoRemotoOpcoes(ativoId)
+    if (remoto.ativoId === ativoId) remoto.opcoes = l
+  } catch {
+    remoto.ativoId = 0
+  }
+}
+const escolher = (a: Inv.Ativo, c: number | string) => {
+  if (c === 'lancador') return baixarLancador()
+  return acessar(a, c === 'ip' ? undefined : (c as number))
+}
+const baixarLancador = async () => {
+  const zip = await Inv.baixarLancadorAcessoRemoto(window.location.origin)
+  download.zip(zip, 'cti-acesso.zip')
+  ElMessageBox.alert(
+    'Extraia o .zip, copie para a pasta os programas que você usa (tvnviewer.exe, aspia_client.exe...) e execute instalar.ps1 com o PowerShell. É uma vez por computador e não precisa ser administrador. O LEIA-ME explica o resto.',
+    'Lançador de acesso remoto'
+  )
+}
 /** IP com mais de um dia sem o agente confirmar: com DHCP, pode estar hoje em outra máquina */
 const UM_DIA = 24 * 60 * 60 * 1000
-const acessar = async (a: Inv.Ativo) => {
+const acessar = async (a: Inv.Ativo, perfilId?: number) => {
   const ultimo = a.ultimoContato ? new Date(a.ultimoContato).getTime() : undefined
   const doAgente = a.origem !== 'manual'
   if (doAgente && (!ultimo || Date.now() - ultimo > UM_DIA)) {
@@ -537,9 +597,18 @@ const acessar = async (a: Inv.Ativo) => {
   }
   remoto.abrindo = true
   try {
-    const ip = await Inv.registrarAcessoRemoto(a.id)
+    const { ip, ticket } = await Inv.registrarAcessoRemoto(a.id, perfilId)
     await copiarTexto(ip)
-    message.success(`IP ${ip} copiado. No Aspia, clique em Conectar e cole o endereço.`)
+    if (ticket) {
+      // o lançador do computador do técnico troca o ticket (uso único, 60 s) pela conexão
+      window.location.href = `cti-acesso://abrir/${ticket}`
+      const nome = remoto.opcoes.find((o) => o.id === perfilId)?.nome ?? 'o acesso'
+      message.notify(
+        `Abrindo ${nome} em ${ip} (IP copiado). Se nada abrir, falta instalar o lançador: menu ▾ do botão › Baixar o lançador.`
+      )
+    } else {
+      message.success(`IP ${ip} copiado. Cole no programa de acesso remoto.`)
+    }
   } finally {
     remoto.abrindo = false
   }
@@ -561,6 +630,11 @@ const copiarTexto = async (texto: string) => {
 const largura = computed(() => (window.innerWidth < 1100 ? '100%' : '62%'))
 
 const detalhe = reactive({ visivel: false, d: undefined as Inv.Detalhe | undefined })
+// carrega as opções do botão Acesso remoto quando a ficha troca de máquina
+watch(
+  () => detalhe.d?.ativo.id,
+  (id) => carregarOpcoes(id)
+)
 const a = computed(() => detalhe.d!.ativo)
 /** Sistema, processador, memória, disco e domínio só fazem sentido em computador (nos outros, só se vierem preenchidos) */
 const computador = computed(() =>
@@ -799,3 +873,17 @@ const irChamado = (id: number) => router.push({ path: '/servicedesk/chamados', q
 
 defineExpose({ abrir, recarregar })
 </script>
+
+<style scoped>
+.opcao-remoto {
+  display: flex;
+  padding: 2px 0;
+  line-height: 1.35;
+  flex-direction: column;
+}
+
+.opcao-remoto small {
+  font-size: 11.5px;
+  color: var(--el-text-color-secondary);
+}
+</style>

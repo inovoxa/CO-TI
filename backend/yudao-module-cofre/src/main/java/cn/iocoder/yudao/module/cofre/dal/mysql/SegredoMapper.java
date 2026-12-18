@@ -23,7 +23,7 @@ public interface SegredoMapper extends BaseMapperX<SegredoDO> {
     @Select("<script>"
             + "SELECT s.id AS segredo, count(DISTINCT a.user_id) AS pessoas"
             + " FROM cofre.segredo s"
-            + " JOIN identidade.auditoria a ON a.acao = 'cofre.senha_vista'"
+            + " JOIN identidade.auditoria a ON a.acao IN ('cofre.senha_vista', 'cofre.senha_usada')"
             + "  AND (a.detalhes::jsonb ->> 'segredo')::bigint = s.id AND a.momento &gt; s.senha_alterada_em"
             + " LEFT JOIN system_users u ON u.id = a.user_id"
             + " WHERE s.deleted = 0 AND s.id IN <foreach collection='ids' item='i' open='(' separator=',' close=')'>#{i}</foreach>"
@@ -36,7 +36,7 @@ public interface SegredoMapper extends BaseMapperX<SegredoDO> {
     /** O que aconteceu com uma senha (vista, criada, alterada), do mais recente para o mais antigo. */
     @Select("SELECT a.momento, a.acao, a.user_id AS \"userId\", a.ip"
             + " FROM identidade.auditoria a"
-            + " WHERE a.acao IN ('cofre.senha_vista', 'cofre.senha_criada', 'cofre.senha_alterada')"
+            + " WHERE a.acao IN ('cofre.senha_vista', 'cofre.senha_usada', 'cofre.senha_criada', 'cofre.senha_alterada')"
             + "  AND (a.detalhes::jsonb ->> 'segredo')::bigint = #{id}"
             + " ORDER BY a.momento DESC LIMIT 200")
     List<Map<String, Object>> historico(@Param("id") Long id);

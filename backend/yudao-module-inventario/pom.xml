@@ -24,6 +24,12 @@
             <artifactId>yudao-module-itsm</artifactId>
             <version>${revision}</version>
         </dependency>
+        <!-- credenciais do acesso remoto ficam no cofre de senhas -->
+        <dependency>
+            <groupId>cn.iocoder.boot</groupId>
+            <artifactId>yudao-module-cofre</artifactId>
+            <version>${revision}</version>
+        </dependency>
 
         <!-- consultas SNMP v2c/v3 a impressoras e equipamentos de rede (Apache 2.0) -->
         <dependency>

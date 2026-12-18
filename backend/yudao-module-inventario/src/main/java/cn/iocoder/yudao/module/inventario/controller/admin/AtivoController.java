@@ -129,10 +129,11 @@ public class AtivoController {
     }
 
     @PostMapping("/acesso-remoto")
-    @Operation(summary = "IP da máquina para colar no programa de acesso remoto (fica na auditoria e no histórico do ativo)")
+    @Operation(summary = "Pede acesso remoto: devolve o IP e, com perfil, o ticket de uso único para o lançador (fica na auditoria e no histórico)")
     @PreAuthorize("@ss.hasPermission('inventario:ativo:update')")
-    public CommonResult<String> acessoRemoto(@RequestParam("id") Long id) {
-        return success(acessoRemotoService.registrar(id, getLoginUserId()));
+    public CommonResult<cn.iocoder.yudao.module.inventario.controller.admin.vo.AcessoRemotoVOs.Pedido> acessoRemoto(
+            @RequestParam("id") Long id, @RequestParam(value = "perfilId", required = false) Long perfilId) {
+        return success(acessoRemotoService.registrar(id, perfilId, getLoginUserId()));
     }
 
     @GetMapping("/inconsistencias")
