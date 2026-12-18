@@ -22,7 +22,7 @@ export const login = (data: UserLoginVO) => {
   })
 }
 
-// CO-TI: segunda etapa do login (código do autenticador ou de recuperação)
+// CTI: segunda etapa do login (código do autenticador ou de recuperação)
 export const loginMfa = (data: { desafio: string; codigo: string }) => {
   return request.post({ url: '/system/auth/login-mfa', data, headers: { isEncrypt: false } })
 }

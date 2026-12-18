@@ -7,7 +7,7 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** CO-TI: a foto enviada fica no disco local, com endereço relativo, e precisa passar na validação. */
+/** CTI: a foto enviada fica no disco local, com endereço relativo, e precisa passar na validação. */
 class UserProfileUpdateReqVOTest {
 
     private static final Validator VALIDADOR = Validation.buildDefaultValidatorFactory().getValidator();

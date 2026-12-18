@@ -4,7 +4,7 @@ import java.util.List;
 
 /**
  * IPs que outro módulo sabe que respondem SNMP e que a varredura do inventário deve consultar. O monitoramento
- * implementa com os monitores do tipo SNMP do Uptime Kuma: o Kuma diz quem é switch, o CO-TI lê as portas e o LLDP.
+ * implementa com os monitores do tipo SNMP do Uptime Kuma: o Kuma diz quem é switch, o CTI lê as portas e o LLDP.
  */
 public interface AlvosSnmpExternos {
 

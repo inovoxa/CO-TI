@@ -27,7 +27,7 @@ import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUti
 /**
  * Catálogo de serviços e "Minhas aprovações": qualquer usuário logado. O serviço confere quem é o aprovador.
  */
-@Tag(name = "CO-TI - Catálogo de serviços e minhas aprovações")
+@Tag(name = "CTI - Catálogo de serviços e minhas aprovações")
 @RestController
 @RequestMapping("/itsm/portal")
 @Validated

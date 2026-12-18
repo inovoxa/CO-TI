@@ -3,7 +3,7 @@ package cn.iocoder.yudao.module.system.service.auth;
 import java.util.Map;
 
 /**
- * CO-TI: eventos que vão para a trilha de auditoria encadeada (implementada pelo módulo identidade).
+ * CTI: eventos que vão para a trilha de auditoria encadeada (implementada pelo módulo identidade).
  * A implementação nunca pode derrubar a operação que a chamou.
  */
 public interface EventosSeguranca {

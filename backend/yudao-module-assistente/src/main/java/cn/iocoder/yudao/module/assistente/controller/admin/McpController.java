@@ -26,16 +26,16 @@ import java.util.*;
 import java.util.function.Function;
 
 /**
- * Servidor MCP (Model Context Protocol, transporte HTTP "streamable", respostas JSON) do CO-TI, só de leitura: as
+ * Servidor MCP (Model Context Protocol, transporte HTTP "streamable", respostas JSON) do CTI, só de leitura: as
  * consultas do Assistente para um cliente como o Claude Code ou o Claude Desktop. A autenticação é uma chave de API
  * com o escopo mcp:consultar (Infraestrutura → Integrações); cada chamada roda como a pessoa da chave, então valem as
  * permissões e o escopo de unidade dela, como nas telas. Ferramentas que alteram dados não aparecem. Cada consulta
  * fica na auditoria.
  *
- * <p>Também atende GET /saude: o checkup do CO-TI em JSON, para um monitor externo (Uptime Kuma, Zabbix).
+ * <p>Também atende GET /saude: o checkup do CTI em JSON, para um monitor externo (Uptime Kuma, Zabbix).
  */
 @Slf4j
-@Tag(name = "CO-TI - MCP (só leitura)")
+@Tag(name = "CTI - MCP (só leitura)")
 @RestController
 @RequestMapping("/integracao/v1")
 public class McpController {
@@ -85,7 +85,7 @@ public class McpController {
     }
 
     @GetMapping("/saude")
-    @Operation(summary = "Checkup do CO-TI (backup, espaço, rotinas, filas, banco, inventário) para um monitor externo")
+    @Operation(summary = "Checkup do CTI (backup, espaço, rotinas, filas, banco, inventário) para um monitor externo")
     @PermitAll
     public ResponseEntity<Object> saude(@RequestHeader(value = "Authorization", required = false) String autorizacao,
                                         HttpServletRequest request) {
@@ -104,7 +104,7 @@ public class McpController {
                 "protocolVersion", VERSOES.contains(pedida) ? pedida : VERSAO_PROTOCOLO,
                 "capabilities", Map.of("tools", Map.of("listChanged", false)),
                 "serverInfo", Map.of("name", "co-ti", "version", "1.4"),
-                "instructions", "Consultas do CO-TI (Service Desk, inventário, monitoramento, logs) só de leitura, com as permissões"
+                "instructions", "Consultas do CTI (Service Desk, inventário, monitoramento, logs) só de leitura, com as permissões"
                         + " da pessoa dona da chave. Para um checkup geral, comece por integridade_coti.");
     }
 

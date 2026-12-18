@@ -22,8 +22,8 @@ import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionU
 import static cn.iocoder.yudao.module.monitoramento.enums.ErrorCodeConstants.*;
 
 /**
- * Uptime Kuma acompanhado ao vivo: o Kuma continua verificando e cada monitor do tipo "kuma" no CO-TI espelha o
- * estado que ele informa no /metrics (telão, avisos, chamado automático e histórico ficam no CO-TI).
+ * Uptime Kuma acompanhado ao vivo: o Kuma continua verificando e cada monitor do tipo "kuma" no CTI espelha o
+ * estado que ele informa no /metrics (telão, avisos, chamado automático e histórico ficam no CTI).
  */
 @Service
 public class KumaServidorService {
@@ -102,7 +102,7 @@ public class KumaServidorService {
 
     // ================================================================================== sincronizar
 
-    /** O que há no Kuma e o que o CO-TI já acompanha; nada é gravado. */
+    /** O que há no Kuma e o que o CTI já acompanha; nada é gravado. */
     public KumaVOs.PreviaAoVivo previa(Long servidorId) {
         KumaServidorDO s = existente(servidorId);
         List<ClienteKuma.MonitorKuma> lista;

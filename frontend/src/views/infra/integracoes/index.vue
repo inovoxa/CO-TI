@@ -4,7 +4,7 @@
       <el-tab-pane label="Entradas" name="entradas">
         <div class="mb-12px flex items-center justify-between">
           <p class="ajuda">
-            Um sistema externo avisa o CO-TI, que identifica a pessoa, abre o chamado de desativação de usuário, bloqueia no AD e
+            Um sistema externo avisa o CTI, que identifica a pessoa, abre o chamado de desativação de usuário, bloqueia no AD e
             encerra. Toda entrada nasce em simulação.
           </p>
           <el-button v-hasPermi="['infra:integracao:update']" plain type="primary" @click="abrir()">

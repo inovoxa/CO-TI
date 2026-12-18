@@ -72,7 +72,7 @@ public class AuthController {
 
     @PostMapping("/login-mfa")
     @PermitAll
-    @Operation(summary = "CO-TI: segunda etapa do login (código do autenticador)")
+    @Operation(summary = "CTI: segunda etapa do login (código do autenticador)")
     public CommonResult<AuthLoginRespVO> loginMfa(@RequestBody @Valid AuthMfaLoginReqVO reqVO) {
         return success(authService.loginSegundoFator(reqVO));
     }

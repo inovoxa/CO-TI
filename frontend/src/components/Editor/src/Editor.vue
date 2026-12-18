@@ -12,7 +12,7 @@ defineOptions({ name: 'Editor' })
 
 type InsertFnType = (url: string, alt: string, href: string) => void
 
-// CO-TI: o wangEditor só traz inglês e chinês; em português a barra usa os rótulos em inglês (senão mostra as chaves)
+// CTI: o wangEditor só traz inglês e chinês; em português a barra usa os rótulos em inglês (senão mostra as chaves)
 i18nChangeLanguage('en')
 
 const props = defineProps({

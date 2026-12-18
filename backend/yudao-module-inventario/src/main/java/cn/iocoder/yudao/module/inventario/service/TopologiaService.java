@@ -19,7 +19,7 @@ import java.util.*;
 
 /**
  * Topologia de uma unidade: os equipamentos dela que aparecem no mapa de impacto (cmdb.ligacao), mais os que estão no
- * caminho acima deles (o switch central, mesmo de outra unidade), com o estado dos monitores do CO-TI e do Kuma, e os
+ * caminho acima deles (o switch central, mesmo de outra unidade), com o estado dos monitores do CTI e do Kuma, e os
  * MACs desconhecidos nas portas de acesso dos switches da árvore.
  */
 @Service
@@ -134,7 +134,7 @@ public class TopologiaService {
         });
         t.setAtualizadoEm(ultimo[0]);
 
-        // ---- estado: monitores do CO-TI (pelo host do alvo) e do Kuma (pelo IP)
+        // ---- estado: monitores do CTI (pelo host do alvo) e do Kuma (pelo IP)
         jdbcTemplate.query("SELECT nome, alvo, estado FROM monitor.monitor WHERE deleted = 0 AND ativo AND alvo IS NOT NULL", rs -> {
             String host = ImpactoService.hostDoAlvo(rs.getString(2));
             if (host == null) {

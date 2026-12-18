@@ -77,7 +77,7 @@ public final class Meta {
         return new Erro(false, "Meta recusou: " + msg + (codigo != 0 ? " (código " + codigo + ")" : ""));
     }
 
-    /** Situação de entrega do WhatsApp para a do CO-TI. */
+    /** Situação de entrega do WhatsApp para a do CTI. */
     public static String situacao(String status) {
         return switch (status == null ? "" : status) {
             case "sent" -> "enviada";
@@ -103,7 +103,7 @@ public final class Meta {
         return "document";
     }
 
-    /** Formato da mensagem no CO-TI pelo tipo do arquivo. */
+    /** Formato da mensagem no CTI pelo tipo do arquivo. */
     public static String formato(String mime) {
         String t = mime == null ? "" : mime.toLowerCase(Locale.ROOT);
         return t.startsWith("image/") ? "imagem" : t.startsWith("audio/") ? "audio" : t.startsWith("video/") ? "video" : "arquivo";

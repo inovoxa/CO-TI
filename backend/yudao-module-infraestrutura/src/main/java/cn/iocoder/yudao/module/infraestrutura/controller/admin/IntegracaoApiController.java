@@ -18,7 +18,7 @@ import java.util.Map;
 import java.util.function.Supplier;
 
 /** API para outros sistemas, sem login do portal: a autenticação é a chave, em {@code Authorization: Bearer coti_...}. */
-@Tag(name = "CO-TI - API de integração")
+@Tag(name = "CTI - API de integração")
 @RestController
 @RequestMapping("/integracao/v1/chamados")
 @Validated

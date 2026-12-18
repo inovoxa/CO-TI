@@ -144,7 +144,7 @@ public class UserController {
     }
 
     /**
-     * CO-TI: para os campos de pessoa, no lugar de baixar todos os usuários. Com {@code ids}, devolve esses usuários
+     * CTI: para os campos de pessoa, no lugar de baixar todos os usuários. Com {@code ids}, devolve esses usuários
      * (inclusive desativados, para mostrar o nome de quem já estava escolhido); com {@code nome}, os ativos que contêm
      * o trecho no nome ou no login.
      */

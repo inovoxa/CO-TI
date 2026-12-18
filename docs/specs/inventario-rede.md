@@ -6,7 +6,7 @@ instalar nada novo. Referência: `Apache/Ocsinventory/Server/Capacities/Ipdiscov
 
 ## Protocolo
 
-1. **Escolha do varredor:** no PROLOG, se o agente vai mandar inventário (`SEND`), o CO-TI olha as sub-redes das
+1. **Escolha do varredor:** no PROLOG, se o agente vai mandar inventário (`SEND`), o CTI olha as sub-redes das
    placas físicas do último inventário (`IPSUBNET`/`IPMASK` de NETWORKS, ignorando placas virtuais, 127.x e
    169.254.x).
    - Se a sub-rede tem menos varredores que `CO_TI_INVENTARIO_IPDISCOVER_POR_REDE` (padrão 1), o agente é escolhido
@@ -21,7 +21,7 @@ instalar nada novo. Referência: `Apache/Ocsinventory/Server/Capacities/Ipdiscov
    ```
 
 3. **Resultado:** no inventário seguinte, o agente manda `<IPDISCOVER><H><I>ip</I><M>mac</M><N>nome</N></H>…`. O
-   CO-TI grava cada host em `cmdb.rede_dispositivo` (um registro por MAC). Regras:
+   CTI grava cada host em `cmdb.rede_dispositivo` (um registro por MAC). Regras:
    - IPv4 e MAC são validados. MACs zerados ou de broadcast são descartados. Hífens viram dois-pontos. O nome "-" é
      ignorado.
    - A varredura de quem não é varredor é ignorada.

@@ -23,7 +23,7 @@ import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
  * Assistente da tela de login, para quem ainda não entrou. Sem login: a visita se identifica pelo token que recebeu
  * em {@code /iniciar} (cabeçalho {@code X-CO-TI-Visita}). Limite de requisições por endereço de origem.
  */
-@Tag(name = "CO-TI - Atendimento: assistente da tela de login")
+@Tag(name = "CTI - Atendimento: assistente da tela de login")
 @RestController
 @RequestMapping("/atendimento/canal/widget")
 @Validated

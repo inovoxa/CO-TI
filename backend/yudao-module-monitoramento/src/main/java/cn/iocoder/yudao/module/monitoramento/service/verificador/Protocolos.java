@@ -156,7 +156,7 @@ final class Protocolos {
         ByteArrayOutputStream attrs = new ByteArrayOutputStream();
         atributo(attrs, 1, usuario.getBytes(StandardCharsets.UTF_8));
         atributo(attrs, 2, esconderSenha(senha.getBytes(StandardCharsets.UTF_8), segredo.getBytes(StandardCharsets.UTF_8), autenticador));
-        atributo(attrs, 32, "CO-TI".getBytes(StandardCharsets.UTF_8));
+        atributo(attrs, 32, "CTI".getBytes(StandardCharsets.UTF_8));
         int posMa = attrs.size() + 20 + 2;
         atributo(attrs, 80, new byte[16]);
         byte[] a = attrs.toByteArray();

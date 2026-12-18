@@ -952,6 +952,12 @@ export const getEmailEventos = (): Promise<EmailEvento[]> =>
   request.get({ url: '/itsm/email/eventos' })
 export const salvarEmailEvento = (data: EmailEvento) =>
   request.put({ url: '/itsm/email/evento', data })
+/** O e-mail do modelo como sairá, na moldura do CTI e com dados de exemplo (não grava nem envia). */
+export const previaEmailEvento = (data: {
+  evento: string
+  assunto: string
+  corpo: string
+}): Promise<{ assunto: string; html: string }> => request.post({ url: '/itsm/email/previa', data })
 export const getEmailFila = (params: any) => request.get({ url: '/itsm/email/fila', params })
 export const reenviarEmail = (id: number) =>
   request.post({ url: '/itsm/email/reenviar', params: { id } })

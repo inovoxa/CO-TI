@@ -32,7 +32,7 @@ public final class KumaVOs {
         private String nome;
         /** tipo no Kuma */
         private String tipoKuma;
-        /** tipo no CO-TI; null = não será importado */
+        /** tipo no CTI; null = não será importado */
         private String tipo;
         private String alvo;
         private Boolean ativo;
@@ -93,7 +93,7 @@ public final class KumaVOs {
     /** Monitor do Kuma na prévia da sincronização. */
     @Data
     public static class ItemAoVivo {
-        /** id no Kuma (2.x) ou, sem id (1.x), o nome: é o que fica em "consulta" no monitor do CO-TI */
+        /** id no Kuma (2.x) ou, sem id (1.x), o nome: é o que fica em "consulta" no monitor do CTI */
         private String chave;
         private String nome;
         private String tipoKuma;
@@ -105,7 +105,7 @@ public final class KumaVOs {
          * (não acompanhado e que a pessoa pediu para não trazer)
          */
         private String situacao;
-        /** monitor do CO-TI que já acompanha este */
+        /** monitor do CTI que já acompanha este */
         private Long monitorId;
         private String monitorNome;
         private String mudanca;
@@ -122,9 +122,9 @@ public final class KumaVOs {
         private Long servidorId;
         /** chaves (id ou nome no Kuma) dos monitores a acompanhar */
         private List<String> adicionar;
-        /** monitores do CO-TI a atualizar (nome e endereço como estão no Kuma) */
+        /** monitores do CTI a atualizar (nome e endereço como estão no Kuma) */
         private List<Long> atualizar;
-        /** monitores do CO-TI a excluir (sumiram do Kuma); só os marcados */
+        /** monitores do CTI a excluir (sumiram do Kuma); só os marcados */
         private List<Long> remover;
         /** chaves de monitores do Kuma que não devem ser trazidos (deixam de aparecer como novos) */
         private List<String> ignorar;

@@ -60,7 +60,7 @@ export interface Movimento {
   termoAssinadoEm?: string
 }
 
-/** Pessoa para o campo Pessoa do movimento: usuário do CO-TI (local ou do AD) ou conta só do AD */
+/** Pessoa para o campo Pessoa do movimento: usuário do CTI (local ou do AD) ou conta só do AD */
 export interface PessoaEstoque {
   origem: 'local' | 'ad' | 'ad-externo'
   usuarioId?: number

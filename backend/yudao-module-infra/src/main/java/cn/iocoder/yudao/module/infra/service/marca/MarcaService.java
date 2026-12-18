@@ -9,7 +9,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Nome, logo, foto e texto do login da instância, guardados em infra_config (criados pela V47). Sem valor, a interface usa os padrões do CO-TI.
+ * Nome, logo, foto e texto do login da instância, guardados em infra_config (criados pela V47). Sem valor, a interface usa os padrões do CTI.
  */
 @Service
 public class MarcaService {
@@ -18,7 +18,7 @@ public class MarcaService {
     public static final String CHAVE_LOGO = "coti.marca.logo";
     public static final String CHAVE_FUNDO = "coti.marca.fundo";
     public static final String CHAVE_FRASE = "coti.marca.frase";
-    public static final String NOME_PADRAO = "Centro de Operações de TI";
+    public static final String NOME_PADRAO = "Centro de Tecnologia da Informação";
 
     @Resource
     private ConfigMapper configMapper;

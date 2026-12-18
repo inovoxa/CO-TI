@@ -2,7 +2,7 @@
   <ContentWrap>
     <div class="topo">
       <p class="ajuda">
-        Rotinas que o CO-TI roda sozinho. A lista é atualizada a cada minuto e cada rotina aparece depois da primeira execução.
+        Rotinas que o CTI roda sozinho. A lista é atualizada a cada minuto e cada rotina aparece depois da primeira execução.
       </p>
       <el-button :loading="carregando" @click="carregar">
         <Icon class="mr-5px" icon="ep:refresh" /> Atualizar

@@ -17,7 +17,7 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * Pessoas para o campo Nome do contato de Ramais e telefones (digitando {@code @}): usuários do CO-TI (locais e os que
+ * Pessoas para o campo Nome do contato de Ramais e telefones (digitando {@code @}): usuários do CTI (locais e os que
  * vieram do AD) e contas do AD que ainda não entraram, lidas na hora. Traz o e-mail e a unidade quando houver.
  */
 @Slf4j
@@ -27,7 +27,7 @@ public class PessoasDoContato {
     private static final int LIMITE = 15;
 
     /**
-     * {@code origem}: "local", "ad" (usuário do CO-TI vinculado ao AD) ou "ad-externo" (só no AD). {@code unidadeId} é
+     * {@code origem}: "local", "ad" (usuário do CTI vinculado ao AD) ou "ad-externo" (só no AD). {@code unidadeId} é
      * de Unidades e endereços (monitor_unit), a do campo Unidade do usuário ou, sem ela, a do setor do cadastro.
      */
     public record Pessoa(String origem, Long usuarioId, String login, String nome, String email, String setor,
@@ -57,7 +57,7 @@ public class PessoasDoContato {
         return r;
     }
 
-    /** Um usuário do CO-TI (ativo ou não), com a unidade e o setor; vazio se não existir. */
+    /** Um usuário do CTI (ativo ou não), com a unidade e o setor; vazio se não existir. */
     public Optional<Pessoa> porId(Long usuarioId) {
         return usuarioId == null ? Optional.empty() : consultar("u.id = ?", usuarioId).stream().findFirst();
     }
@@ -85,7 +85,7 @@ public class PessoasDoContato {
                 rs.getString("setor"), (Long) rs.getObject("unidade_id"), rs.getString("unidade")), p);
     }
 
-    /** Contas do AD que ainda não são usuários do CO-TI (as que já são vieram na busca local). */
+    /** Contas do AD que ainda não são usuários do CTI (as que já são vieram na busca local). */
     private List<Pessoa> doAd(String trecho, List<Pessoa> locais) {
         Optional<AdDiretorio> ad;
         try {

@@ -7,6 +7,7 @@ import cn.iocoder.yudao.module.itsm.dal.dataobject.*;
 import cn.iocoder.yudao.module.itsm.dal.mysql.*;
 import cn.iocoder.yudao.module.itsm.dominio.Aprovacoes;
 import cn.iocoder.yudao.module.itsm.dominio.Email;
+import cn.iocoder.yudao.module.itsm.dominio.EmailLayout;
 import cn.iocoder.yudao.module.itsm.dominio.Prioridade;
 import cn.iocoder.yudao.module.itsm.enums.AtorTipo;
 import cn.iocoder.yudao.module.itsm.enums.ChamadoStatus;
@@ -234,7 +235,7 @@ public class NotificacaoEmailService {
 
     /**
      * Um exemplo do aviso para quem pediu, mesmo com o modelo desligado: para conferir o e-mail antes de ligar o envio
-     * (ex.: relatório mensal da unidade). O e-mail do CO-TI continua precisando estar configurado e ligado.
+     * (ex.: relatório mensal da unidade). O e-mail do CTI continua precisando estar configurado e ligado.
      */
     @DataPermission(enable = false)
     public int avisarTeste(String evento, Long pessoa, Map<String, String> valores, String linkRelativo) {
@@ -268,9 +269,8 @@ public class NotificacaoEmailService {
         Map<String, String> v = new HashMap<>(valores);
         v.put("portal", portal);
         v.put("link", portal + linkRelativo);
-        String corpo = absolutos("<div style=\"font-family:Arial,sans-serif;font-size:14px\">" + Email.preencher(modelo.getCorpo(), v)
-                + (cfg.getAssinatura() == null ? "" : "<div style=\"margin-top:16px;color:#666\">" + cfg.getAssinatura() + "</div>")
-                + "<p style=\"margin-top:20px;color:#9a9a9a;font-size:11px\">Aviso automático do CO-TI. Não responda este e-mail.</p></div>", portal);
+        String corpo = absolutos(EmailLayout.montar(cfg.getRemetenteNome(), Email.preencher(modelo.getCorpo(), v), cfg.getAssinatura(),
+                RODAPE_AVISO, null), portal);
         String assunto = Email.preencherAssunto(modelo.getAssunto(), v);
         String dominio = dominio(cfg.getRemetenteEmail());
         LocalDateTime agora = LocalDateTime.now();
@@ -282,13 +282,90 @@ public class NotificacaoEmailService {
         return para.size();
     }
 
-    /** Marca de resposta no topo, o corpo do modelo, a assinatura e o rodapé. */
+    public record Previa(String assunto, String html) {
+    }
+
+    /**
+     * O e-mail como sairá, com dados de exemplo, para conferir o modelo antes de salvar. Não grava nada nem precisa do
+     * envio ligado.
+     */
+    public Previa previa(String evento, String assunto, String corpo) {
+        EmailConfigDO cfg = emailConfigMapper.selectById(EmailConfigDO.UNICA);
+        if (cfg == null) {
+            cfg = new EmailConfigDO();
+        }
+        String portal = cfg.getUrlPortal() == null || cfg.getUrlPortal().isBlank() ? "https://cti.exemplo.gov.br"
+                : cfg.getUrlPortal().replaceAll("/+$", "");
+        Map<String, String> v = exemplos(portal);
+        String miolo = Email.preencher(corpo, v);
+        String html = EVENTOS.containsValue(evento) ? envelope(miolo, cfg, 1234L)
+                : EmailLayout.montar(cfg.getRemetenteNome(), miolo, cfg.getAssinatura(), RODAPE_AVISO, null);
+        return new Previa(Email.preencherAssunto(assunto, v), absolutos(html, portal));
+    }
+
+    /** Valores de exemplo de todas as variáveis dos modelos. */
+    static Map<String, String> exemplos(String portal) {
+        Map<String, String> v = new HashMap<>();
+        v.put("portal", portal);
+        v.put("link", portal + "/exemplo");
+        v.put("chamado.id", "1234");
+        v.put("chamado.titulo", "Impressora da recepção não imprime");
+        v.put("chamado.status", "Em atendimento");
+        v.put("chamado.prioridade", "Alta");
+        v.put("chamado.categoria", "Impressão > Impressora");
+        v.put("chamado.prazo", "18/12/2026 17:00");
+        v.put("chamado.solicitante", "Maria Souza");
+        v.put("chamado.descricao", "<p>A impressora da recepção mostra a mensagem <b>papel atolado</b>, mas não há papel preso.</p>");
+        v.put("chamado.link", portal + "/meus-chamados?chamado=1234");
+        v.put("autor", "João Técnico");
+        v.put("conteudo", "<p>Troquei o rolo de tração e a impressora voltou a funcionar. Pode testar?</p>");
+        v.put("prazo", "18/12 17:00");
+        v.put("acao", "Desbloquear usuário");
+        v.put("pessoa", "Maria Souza");
+        v.put("item", "Notebook Dell Latitude 5440 (patrimônio 012345)");
+        v.put("termo", "88");
+        v.put("comentario", "Janela combinada com a unidade.");
+        v.put("mudanca.id", "57");
+        v.put("mudanca.titulo", "Troca do switch do núcleo");
+        v.put("mudanca.tipo", "Normal");
+        v.put("mudanca.janela", "20/12/2026 22:00 a 23:30");
+        v.put("contrato.nome", "Suporte de impressoras");
+        v.put("contrato.numero", "045/2025");
+        v.put("contrato.fornecedor", "Empresa Exemplo Ltda.");
+        v.put("contrato.prazo", "31/01/2027");
+        v.put("contrato.oque", "fim da vigência");
+        v.put("licenca.nome", "Antivírus corporativo");
+        v.put("licenca.expira", "15/01/2027");
+        v.put("licenca.uso", "412 de 450");
+        v.put("monitor.nome", "Link UBS Centro");
+        v.put("monitor.alvo", "10.20.30.1");
+        v.put("monitor.unidade", "UBS Centro");
+        v.put("monitor.desde", "17/12/2026 14:32");
+        v.put("monitor.msg", "Sem resposta ao ping há 3 minutos");
+        v.put("monitor.duracao", "18 minutos");
+        v.put("monitor.dias", "12");
+        v.put("monitor.validade", "29/12/2026");
+        v.put("unidade.nome", "UBS Centro");
+        v.put("mes", "novembro de 2026");
+        v.put("chamados.abertos", "42");
+        v.put("chamados.solucionados", "39");
+        v.put("chamados.sla", "93%");
+        v.put("chamados.em_aberto", "5");
+        v.put("links.disponibilidade", "99,4%");
+        v.put("links.horas_fora", "4,3");
+        v.put("computadores.em_uso", "36");
+        v.put("computadores.sem_suporte", "3");
+        v.put("renovacao.substituir", "2");
+        v.put("renovacao.melhorar", "6");
+        return v;
+    }
+
+    static final String RODAPE_AVISO = "Aviso automático do CTI. Não responda este e-mail.";
+
+    /** Marca de resposta no topo, o corpo do modelo na moldura do CTI, a assinatura e o rodapé. */
     static String envelope(String corpo, EmailConfigDO cfg, Long chamadoId) {
-        return "<div style=\"color:#9a9a9a;font-size:11px\">" + Email.MARCA_RESPOSTA + "</div>"
-                + "<div style=\"font-family:Arial,sans-serif;font-size:14px\">" + corpo
-                + (cfg.getAssinatura() == null ? "" : "<div style=\"margin-top:16px;color:#666\">" + cfg.getAssinatura() + "</div>")
-                + "<p style=\"margin-top:20px;color:#9a9a9a;font-size:11px\">Chamado #" + chamadoId
-                + ". Responda este e-mail para escrever no chamado.</p></div>";
+        return EmailLayout.montar(cfg.getRemetenteNome(), corpo, cfg.getAssinatura(),
+                "Chamado #" + chamadoId + ". Responda este e-mail para escrever no chamado.", Email.MARCA_RESPOSTA);
     }
 
     /** Anexos e imagens do portal têm endereço relativo ("/admin-api/..."): no e-mail precisam do endereço completo. */

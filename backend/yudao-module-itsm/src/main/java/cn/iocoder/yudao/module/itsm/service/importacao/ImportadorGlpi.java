@@ -38,7 +38,7 @@ import java.util.*;
 import java.util.stream.Collectors;
 
 /**
- * Importa um GLPI 10/11 para o CO-TI, lendo o banco MySQL/MariaDB dele (GLPI: as mesmas tabelas que o próprio
+ * Importa um GLPI 10/11 para o CTI, lendo o banco MySQL/MariaDB dele (GLPI: as mesmas tabelas que o próprio
  * GLPI usa; ver NOTICE). Pode rodar de novo: o que já veio (itsm.importacao_mapa) é pulado.
  *
  * <p>Cada item (um chamado com tudo o que tem dentro, um artigo, um contrato...) entra na sua própria transação: um
@@ -345,7 +345,7 @@ public class ImportadorGlpi {
             return HtmlSeguro.limpar(GlpiConverte.trocarDocumentos(h, this::documento));
         }
 
-        /** Copia um documento do GLPI para o armazenamento do CO-TI (uma vez); null se não deu. */
+        /** Copia um documento do GLPI para o armazenamento do CTI (uma vez); null se não deu. */
         private String documento(Long docId) {
             if (pasta == null || docId == null) {
                 return null;

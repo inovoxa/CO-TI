@@ -7,7 +7,7 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/** CO-TI: o login aceita os três formatos do Windows e autentica só a conta. */
+/** CTI: o login aceita os três formatos do Windows e autentica só a conta. */
 class AuthLoginReqVOTest {
 
     private static final Validator VALIDADOR = Validation.buildDefaultValidatorFactory().getValidator();

@@ -23,7 +23,7 @@ export function hasPermi(app: App<Element>) {
 /** 判断权限的方法 function */
 const all_permission = '*:*:*'
 export const hasPermission = (permission: string[]) => {
-  // CO-TI: o store é obtido na hora; no topo do módulo ele rodava antes do Pinia ser instalado
+  // CTI: o store é obtido na hora; no topo do módulo ele rodava antes do Pinia ser instalado
   const userStore = useUserStore()
   return (
     userStore.permissions.has(all_permission) ||

@@ -37,7 +37,7 @@ public class YudaoRedisAutoConfiguration {
         return template;
     }
 
-    /** CO-TI: tarefas agendadas que rodam em uma instância só a cada vez */
+    /** CTI: tarefas agendadas que rodam em uma instância só a cada vez */
     @Bean
     public ExecucaoUnica execucaoUnica(RedissonClient redissonClient) {
         return new ExecucaoUnica(redissonClient);

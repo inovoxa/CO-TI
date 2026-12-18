@@ -15,11 +15,11 @@
           <div class="valor">{{ tamanho(c.livreBytes) }}</div>
           <div class="ajuda">
             {{ c.percentual }}% usado de {{ tamanho(c.totalBytes) }}
-            {{ c.pelaReserva ? '(reserva do CO-TI)' : '(informado pelo servidor)' }}
+            {{ c.pelaReserva ? '(reserva do CTI)' : '(informado pelo servidor)' }}
           </div>
         </div>
         <div>
-          <div class="rotulo">Dados do CO-TI</div>
+          <div class="rotulo">Dados do CTI</div>
           <div class="valor">{{ tamanho(c.dadosBytes) }}</div>
           <div class="ajuda">banco, anexos e logs</div>
         </div>
@@ -43,7 +43,7 @@
       />
       <p v-if="!c.pelaReserva" class="ajuda mt-8px">
         Em Docker Desktop e em alguns servidores, o sistema informa um disco maior que o real. Nesses casos, defina o "Espaço
-        reservado ao CO-TI" abaixo.
+        reservado ao CTI" abaixo.
       </p>
     </ContentWrap>
 

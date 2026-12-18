@@ -14,7 +14,7 @@ import org.springframework.web.bind.annotation.*;
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils.getLoginUserId;
 
-@Tag(name = "CO-TI - Acesso rápido")
+@Tag(name = "CTI - Acesso rápido")
 @RestController
 @RequestMapping("/acesso")
 @Validated

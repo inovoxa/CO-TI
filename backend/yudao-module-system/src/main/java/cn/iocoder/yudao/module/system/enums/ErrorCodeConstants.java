@@ -16,7 +16,7 @@ public interface ErrorCodeConstants {
     ErrorCode AUTH_THIRD_LOGIN_NOT_BIND = new ErrorCode(1_002_000_005, "Conta externa não vinculada");
     ErrorCode AUTH_MOBILE_NOT_EXISTS = new ErrorCode(1_002_000_007, "Celular não cadastrado");
     ErrorCode AUTH_REGISTER_CAPTCHA_CODE_ERROR = new ErrorCode(1_002_000_008, "Verificação de segurança incorreta: {}");
-    // CO-TI
+    // CTI
     ErrorCode AUTH_MFA_DESAFIO_INVALIDO = new ErrorCode(1_002_000_050, "A verificação expirou. Entre com usuário e senha de novo");
     ErrorCode AUTH_MFA_CODIGO_INVALIDO = new ErrorCode(1_002_000_051, "Código de verificação incorreto");
     ErrorCode AUTH_LOGIN_ALTERNATIVO_DESLIGADO = new ErrorCode(1_002_000_052, "Esta forma de acesso está desativada");

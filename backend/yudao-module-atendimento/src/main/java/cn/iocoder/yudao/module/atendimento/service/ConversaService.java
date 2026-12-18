@@ -111,7 +111,7 @@ public class ConversaService {
     // =====================================================================================================
 
     /**
-     * O que um canal recebeu. {@code eco}: mensagem que a própria empresa mandou por fora do CO-TI (o atendente
+     * O que um canal recebeu. {@code eco}: mensagem que a própria empresa mandou por fora do CTI (o atendente
      * respondeu pelo aplicativo no celular — coexistência do WhatsApp — ou pelo app do Instagram): entra como saída,
      * sem ir para a fila de envio. {@code historico}: conversa antiga trazida quando o número foi conectado, gravada
      * com a data original numa conversa já resolvida, sem saudação, distribuição nem aviso às telas.
@@ -436,7 +436,7 @@ public class ConversaService {
             throw exception(CONVERSA_VAZIA);
         }
         for (AtendimentoVOs.Anexo a : anexos) {
-            // só arquivos enviados ao próprio CO-TI (o canal precisa conseguir baixar, e não é para apontar para fora)
+            // só arquivos enviados ao próprio CTI (o canal precisa conseguir baixar, e não é para apontar para fora)
             if (a.getUrl() == null || !a.getUrl().startsWith("/admin-api/infra/file/")) {
                 throw exception(CONVERSA_ANEXO_INVALIDO, "Anexe arquivos enviados pelo próprio sistema");
             }

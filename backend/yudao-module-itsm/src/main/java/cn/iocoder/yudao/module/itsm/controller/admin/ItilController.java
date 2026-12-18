@@ -17,7 +17,7 @@ import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionU
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 import static cn.iocoder.yudao.module.itsm.enums.ErrorCodeConstants.CHAMADO_NAO_EXISTE;
 
-@Tag(name = "CO-TI - Problemas e mudanças de um chamado")
+@Tag(name = "CTI - Problemas e mudanças de um chamado")
 @RestController
 @RequestMapping("/itsm/itil")
 @Validated

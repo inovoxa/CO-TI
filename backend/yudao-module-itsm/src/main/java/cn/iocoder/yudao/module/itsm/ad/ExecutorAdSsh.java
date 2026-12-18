@@ -41,7 +41,7 @@ public class ExecutorAdSsh implements ExecutorAd {
     static final Set<String> ACOES = Set.of("Criar", "Reset", "Reativar", "Desativar", "AcessoPasta", "Transferir", "CriarEmail");
     private static final String PEM_PKCS8 = "-----BEGIN PRIVATE KEY-----";
 
-    /** Par de chaves gerado pelo CO-TI: a privada em PKCS#8 (PEM) e a pública na linha do authorized_keys. */
+    /** Par de chaves gerado pelo CTI: a privada em PKCS#8 (PEM) e a pública na linha do authorized_keys. */
     public record ParDeChaves(String privadaPem, String publicaOpenSsh) {
     }
 
@@ -275,7 +275,7 @@ public class ExecutorAdSsh implements ExecutorAd {
         }
         texto = texto.strip();
         if (texto.startsWith(PEM_PKCS8) && cfg.getChavePublica() != null && !cfg.getChavePublica().isBlank()) {
-            // a que o CO-TI gera: PKCS#8 com a pública guardada ao lado
+            // a que o CTI gera: PKCS#8 com a pública guardada ao lado
             try {
                 String b64 = texto.replace(PEM_PKCS8, "").replace("-----END PRIVATE KEY-----", "").replaceAll("\\s", "");
                 PrivateKey privada = KeyFactory.getInstance("EC").generatePrivate(new PKCS8EncodedKeySpec(Base64.getDecoder().decode(b64)));

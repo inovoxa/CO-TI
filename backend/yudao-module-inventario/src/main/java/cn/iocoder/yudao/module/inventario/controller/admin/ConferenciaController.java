@@ -23,7 +23,7 @@ import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils.getLoginUserId;
 
 /** Conferência de patrimônio (Inventário → Conferência), feita na unidade pelo celular. */
-@Tag(name = "CO-TI - Inventário: conferência de patrimônio")
+@Tag(name = "CTI - Inventário: conferência de patrimônio")
 @RestController
 @RequestMapping("/inventario/conferencia")
 @Validated

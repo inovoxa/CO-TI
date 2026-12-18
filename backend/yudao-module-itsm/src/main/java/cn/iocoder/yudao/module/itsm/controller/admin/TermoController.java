@@ -26,7 +26,7 @@ import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUti
  * Termo de responsabilidade digital. "Meus termos" vale para qualquer pessoa logada e só mostra os termos dela; o resto é
  * da equipe do estoque.
  */
-@Tag(name = "CO-TI - Termos de responsabilidade")
+@Tag(name = "CTI - Termos de responsabilidade")
 @RestController
 @RequestMapping("/itsm/termo")
 @Validated

@@ -17,7 +17,7 @@ import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils.getLoginUserId;
 
 /** Painel "Assistente" no detalhe do chamado (só a equipe técnica). */
-@Tag(name = "CO-TI - Assistente: análise do chamado")
+@Tag(name = "CTI - Assistente: análise do chamado")
 @RestController
 @RequestMapping("/assistente/chamado")
 @Validated

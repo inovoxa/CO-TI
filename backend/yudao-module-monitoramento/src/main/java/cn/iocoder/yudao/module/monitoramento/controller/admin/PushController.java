@@ -16,7 +16,7 @@ import java.util.Map;
  * Push: o serviço monitorado avisa que está vivo (cron, backup, script). Mesmo formato do Uptime Kuma:
  * {@code /api/push/<token>?status=up&msg=OK&ping=12} (o nginx encaminha para cá). Sem sinal no intervalo, o monitor cai.
  */
-@Tag(name = "CO-TI - Monitoramento: push")
+@Tag(name = "CTI - Monitoramento: push")
 @RestController
 @RequestMapping("/monitoramento/push")
 public class PushController {

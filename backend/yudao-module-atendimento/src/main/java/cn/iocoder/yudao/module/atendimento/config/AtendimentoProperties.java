@@ -11,7 +11,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 public class AtendimentoProperties {
 
     /**
-     * Endereço público do CO-TI (ex.: https://ti.empresa.gov.br). Os anexos mandados aos canais e o endereço de
+     * Endereço público do CTI (ex.: https://ti.empresa.gov.br). Os anexos mandados aos canais e o endereço de
      * entrada dos webhooks são montados a partir dele.
      */
     private String urlPublica = "";

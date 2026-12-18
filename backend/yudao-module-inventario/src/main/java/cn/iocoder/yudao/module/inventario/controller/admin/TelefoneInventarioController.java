@@ -24,7 +24,7 @@ import java.util.Map;
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils.getLoginUserId;
 
-@Tag(name = "CO-TI - Inventário: telefones")
+@Tag(name = "CTI - Inventário: telefones")
 @RestController
 @RequestMapping("/inventario/telefone")
 @Validated

@@ -19,7 +19,7 @@ import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
  * Entrada do canal API para sistemas externos. Sem login do portal: a autenticação é o token da caixa no cabeçalho
  * {@code X-CO-TI-Token} (guardado só como SHA-256). Limite de requisições por endereço de origem.
  */
-@Tag(name = "CO-TI - Atendimento: canal API (sistemas externos)")
+@Tag(name = "CTI - Atendimento: canal API (sistemas externos)")
 @RestController
 @RequestMapping("/atendimento/canal/api")
 @Validated

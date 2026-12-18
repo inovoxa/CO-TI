@@ -54,6 +54,8 @@ public class SinoChamadoService {
     @Resource
     private ChamadoMapper chamadoMapper;
     @Resource
+    private cn.iocoder.yudao.module.itsm.service.email.NotificacaoEmailService notificacaoEmailService;
+    @Resource
     private ChamadoAtorMapper chamadoAtorMapper;
     @Resource
     private EquipeMembroMapper equipeMembroMapper;
@@ -136,6 +138,20 @@ public class SinoChamadoService {
         Map<Long, String> d = new LinkedHashMap<>();
         tecnicos(chamadoAtorMapper.selectList(ChamadoAtorDO::getChamadoId, c.getId()), d);
         enviar(c, modelo, d, Map.of("hora", prazo.format(HORA)));
+        // o mesmo aviso por e-mail, se o modelo estiver ligado na tela de E-mail (sla-atendimento / sla-solucao)
+        porEmail(modelo.replace('_', '-'), d.keySet(), c, Map.of("prazo", prazo.format(HORA)), "/servicedesk/chamados?id=" + c.getId());
+    }
+
+    /** E-mail do aviso; falha aqui não tira o aviso do sino. */
+    private void porEmail(String evento, java.util.Collection<Long> pessoas, ChamadoDO c, Map<String, String> extras, String link) {
+        try {
+            Map<String, String> v = new HashMap<>(extras);
+            v.put("chamado.id", String.valueOf(c.getId()));
+            v.put("chamado.titulo", c.getTitulo());
+            notificacaoEmailService.avisar(evento, pessoas, v, link);
+        } catch (Exception ex) {
+            log.warn("[porEmail][{} chamado {}: {}]", evento, c.getId(), ex.getMessage());
+        }
     }
 
     /** Perfis avisados quando a automação no AD falha; o Administrador só se não houver coordenador */
@@ -161,6 +177,7 @@ public class SinoChamadoService {
             coordenadores.forEach(u -> d.putIfAbsent(u, TECNICO));
             enviar(c, "", d, Map.of("acao", acao == null ? "?" : acao, "link", "/servicedesk/execucoes-ad?chamado=" + c.getId()),
                     "coti_execucao_ad_erro");
+            porEmail("execucao-ad-erro", d.keySet(), c, Map.of("acao", acao == null ? "?" : acao), "/servicedesk/execucoes-ad?chamado=" + c.getId());
         } catch (Exception ex) {
             log.error("[avisarErroAd][chamado {}]", chamadoId, ex);
         }

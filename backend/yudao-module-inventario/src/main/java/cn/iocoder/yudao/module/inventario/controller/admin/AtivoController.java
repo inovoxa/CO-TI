@@ -30,7 +30,7 @@ import java.util.Map;
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils.getLoginUserId;
 
-@Tag(name = "CO-TI - Inventário: ativos")
+@Tag(name = "CTI - Inventário: ativos")
 @RestController
 @RequestMapping("/inventario/ativo")
 @Validated

@@ -7,7 +7,7 @@ import java.util.Map;
 /**
  * Contratos das "fontes" de cada módulo. As telas e o controller só conhecem estas interfaces.
  *
- * <p>Chamados, links e inventário vêm dos módulos do CO-TI (classes {@code @Primary} em itsm, monitoramento e
+ * <p>Chamados, links e inventário vêm dos módulos do CTI (classes {@code @Primary} em itsm, monitoramento e
  * inventario). Logs e câmeras ainda são atendidos por {@link FontesSimuladas}, e por isso as telas deles ficam
  * desativadas no menu. Para ligar uma ferramenta real, crie uma classe que implemente só a interface daquele módulo
  * e marque-a com {@code @Primary}. Exemplos: {@code GraylogLogs} (API de busca), {@code FrigateCameras} (eventos via

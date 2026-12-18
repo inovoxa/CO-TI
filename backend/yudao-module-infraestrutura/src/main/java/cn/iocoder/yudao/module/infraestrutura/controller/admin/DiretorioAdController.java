@@ -22,7 +22,7 @@ import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils.getLoginUserId;
 
 /** Tela "Diretório LDAP (AD)": a mesma configuração do GLPI, sem variáveis de ambiente nem reinício. */
-@Tag(name = "CO-TI - Infraestrutura - Diretório AD")
+@Tag(name = "CTI - Infraestrutura - Diretório AD")
 @RestController
 @RequestMapping("/infraestrutura/ad")
 @Validated

@@ -31,7 +31,7 @@ const props = defineProps({
   notMerge: propTypes.bool.def(false)
 })
 
-// CO-TI: clique nos elementos do gráfico (ex.: barra do histograma de logs)
+// CTI: clique nos elementos do gráfico (ex.: barra do histograma de logs)
 const emit = defineEmits<{ (e: 'click', params: any): void }>()
 
 const isDark = computed(() => appStore.getIsDark)
@@ -97,7 +97,7 @@ const contentResizeHandler = async (e: TransitionEvent) => {
   }
 }
 
-// CO-TI: acompanha o tamanho do próprio contêiner (quadros que mudam de largura ou abrem em tela cheia)
+// CTI: acompanha o tamanho do próprio contêiner (quadros que mudam de largura ou abrem em tela cheia)
 let observador: ResizeObserver | undefined
 
 onMounted(() => {
@@ -128,7 +128,7 @@ onActivated(() => {
   }
 })
 
-// CO-TI: a instância do gráfico, para quem precisa da posição dos elementos (ex.: localizar um nó na topologia)
+// CTI: a instância do gráfico, para quem precisa da posição dos elementos (ex.: localizar um nó na topologia)
 defineExpose({ instancia: () => echartRef })
 </script>
 

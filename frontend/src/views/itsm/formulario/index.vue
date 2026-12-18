@@ -287,7 +287,7 @@ v-hasRole="['super_admin']"
   <Dialog v-model="importacao.visivel" title="Importar formulários" width="520px">
     <p class="mt-0 text-13px">
       Arquivo no formato <code>formularios_definicoes.json</code> (o mesmo do catálogo do GLPI usado
-      antes), com as extensões do CO-TI (<code>acao_ad</code>, <code>aprovacao</code>,
+      antes), com as extensões do CTI (<code>acao_ad</code>, <code>aprovacao</code>,
       <code>titulo_modelo</code>…). Formulários com o mesmo código são atualizados.
     </p>
     <el-upload

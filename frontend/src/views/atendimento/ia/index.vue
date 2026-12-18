@@ -111,7 +111,7 @@
         <div v-if="form.dados.tipo === 'ollama'" class="dica"
           >Ollama no próprio servidor: <code>http://host.docker.internal:11434/v1</code>. Em outra máquina, use o IP dela, e o
           Ollama precisa escutar na rede (<code>OLLAMA_HOST=0.0.0.0</code>). Ollama instalado como serviço no Coolify: ligue
-          "Connect To Predefined Network" nele e no CO-TI e use o nome do contêiner, ex.:
+          "Connect To Predefined Network" nele e no CTI e use o nome do contêiner, ex.:
           <code>http://ollama-api-xxxx:11434/v1</code>.</div
         >
       </el-form-item>

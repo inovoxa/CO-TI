@@ -20,7 +20,7 @@ import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils.getLoginUserId;
 
 /** Higiene do AD (Infraestrutura → Higiene do AD): só leitura no AD. */
-@Tag(name = "CO-TI - Higiene do AD")
+@Tag(name = "CTI - Higiene do AD")
 @RestController
 @RequestMapping("/identidade/higiene-ad")
 @Validated
@@ -32,7 +32,7 @@ public class HigieneAdController {
     private HigieneAdService higieneAdService;
 
     @GetMapping
-    @Operation(summary = "Contas com achados na última varredura (sem uso, desativadas no CO-TI, senhas, privilegiadas)")
+    @Operation(summary = "Contas com achados na última varredura (sem uso, desativadas no CTI, senhas, privilegiadas)")
     @PreAuthorize("@ss.hasPermission('infra:ad:query')")
     public CommonResult<HigieneAdService.Resultado> resultado(@RequestParam(defaultValue = "90") int diasSemLogin,
                                                               @RequestParam(defaultValue = "180") int diasSenha) {

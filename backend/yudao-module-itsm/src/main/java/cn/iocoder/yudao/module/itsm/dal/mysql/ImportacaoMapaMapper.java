@@ -6,7 +6,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Mapa "id na origem → id no CO-TI" e os ajustes de numeração do importador.
+ * Mapa "id na origem → id no CTI" e os ajustes de numeração do importador.
  *
  * <p>Os nomes de tabela e de sequência entram com ${...}: só o importador chama, sempre com constantes do código.
  */

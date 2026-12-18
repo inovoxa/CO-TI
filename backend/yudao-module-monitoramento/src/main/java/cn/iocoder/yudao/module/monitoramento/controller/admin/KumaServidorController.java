@@ -16,7 +16,7 @@ import java.util.List;
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils.getLoginUserId;
 
-@Tag(name = "CO-TI - Monitoramento: Uptime Kuma ao vivo")
+@Tag(name = "CTI - Monitoramento: Uptime Kuma ao vivo")
 @RestController
 @RequestMapping("/monitoramento/kuma-servidor")
 @Validated
@@ -53,7 +53,7 @@ public class KumaServidorController {
     }
 
     @GetMapping("/previa")
-    @Operation(summary = "Monitores do Kuma e o que o CO-TI já acompanha (nada é gravado)")
+    @Operation(summary = "Monitores do Kuma e o que o CTI já acompanha (nada é gravado)")
     @PreAuthorize("@ss.hasPermission('monitoramento:monitor:update')")
     public CommonResult<KumaVOs.PreviaAoVivo> previa(@RequestParam("id") Long id) {
         return success(kumaServidorService.previa(id));

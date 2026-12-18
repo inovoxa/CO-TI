@@ -232,7 +232,7 @@ public interface AdminUserService {
     List<AdminUserDO> getUserListByStatus(Integer status, @Nullable Long deptId);
 
     /**
-     * CO-TI: busca para os campos de pessoa — usuários ativos cujo nome ou login contém o trecho.
+     * CTI: busca para os campos de pessoa — usuários ativos cujo nome ou login contém o trecho.
      *
      * @param limite máximo de resultados (a tela pede mais letras quando passa disso)
      */

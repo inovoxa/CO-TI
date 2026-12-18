@@ -12,7 +12,7 @@ import java.util.*;
 
 /**
  * Direct do Instagram (API do Instagram com login do Instagram). Texto livre até 24 h depois da última mensagem do
- * contato. O Instagram não recebe o arquivo: busca pelo endereço, então os anexos vão como link público do CO-TI
+ * contato. O Instagram não recebe o arquivo: busca pelo endereço, então os anexos vão como link público do CTI
  * (caminho aleatório de 128 bits) e exigem {@code CO_TI_URL_PUBLICA}.
  */
 @Component
@@ -39,7 +39,7 @@ public class CanalInstagram implements Canal {
         for (AtendimentoVOs.Anexo a : anexos == null ? List.<AtendimentoVOs.Anexo>of() : anexos) {
             String base = props.getUrlPublica() == null ? "" : props.getUrlPublica().replaceAll("/+$", "");
             if (base.isEmpty()) {
-                throw new FalhaDefinitiva("para mandar anexos pelo Instagram, configure o endereço público do CO-TI (CO_TI_URL_PUBLICA)");
+                throw new FalhaDefinitiva("para mandar anexos pelo Instagram, configure o endereço público do CTI (CO_TI_URL_PUBLICA)");
             }
             String tipo = a.getTipo() == null ? "" : a.getTipo();
             String t = tipo.startsWith("image/") ? "image" : tipo.startsWith("video/") ? "video" : tipo.startsWith("audio/") ? "audio" : "file";

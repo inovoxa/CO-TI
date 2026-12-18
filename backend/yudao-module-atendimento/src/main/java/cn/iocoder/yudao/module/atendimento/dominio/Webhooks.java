@@ -49,7 +49,7 @@ public final class Webhooks {
     }
 
     /**
-     * Endereço para onde o CO-TI vai mandar dados: só http(s) e nunca o próprio servidor, o endereço de metadados
+     * Endereço para onde o CTI vai mandar dados: só http(s) e nunca o próprio servidor, o endereço de metadados
      * da nuvem (169.254.169.254) ou faixas especiais. Redes internas (10.x, 192.168.x) são permitidas: integrar
      * com sistemas da empresa é o caso normal.
      *

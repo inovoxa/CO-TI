@@ -484,7 +484,7 @@ public class AdConfiguracaoService {
         }
         if (codigo == ResultCode.CONNECT_ERROR || codigo == ResultCode.SERVER_DOWN || codigo == ResultCode.TIMEOUT
                 || baixo.contains("connect") || baixo.contains("timed out") || baixo.contains("unknownhost")) {
-            return "Não foi possível conectar ao servidor. Confira nome/IP e porta, e se o servidor do CO-TI alcança o DC "
+            return "Não foi possível conectar ao servidor. Confira nome/IP e porta, e se o servidor do CTI alcança o DC "
                     + "(VPN, rota ou firewall liberando a porta).";
         }
         return tudo.isEmpty() ? e.getClass().getSimpleName() : tudo;

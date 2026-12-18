@@ -364,7 +364,7 @@ const getPictrue = async () => {
     backToken.value = res.repData.token
     secretKey.value = res.repData.secretKey
   } else {
-    // CO-TI: a mensagem do componente de captcha vem em chinês
+    // CTI: a mensagem do componente de captcha vem em chinês
     tipWords.value = 'Não foi possível carregar a verificação. Tente de novo em instantes.'
   }
 }

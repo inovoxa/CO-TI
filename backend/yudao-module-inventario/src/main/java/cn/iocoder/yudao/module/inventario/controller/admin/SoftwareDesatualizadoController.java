@@ -18,7 +18,7 @@ import java.io.IOException;
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils.getLoginUserId;
 
-@Tag(name = "CO-TI - Inventário: softwares desatualizados")
+@Tag(name = "CTI - Inventário: softwares desatualizados")
 @RestController
 @RequestMapping("/inventario/software-desatualizado")
 @Validated

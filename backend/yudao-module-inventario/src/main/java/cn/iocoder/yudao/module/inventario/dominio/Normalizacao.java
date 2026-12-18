@@ -33,7 +33,7 @@ public final class Normalizacao {
     public record Resultado(Resumo resumo, List<Componente> componentes, List<Software> softwares) {
     }
 
-    /** Seção do agente → tipo de componente no CO-TI e os campos que identificam a peça. */
+    /** Seção do agente → tipo de componente no CTI e os campos que identificam a peça. */
     private static final Map<String, String[]> SECOES = new LinkedHashMap<>();
 
     static {

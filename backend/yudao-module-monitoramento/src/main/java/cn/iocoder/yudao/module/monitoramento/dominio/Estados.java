@@ -69,7 +69,7 @@ public final class Estados {
     }
 
     /**
-     * Estado decidido fora do CO-TI (monitor do Uptime Kuma), espelhado como veio: o Kuma já fez as tentativas dele,
+     * Estado decidido fora do CTI (monitor do Uptime Kuma), espelhado como veio: o Kuma já fez as tentativas dele,
      * então "fora" cai na hora e "pendente" fica pendente (sem aviso) até o Kuma decidir. Os avisos, o reaviso e o
      * histórico seguem as mesmas regras de {@link #avaliar}.
      */

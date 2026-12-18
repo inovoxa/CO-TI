@@ -38,7 +38,7 @@ import static cn.iocoder.yudao.module.monitoramento.enums.ErrorCodeConstants.*;
 
 /**
  * Importa o banco do Uptime Kuma (o arquivo {@code kuma.db}, SQLite) em duas etapas: analisar (o que há e o que entra)
- * e confirmar. Vêm os monitores dos tipos que o CO-TI verifica, os canais de aviso (Telegram, Matrix, webhook e
+ * e confirmar. Vêm os monitores dos tipos que o CTI verifica, os canais de aviso (Telegram, Matrix, webhook e
  * e-mail), as janelas de manutenção e, se pedido, o histórico recente. O que o Kuma não tem (unidade, papel no telão,
  * chamado automático) se preenche depois, monitor a monitor. O Kuma é só referência: o arquivo é lido, nunca alterado.
  */
@@ -149,9 +149,9 @@ public class ImportadorKumaService {
             if ("group".equals(tipoKuma)) {
                 i.setAviso("grupo do Kuma: não vira monitor (o nome do grupo vai na descrição dos monitores dele)");
             } else if (i.getTipo() == null) {
-                i.setAviso("tipo " + tipoKuma + " ainda não é verificado pelo CO-TI: não será importado");
+                i.setAviso("tipo " + tipoKuma + " ainda não é verificado pelo CTI: não será importado");
             } else if ("json".equals(i.getTipo()) && !Regras.caminhoValido(texto(m, "json_path"))) {
-                i.setAviso("a consulta JSON é uma expressão JSONata que o CO-TI não entende: entra pausado para revisar");
+                i.setAviso("a consulta JSON é uma expressão JSONata que o CTI não entende: entra pausado para revisar");
             } else if ("basic".equals(texto(m, "auth_method")) && texto(m, "basic_auth_user") != null) {
                 i.setAviso("usa autenticação Basic: a credencial vai para os cabeçalhos do monitor");
             } else if (texto(m, "auth_method") != null && !Set.of("basic", "").contains(texto(m, "auth_method"))) {
@@ -178,11 +178,11 @@ public class ImportadorKumaService {
             });
             i.setAtivo(booleano(n, "active"));
             if (i.getTipo() == null) {
-                i.setAviso("canal " + tipoKuma + " ainda não existe no CO-TI: não será importado");
+                i.setAviso("canal " + tipoKuma + " ainda não existe no CTI: não será importado");
             } else if ("email".equals(i.getTipo())) {
-                i.setAviso("os e-mails saem pelo servidor SMTP configurado no CO-TI, não pelo do Kuma");
+                i.setAviso("os e-mails saem pelo servidor SMTP configurado no CTI, não pelo do Kuma");
             } else if ("webhook".equals(i.getTipo()) && "custom".equals(cfg.get("webhookContentType"))) {
-                i.setAviso("o corpo personalizado do webhook não é importado: o CO-TI manda o JSON dele");
+                i.setAviso("o corpo personalizado do webhook não é importado: o CTI manda o JSON dele");
             }
             a.getCanais().add(i);
         }
@@ -201,7 +201,7 @@ public class ImportadorKumaService {
                 });
                 i.setAtivo(booleano(mt, "active"));
                 if (i.getTipo() == null) {
-                    i.setAviso("estratégia " + estrategia + " não existe no CO-TI (só manual, única e semanal): não será importada");
+                    i.setAviso("estratégia " + estrategia + " não existe no CTI (só manual, única e semanal): não será importada");
                 }
                 a.getManutencoes().add(i);
             }

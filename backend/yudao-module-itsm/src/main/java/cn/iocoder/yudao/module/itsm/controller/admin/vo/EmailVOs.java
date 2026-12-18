@@ -65,6 +65,16 @@ public final class EmailVOs {
     }
 
     @Data
+    public static class PreviaReq {
+        @NotBlank
+        private String evento;
+        @Size(max = 255)
+        private String assunto;
+        @Size(max = 20000)
+        private String corpo;
+    }
+
+    @Data
     public static class Caixa {
         private Long id;
         @NotBlank(message = "Informe o nome")

@@ -1,4 +1,4 @@
-# CO-TI — Centro de Operações de TI
+# CTI — Centro de Tecnologia da Informação
 
 Plataforma única para a TI de uma empresa ou órgão público, com filiais: chamados e governança (base GLPI), atendimento omnichannel com IA (base Chatwoot), inventário (compatível com os agentes OCS), monitoramento de links e serviços (base Uptime Kuma), logs (funções do Graylog), cofre de senhas e integração total com o Active Directory.
 
@@ -6,7 +6,7 @@ Cada empresa tem **uma instalação própria** (single-tenant). As filiais e uni
 
 | Pasta | O que é |
 |---|---|
-| `backend/` | Spring Boot (RuoYi-Vue-Pro/yudao, Java 21). Módulos do CO-TI: `yudao-module-identidade` (AD); o telão do MVP está em `yudao-module-system/.../monitor` |
+| `backend/` | Spring Boot (RuoYi-Vue-Pro/yudao, Java 21). Módulos do CTI: `yudao-module-identidade` (AD); o telão do MVP está em `yudao-module-system/.../monitor` |
 | `frontend/` | Vue 3 + Element Plus (yudao-ui-admin-vue3). Páginas do Centro de Operações em `src/views/monitor/` |
 | `backend/yudao-server/src/main/resources/db/migration/` | Migrations Flyway do banco único PostgreSQL |
 | `simulador/` | Gerador de dados e de carga (unidades, chamados, logs GELF, métricas) |
@@ -105,7 +105,7 @@ tarefas. Leva cerca de 1 minuto.
 - `--somente-chamados` e `--somente-gestao` refazem só uma etapa num banco já carregado (com a mesma `--seed`).
 - Contas de demonstração: `tecnico.demo`, `coordenador.demo`, `noc.demo`, `gestor.demo` e `servidor.demo`, com a senha
   `CO_TI_SENHA_DEMO` do `.env` (o script cria uma na primeira vez). As demais pessoas não têm senha local.
-- Os links das unidades entram pausados (o IP do roteador é fictício); os monitores do próprio CO-TI e do portal da
+- Os links das unidades entram pausados (o IP do roteador é fictício); os monitores do próprio CTI e do portal da
   Prefeitura verificam de verdade.
 - Para recomeçar do zero: `docker compose down` e `docker volume rm coti_pgdata coti_redisdata coti_arquivos`.
 
@@ -193,7 +193,7 @@ CO_TI_AD_BASE_USUARIOS=OU=Empresa,DC=empresa,DC=local
   - *Envio:* conta SMTP (senha cifrada com a chave-mestra) e o endereço do portal para os links.
   - *Notificações:* evento por evento, quem recebe e o modelo. Quem fez a ação não recebe o aviso dela, e
     acompanhamento privado só vai para os técnicos.
-  - *Caixas de entrada:* coleta por IMAP. E-mail novo vira chamado; resposta com `[CO-TI #123]` no assunto vira
+  - *Caixas de entrada:* coleta por IMAP. E-mail novo vira chamado; resposta com `[CTI #123]` no assunto vira
     acompanhamento. Respostas automáticas e listas são ignoradas. Opcionalmente, só aceita remetente com DMARC/DKIM
     aprovado.
   - Para testar sem servidor de e-mail: `docker compose -f docker-compose.yml -f docker-compose.teste.yml up -d greenmail`
@@ -265,7 +265,7 @@ Regras completas em `docs/specs/atendimento-automacoes.md`.
   - Condições: caixa, canal, texto da mensagem, situação, prioridade, etiqueta, atendente, contato e horário.
   - O que uma automação faz não dispara outras, e cada execução fica registrada na conversa e na contagem da regra.
   - Os textos aceitam `{{contato.nome}}`, `{{conversa.id}}` e `{{atendente.nome}}`.
-- **Pesquisa de satisfação:** com a opção ligada na caixa, ao resolver o CO-TI pergunta ao contato uma nota de 1 a 5
+- **Pesquisa de satisfação:** com a opção ligada na caixa, ao resolver o CTI pergunta ao contato uma nota de 1 a 5
   pelo próprio canal.
   - Vale como nota uma resposta como "5", "nota 4", "3 estrelas" ou ⭐⭐⭐⭐, por até 3 dias. Ela fica na conversa
     resolvida, sem reabrir, e o contato recebe um agradecimento.
@@ -306,7 +306,7 @@ e exportar/importar.
 - **Senha provisória pelo canal:** quem esqueceu a senha não entra no portal. Depois do reset (ou da criação da conta)
   no AD, o solicitante responde **SENHA** e recebe a senha ali mesmo:
   - só ele recebe (o celular verificado é o de quem abriu o chamado), uma única vez, com registro na auditoria;
-  - no histórico do CO-TI a mensagem aparece oculta; o texto real fica cifrado só até a entrega;
+  - no histórico do CTI a mensagem aparece oculta; o texto real fica cifrado só até a entrega;
   - pedida de novo, o robô explica que já foi entregue e oferece um novo reset. Continua valendo também
     "Ver senha provisória" em "Meus chamados".
 - **"Esqueci minha senha" na tela de login:** abre um assistente (caixa "Assistente da tela de login", canal
@@ -382,18 +382,18 @@ novo, e mensagem repetida não duplica. O corpo bruto é apagado depois de 7 dia
   - Use o mesmo webhook da Meta, com os campos `messages` e `messaging_seen`.
   - O contato novo vem com nome e @usuário. O que a empresa manda pelo app do Instagram também entra como
     *Pelo celular*.
-  - Anexos vão como link do CO-TI, por isso exigem `CO_TI_URL_PUBLICA`.
-- **Telegram:** cole o token do @BotFather. "Testar e conectar" cadastra o webhook do robô, com um segredo que o CO-TI
+  - Anexos vão como link do CTI, por isso exigem `CO_TI_URL_PUBLICA`.
+- **Telegram:** cole o token do @BotFather. "Testar e conectar" cadastra o webhook do robô, com um segredo que o CTI
   confere em cada chamada. Só conversas privadas com o robô.
 
 ## Inventário (F3a) — agentes OCS e GLPI Agent
 
-Os agentes já instalados continuam como estão: basta apontá-los para o CO-TI.
+Os agentes já instalados continuam como estão: basta apontá-los para o CTI.
 
 - **Endereços:**
   - Agente OCS: `https://<portal>/ocsinventory`. No Windows: `/SERVER=https://<portal>/ocsinventory`.
   - GLPI Agent: `https://<portal>/front/inventory.php`, o mesmo caminho do GLPI.
-  - Se o nome do servidor antigo passar a apontar para o CO-TI, nada muda nas máquinas.
+  - Se o nome do servidor antigo passar a apontar para o CTI, nada muda nas máquinas.
 - **Proteção** (no `.env`):
   - `CO_TI_INVENTARIO_REDES`: redes de onde os agentes podem mandar (CIDR). O padrão são as redes privadas.
   - `CO_TI_INVENTARIO_USUARIO` e `CO_TI_INVENTARIO_SENHA`: senha HTTP Basic opcional (`/USER` e `/PWD` no agente).
@@ -442,7 +442,7 @@ Detalhes do protocolo e das regras: `docs/specs/inventario-agentes.md`.
 
 ### Descoberta de rede (F3c)
 
-- **Como funciona:** para cada sub-rede onde há agentes OCS, o CO-TI escolhe um agente. Esse agente varre a
+- **Como funciona:** para cada sub-rede onde há agentes OCS, o CTI escolhe um agente. Esse agente varre a
   sub-rede e manda os IPs e MACs que respondem.
 - **Onde ver:** Inventário → Rede mostra, por sub-rede, o que está cadastrado e o que é **desconhecido**. Um
   equipamento desconhecido pode virar ativo (impressora, switch, telefone IP...) ou ser ignorado com um motivo.
@@ -456,7 +456,7 @@ Detalhes do protocolo e das regras: `docs/specs/inventario-agentes.md`.
 ### SNMP: impressoras, switches e o que não tem agente
 
 - **Configurar:** em Inventário → SNMP, cadastre as credenciais (v2c ou v3).
-- **Varredura:** a cada 6 horas o CO-TI consulta por SNMP os IPs descobertos na rede e os ativos cadastrados com IP.
+- **Varredura:** a cada 6 horas o CTI consulta por SNMP os IPs descobertos na rede e os ativos cadastrados com IP.
   O botão "Consultar IP" faz isso na hora para um endereço.
 - **O que entra no inventário:** fabricante, modelo, série, interfaces e, nas impressoras, o contador de páginas e o
   nível de cada toner (com alerta de toner acabando).
@@ -475,12 +475,12 @@ depende (o switch dele, o de cima...).
 - **O que mostra:** quantos equipamentos de cada tipo, as pessoas (último usuário de cada máquina), as unidades e os
   monitores cujo alvo (IP ou nome) é o próprio equipamento ou um dos afetados. O Administrador exporta a lista em planilha.
 - **Switches do Uptime Kuma:** os monitores do tipo SNMP de cada Kuma cadastrado em Monitores → "Uptime Kuma ao vivo"
-  entram sozinhos na varredura SNMP, mesmo sem acompanhá-los no CO-TI. O Kuma só diz se o switch está no ar; o CO-TI lê
+  entram sozinhos na varredura SNMP, mesmo sem acompanhá-los no CTI. O Kuma só diz se o switch está no ar; o CTI lê
   as portas e o LLDP com a credencial SNMP cadastrada (a comunidade `public`, por exemplo). A ficha do switch mostra
   "Monitorado por" com o estado no Kuma, e a lista de IPs consultados em Inventário → SNMP mostra de onde veio cada um.
   A leitura do Kuma é renovada a cada 5 minutos; se um Kuma não responder, vale a última lista dele.
 - **Topologia da unidade** (Inventário → Topologia, ou o botão no painel da unidade): a árvore desenhada, do link
-  principal aos switches e às máquinas, com a cor e o texto do estado de cada monitor (CO-TI ou Kuma), atualizada a
+  principal aos switches e às máquinas, com a cor e o texto do estado de cada monitor (CTI ou Kuma), atualizada a
   cada minuto. Computadores, telefones e impressoras de um mesmo switch viram um grupo que abre com um clique; o
   switch central de outra unidade que está no caminho aparece marcado. MACs numa porta de acesso que não são de nenhum
   ativo aparecem como **desconhecidos** (fora as portas com AP, por causa do Wi-Fi, e os marcados como ignorados em
@@ -494,7 +494,7 @@ depende (o switch dele, o de cima...).
   o que está fora do ar, pendente ou desconhecido. O Administrador exporta e importa as posições em planilha, com
   prévia do que entra, muda e volta para a arrumação automática.
 - **Mudança com itens afetados** (Service Desk → Mudanças, aba Itens afetados): inclua os equipamentos em que a
-  mudança mexe e ela mostra o que fica sem rede, em quais unidades, quantas pessoas e quais monitores do CO-TI apontam
+  mudança mexe e ela mostra o que fica sem rede, em quais unidades, quantas pessoas e quais monitores do CTI apontam
   para eles. Na janela prevista, com a mudança aberta (nem aplicada nem encerrada), esses monitores entram em
   manutenção sozinhos: não avisam nem abrem chamado, e voltam quando a janela acaba ou a mudança é aplicada. Incluir e
   tirar equipamentos fica no histórico da mudança. Os monitores do Uptime Kuma continuam avisando pelo próprio Kuma.
@@ -528,24 +528,24 @@ depende (o switch dele, o de cima...).
   `CO_TI_GEOCODIFICACAO_URL` vazios e marque o ponto à mão.
 - **Uptime Kuma ao vivo:** quem prefere manter o Kuma verificando cadastra o Kuma em Monitores → "Uptime Kuma ao
   vivo" (endereço e chave de API) e sincroniza: cada monitor escolhido passa a espelhar o estado do Kuma (fora,
-  pendente e manutenção como estão lá), e o CO-TI cuida do telão, dos avisos, do chamado e do histórico. Detalhes em
+  pendente e manutenção como estão lá), e o CTI cuida do telão, dos avisos, do chamado e do histórico. Detalhes em
   `docs/specs/monitoramento.md`.
 - **Importar do Uptime Kuma:** em Monitores → "Importar do Uptime Kuma", envie o `kuma.db` (pasta `data` do Kuma,
   com o Kuma parado). Entram os monitores dos tipos acima, os canais de aviso, as manutenções e, se quiser, até 30 dias
   de histórico. Os monitores push mantêm o token: os scripts que chamam `/api/push/<token>` continuam funcionando
-  apontando para o CO-TI. Depois, em cada monitor, escolha a unidade, o papel no telão e se abre chamado. Só o
+  apontando para o CTI. Depois, em cada monitor, escolha a unidade, o papel no telão e se abre chamado. Só o
   administrador importa, até alguém receber a permissão "Importar do Uptime Kuma".
 - **Dados de demonstração:** `python exemplos/kuma/gerar_kuma_ficticio.py kuma-ficticio.db --pausar-ficticios` gera um
   `kuma.db` fictício (links de 8 unidades, sistemas, canais, manutenções e 30 dias de histórico com quedas) para testar
   a importação. Com `--pausar-ficticios`, os monitores de alvo inventado entram pausados, com o histórico; os
-  "CO-TI ·" verificam os serviços do próprio docker-compose.
+  "CTI ·" verificam os serviços do próprio docker-compose.
 - **Importar da planilha de faixas de IP:** `python ferramentas/unidades/importar_planilha.py ip_unidades.csv >
   importar.sql` gera o SQL que troca **todos** os monitores e unidades pelos da planilha (colunas `id, faixa_ip,
   nome_unidade, logradouro, localizacao_geografica`): uma unidade por linha, com departamento na secretaria deduzida do
   nome, e um monitor de ping no `.1` da faixa. Faça backup antes; o modo de aplicar está no topo do script.
 - **Faixas do Docker × rede monitorada:** o Docker usa por padrão `172.17.0.0/16` (ponte `docker0`) e `172.18+` nas
   redes do compose. Se a rede da Prefeitura usa as mesmas faixas, o ping de dentro do container não sai da máquina e
-  a unidade aparece fora do ar. A rede do CO-TI fica em `CO_TI_REDE_DOCKER` (padrão `192.168.240.0/24`); a ponte
+  a unidade aparece fora do ar. A rede do CTI fica em `CO_TI_REDE_DOCKER` (padrão `192.168.240.0/24`); a ponte
   padrão se muda no Docker (Docker Desktop → Settings → Docker Engine, ou `/etc/docker/daemon.json` no Linux):
   `"bip": "192.168.241.1/24", "default-address-pools": [{"base": "192.168.242.0/23", "size": 26}]`, e reinicie o Docker.
 - **Retenção:** cada verificação fica `CO_TI_MONITORAMENTO_RETENCAO_DIAS` dias (padrão 31) no TimescaleDB; os totais
@@ -554,7 +554,7 @@ depende (o switch dele, o de cima...).
 
 ## Logs centralizados — no lugar do Graylog
 
-O CO-TI recebe Syslog (UDP e TCP, porta `CO_TI_SYSLOG_PORTA`, 514) e GELF (UDP, `CO_TI_GELF_PORTA`, 12201), separa os
+O CTI recebe Syslog (UDP e TCP, porta `CO_TI_SYSLOG_PORTA`, 514) e GELF (UDP, `CO_TI_GELF_PORTA`, 12201), separa os
 campos do FortiGate e dos eventos do Windows e monta painéis no estilo do Graylog em **Logs → Painéis**: abas
 (Contas, Máquinas, Arquivos, Firewall), filtro para todos os quadros, contadores com variação, rankings e mensagens.
 Clique num valor para ver as mensagens dele, somá-lo ao filtro ou excluí-lo. **Logs → Busca** tem a linguagem do
@@ -562,7 +562,7 @@ Graylog (`event_id:4740`, `hostname:*youtube* AND -action:blocked`) e **Logs →
 configurar o FortiGate, o NXLog e o rsyslog.
 
 - Guarda `CO_TI_LOGS_RETENCAO_DIAS` (30) dias; comprime depois de 2 dias (cerca de 10 vezes menos espaço).
-- Para volume alto (firewall), mande por **TCP**: se a gravação atrasar, o CO-TI segura a conexão em vez de descartar.
+- Para volume alto (firewall), mande por **TCP**: se a gravação atrasar, o CTI segura a conexão em vez de descartar.
 - Libere as portas no firewall do servidor (514 TCP/UDP e 12201 UDP).
 - Para testar: `python ferramentas/logs/simular.py --historico 7 --volume 500000` ou `--ao-vivo --taxa 50`.
 
@@ -604,7 +604,7 @@ Como fica:
 - A senha do banco do GLPI não é gravada. As chaves das licenças entram cifradas.
 - Não vêm: políticas de SLA (os prazos de cada chamado vêm), regras, modelos, respostas de formulários do GLPI 11,
   inventário (computadores entram na F3), plugins.
-- As datas do GLPI são lidas no fuso do servidor do CO-TI.
+- As datas do GLPI são lidas no fuso do servidor do CTI.
 
 ## Segurança
 
@@ -726,7 +726,7 @@ python traduzir.py aplicar     # reaplica as traduções
 python traduzir.py extrair     # lista em pendentes.json o que chegou de novo
 ```
 
-Menus e dicionários do banco são traduzidos pela migration `V11__traducao_ptbr.sql`. Os módulos do RuoYi que o CO-TI não usa (loja, ERP, CRM, BPM, multi-empresa, SMS etc.) ficam escondidos.
+Menus e dicionários do banco são traduzidos pela migration `V11__traducao_ptbr.sql`. Os módulos do RuoYi que o CTI não usa (loja, ERP, CRM, BPM, multi-empresa, SMS etc.) ficam escondidos.
 
 ## Desenvolvimento
 
@@ -792,7 +792,7 @@ Menu só do administrador.
 
 - **Visão geral:** quanto cada área ocupa, quanto cresce por dia e a previsão até o espaço acabar, com aviso no sino em 80% e 90%.
   Os prazos de retenção e os limites ficam na mesma tela e valem sobre as variáveis de ambiente.
-  - Quando o servidor informa um disco maior que o real, como no Docker Desktop, defina o *Espaço reservado ao CO-TI*
+  - Quando o servidor informa um disco maior que o real, como no Docker Desktop, defina o *Espaço reservado ao CTI*
     (`CO_TI_DISCO_LIMITE_GB`).
   - Os logs centralizados têm teto próprio (`CO_TI_LOGS_LIMITE_GB`, padrão 50): acima dele, os dias mais antigos saem antes do
     prazo, sempre preservando 7.
@@ -807,7 +807,7 @@ mesmo assim, o conteúdo do cofre nunca aparece.
 
 ### Desligamento vindo do RH
 
-O sistema do RH chama `POST /admin-api/integracao/entrada/<código>`, e o CO-TI:
+O sistema do RH chama `POST /admin-api/integracao/entrada/<código>`, e o CTI:
 
 1. identifica a pessoa no AD;
 2. abre o chamado do formulário **1.4 Desativação de usuário**, sem aprovação;

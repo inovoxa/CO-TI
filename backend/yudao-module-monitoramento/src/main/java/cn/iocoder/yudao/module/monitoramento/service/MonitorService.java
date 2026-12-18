@@ -222,7 +222,7 @@ public class MonitorService {
             throw exception(MONITOR_INVALIDO, "o monitor está pausado");
         }
         if (Set.of("push", "manual").contains(m.getTipo())) {
-            throw exception(MONITOR_INVALIDO, "push e manual não são verificados pelo CO-TI");
+            throw exception(MONITOR_INVALIDO, "push e manual não são verificados pelo CTI");
         }
         execucaoMonitores.verificarAgora(id);
     }

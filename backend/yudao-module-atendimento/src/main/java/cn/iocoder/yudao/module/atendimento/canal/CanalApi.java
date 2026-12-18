@@ -21,7 +21,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Canal "API" (Chatwoot: Channel::Api): um sistema qualquer manda as mensagens do contato para o CO-TI e recebe as
+ * Canal "API" (Chatwoot: Channel::Api): um sistema qualquer manda as mensagens do contato para o CTI e recebe as
  * respostas num webhook. As respostas vão assinadas (cabeçalho {@code X-CO-TI-Assinatura: sha256=...}, HMAC-SHA256
  * do corpo com o segredo da caixa).
  */

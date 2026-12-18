@@ -233,14 +233,14 @@ public class FerramentasInternas {
                         p("regra", "string", "Nome (ou parte) da regra, ex.: Chrome, Office 2016; vazio = todas"),
                         p("limite", "integer", "Quantos computadores listar. Padrão 30, máximo 100")),
                 new String[]{"inventario:ativo:query"}, this::softwaresDesatualizados);
-        registrar("integridade_coti", "Checkup do CO-TI numa resposta só: backup (último, falha, atraso), espaço em disco, rotinas"
+        registrar("integridade_coti", "Checkup do CTI numa resposta só: backup (último, falha, atraso), espaço em disco, rotinas"
                         + " agendadas com erro ou paradas, filas de e-mail e webhooks, migrações do banco, inconsistências do inventário"
                         + " (unidade, usuário, patrimônio faltando ou repetido, setores fora de unidade, unidades sem faixa de IP) e"
                         + " alertas abertos. Cada item vem com o nível (ok, atencao, problema), um resumo e o detalhe. Use para"
                         + " \"como está o sistema\", \"checkup\" ou \"integridade\".",
                 props(), new String[]{"infra:capacidade:query", "inventario:ativo:query"}, c -> integridadeService.verificar(c.userId()));
         registrar("higiene_ad", "Higiene do Active Directory (última varredura diária, só leitura): contas ativas de pessoas desativadas"
-                        + " no CO-TI, contas sem uso, privilegiadas (administradores), com senha que nunca expira ou antiga. Use para"
+                        + " no CTI, contas sem uso, privilegiadas (administradores), com senha que nunca expira ou antiga. Use para"
                         + " \"contas inativas no AD\", \"quem ainda tem acesso e saiu\", \"quem é administrador do domínio\".",
                 props(p("dias_sem_login", "integer", "Sem login há mais de quantos dias (padrão 90, mínimo 30)"),
                         p("dias_senha", "integer", "Senha sem troca há mais de quantos dias (padrão 180)"),

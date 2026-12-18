@@ -199,7 +199,7 @@ public class ColetorEmailService {
             return registrar(caixa, messageId, null, assunto, null, "recusado", "Sem remetente");
         }
         if (cfg != null && cfg.getRemetenteEmail() != null && de.equalsIgnoreCase(cfg.getRemetenteEmail())) {
-            return registrar(caixa, messageId, de, assunto, null, "ignorado", "Enviado pelo próprio CO-TI");
+            return registrar(caixa, messageId, de, assunto, null, "ignorado", "Enviado pelo próprio CTI");
         }
         Optional<String> auto = Email.automatico(cab, de);
         if (auto.isPresent()) {

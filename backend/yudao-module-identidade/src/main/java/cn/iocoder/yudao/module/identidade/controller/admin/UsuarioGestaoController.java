@@ -29,8 +29,8 @@ import java.util.Map;
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils.getLoginUserId;
 
-/** Sistema → Usuários do CO-TI: lista, ficha, ações em lote, revisão de acessos e planilha com prévia. */
-@Tag(name = "CO-TI - Usuários")
+/** Sistema → Usuários do CTI: lista, ficha, ações em lote, revisão de acessos e planilha com prévia. */
+@Tag(name = "CTI - Usuários")
 @RestController
 @RequestMapping("/identidade/usuarios")
 @Validated

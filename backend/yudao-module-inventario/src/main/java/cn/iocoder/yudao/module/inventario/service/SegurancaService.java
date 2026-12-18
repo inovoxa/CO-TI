@@ -17,7 +17,7 @@ import java.util.*;
 import java.util.stream.Collectors;
 
 /**
- * Nota de segurança por computador e por unidade, juntando o que o CO-TI já sabe: antivírus, sistema sem suporte,
+ * Nota de segurança por computador e por unidade, juntando o que o CTI já sabe: antivírus, sistema sem suporte,
  * softwares suspeitos, sem suporte ou desatualizados (sem os aceitos por exceção) e computador sem comunicação. Também
  * monta o "Meu computador" do portal.
  */

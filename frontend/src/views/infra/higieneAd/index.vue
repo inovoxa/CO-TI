@@ -82,7 +82,7 @@
             <template #default="{ row }">{{ row.senhaTrocadaEm ? data(row.senhaTrocadaEm) : '—' }}</template>
           </el-table-column>
           <el-table-column label="Administradores" min-width="160" prop="gruposPrivilegiados" show-overflow-tooltip />
-          <el-table-column label="No CO-TI" min-width="150" show-overflow-tooltip>
+          <el-table-column label="No CTI" min-width="150" show-overflow-tooltip>
             <template #default="{ row }">
               <template v-if="row.pessoa"
                 >{{ row.pessoa }}

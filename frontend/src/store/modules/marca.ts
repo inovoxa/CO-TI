@@ -24,7 +24,7 @@ export const useMarcaStore = defineStore('coti-marca', {
     frase: guardada().frase || ''
   }),
   getters: {
-    /** a logo enviada pela instância ou, sem ela, a do CO-TI */
+    /** a logo enviada pela instância ou, sem ela, a do CTI */
     logoUrl: (s) => s.logo || logoPadrao,
     /** a foto do login enviada pela instância ou, sem ela, a padrão */
     fundoUrl: (s) => s.fundo || fundoPadrao,

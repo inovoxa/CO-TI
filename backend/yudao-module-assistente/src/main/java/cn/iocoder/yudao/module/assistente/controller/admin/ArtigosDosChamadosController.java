@@ -21,7 +21,7 @@ import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils.getLoginUserId;
 
 /** Base de conhecimento a partir dos chamados resolvidos (tela Base de conhecimento → Sugestões dos chamados). */
-@Tag(name = "CO-TI - Base de conhecimento: artigos a partir dos chamados")
+@Tag(name = "CTI - Base de conhecimento: artigos a partir dos chamados")
 @RestController
 @RequestMapping("/assistente/kb-chamados")
 @Validated

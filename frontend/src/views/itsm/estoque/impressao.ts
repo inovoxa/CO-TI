@@ -59,7 +59,7 @@ const cabecalhoHtml = async () => {
 /** {@code titulo} vira o nome sugerido ao salvar como PDF */
 export const imprimirHtml = async (corpo: string, titulo = 'Estoque GTI') => {
   const topo = await cabecalhoHtml()
-  const emissao = `<div class="emissao">Emitido pelo CO-TI em ${escapar(new Date().toLocaleString('pt-BR'))}</div>`
+  const emissao = `<div class="emissao">Emitido pelo CTI em ${escapar(new Date().toLocaleString('pt-BR'))}</div>`
   const quadro = document.createElement('iframe')
   // fora da tela, e não display:none: alguns navegadores imprimem em branco um quadro oculto
   quadro.style.cssText = 'position:fixed;left:-10000px;top:0;width:1000px;height:800px;border:0'
@@ -137,7 +137,7 @@ export const termoDigitalHtml = (t: Termo) => {
     t.situacao === 'assinado' && t.carimbo
       ? `<div class="carimbo">${escapar(t.carimbo)}</div>`
       : t.situacao === 'pendente'
-        ? `<div class="aviso">Aguardando a assinatura de ${escapar(t.pessoa)} no portal do CO-TI.</div>`
+        ? `<div class="aviso">Aguardando a assinatura de ${escapar(t.pessoa)} no portal do CTI.</div>`
         : `<div class="aviso">Termo cancelado${t.encerramento ? `: ${escapar(t.encerramento)}` : ''}.</div>`
   const encerrado =
     t.situacao === 'assinado' && t.encerramento

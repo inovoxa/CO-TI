@@ -28,7 +28,7 @@ import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUti
  * Logs → Histórico do navegador. O arquivo History vem em cada chamada e não fica guardado: a tela o envia de novo para
  * exportar ou gerar o PDF. Abrir, exportar e gerar vão para a auditoria.
  */
-@Tag(name = "CO-TI - Logs: histórico do navegador")
+@Tag(name = "CTI - Logs: histórico do navegador")
 @RestController
 @RequestMapping("/logs/historico-navegador")
 @Validated

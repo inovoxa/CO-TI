@@ -10,8 +10,8 @@ import java.time.LocalDateTime;
  * @param msg           o que aconteceu, em português
  * @param certDias      dias até o certificado TLS vencer (só HTTPS)
  * @param certValidade  quando o certificado vence
- * @param estadoExterno estado decidido fora do CO-TI (monitor do Uptime Kuma): é espelhado como veio, sem
- *                      tentativas nem inversão daqui; null nas verificações feitas pelo próprio CO-TI
+ * @param estadoExterno estado decidido fora do CTI (monitor do Uptime Kuma): é espelhado como veio, sem
+ *                      tentativas nem inversão daqui; null nas verificações feitas pelo próprio CTI
  */
 public record Resultado(boolean ok, Integer latenciaMs, String msg, Integer certDias, LocalDateTime certValidade, Integer estadoExterno) {
 

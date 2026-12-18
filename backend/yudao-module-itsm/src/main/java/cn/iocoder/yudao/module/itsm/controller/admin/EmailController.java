@@ -10,6 +10,7 @@ import cn.iocoder.yudao.module.itsm.dal.dataobject.EmailSaidaDO;
 import cn.iocoder.yudao.module.itsm.service.email.ColetorEmailService;
 import cn.iocoder.yudao.module.itsm.service.email.EmailConfigService;
 import cn.iocoder.yudao.module.itsm.service.email.EnvioEmailService;
+import cn.iocoder.yudao.module.itsm.service.email.NotificacaoEmailService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
@@ -23,7 +24,7 @@ import java.util.Map;
 
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 
-@Tag(name = "CO-TI - E-mail do Service Desk (notificações e coletor)")
+@Tag(name = "CTI - E-mail do Service Desk (notificações e coletor)")
 @RestController
 @RequestMapping("/itsm/email")
 @Validated
@@ -35,6 +36,8 @@ public class EmailController {
     private EnvioEmailService envio;
     @Resource
     private ColetorEmailService coletor;
+    @Resource
+    private NotificacaoEmailService notificacao;
 
     // -------- envio --------
 
@@ -74,6 +77,13 @@ public class EmailController {
     public CommonResult<Boolean> salvarEvento(@Valid @RequestBody EmailVOs.Evento req) {
         configService.salvarEvento(req);
         return success(true);
+    }
+
+    @PostMapping("/previa")
+    @Operation(summary = "O e-mail do modelo como sairá, com dados de exemplo (não grava nem envia)")
+    @PreAuthorize("@ss.hasPermission('itsm:email:query')")
+    public CommonResult<NotificacaoEmailService.Previa> previa(@Valid @RequestBody EmailVOs.PreviaReq req) {
+        return success(notificacao.previa(req.getEvento(), req.getAssunto(), req.getCorpo()));
     }
 
     @GetMapping("/fila")

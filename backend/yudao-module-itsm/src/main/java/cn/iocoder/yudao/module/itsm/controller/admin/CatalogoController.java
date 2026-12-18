@@ -26,7 +26,7 @@ import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionU
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 import static cn.iocoder.yudao.module.itsm.enums.ErrorCodeConstants.FORMULARIO_INVALIDO;
 
-@Tag(name = "CO-TI - Catálogo, regras e execuções no AD (configuração)")
+@Tag(name = "CTI - Catálogo, regras e execuções no AD (configuração)")
 @RestController
 @RequestMapping("/itsm")
 @Validated

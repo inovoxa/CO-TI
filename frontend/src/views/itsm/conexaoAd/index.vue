@@ -28,7 +28,7 @@
       <p class="ajuda mt-12px">
         Depois da aprovação, os pedidos do catálogo (criar usuário, resetar senha, desativar, acesso
         a pasta, criar e-mail...) rodam no AD pelo script <code>Executar_AD_Automatico.ps1</code>. O
-        CO-TI entra por SSH num servidor Windows com o módulo ActiveDirectory e chama o script lá. O
+        CTI entra por SSH num servidor Windows com o módulo ActiveDirectory e chama o script lá. O
         passo a passo da instalação está em <code>deploy/ad/README.md</code>.
       </p>
     </ContentWrap>
@@ -89,7 +89,7 @@
                 >Buscar impressão digital</el-button
               >
               <span class="ajuda">
-                Obrigatória. Garante que o CO-TI fala com o servidor certo, e não com alguém no meio
+                Obrigatória. Garante que o CTI fala com o servidor certo, e não com alguém no meio
                 do caminho.
               </span>
             </div>
@@ -102,7 +102,7 @@
               <el-form-item label="Usuário">
                 <el-input v-model="form.usuario" placeholder="svc-coti-ad" />
                 <div class="ajuda">
-                  Conta do AD com delegação só nas OUs que o CO-TI pode alterar. Pode ser
+                  Conta do AD com delegação só nas OUs que o CTI pode alterar. Pode ser
                   <code>svc-coti-ad</code> ou <code>PMA\svc-coti-ad</code>.
                 </div>
               </el-form-item>

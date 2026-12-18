@@ -20,7 +20,7 @@ import org.springframework.web.bind.annotation.*;
 
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 
-@Tag(name = "CO-TI - Identidade visual (nome, logo, foto e texto do login da instância)")
+@Tag(name = "CTI - Identidade visual (nome, logo, foto e texto do login da instância)")
 @RestController
 @RequestMapping("/infra/marca")
 @Validated
@@ -49,12 +49,12 @@ public class MarcaController {
     @Accessors(chain = true)
     public static class Marca {
 
-        @Schema(description = "Nome mostrado no menu, na aba do navegador e no login", example = "Centro de Operações de TI")
+        @Schema(description = "Nome mostrado no menu, na aba do navegador e no login", example = "Centro de Tecnologia da Informação")
         @NotBlank(message = "Informe o nome")
         @Size(max = 60, message = "O nome pode ter no máximo 60 caracteres")
         private String nome;
 
-        @Schema(description = "Endereço da logo; vazio usa a logo padrão do CO-TI", example = "/admin-api/infra/file/50000/get/logo.png")
+        @Schema(description = "Endereço da logo; vazio usa a logo padrão do CTI", example = "/admin-api/infra/file/50000/get/logo.png")
         @Size(max = 500, message = "Endereço da logo muito longo")
         @Pattern(regexp = "^$|^(https?://|/admin-api/infra/file/)\\S+$", message = "Endereço da logo inválido")
         private String logo;

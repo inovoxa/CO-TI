@@ -4,7 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Nota de segurança de um computador, de 0 a 100, sem banco: começa em 100 e perde pontos por cada risco que o CO-TI
+ * Nota de segurança de um computador, de 0 a 100, sem banco: começa em 100 e perde pontos por cada risco que o CTI
  * conhece. Cada risco conta uma vez, por mais programas que caiam nele.
  */
 public final class NotaSeguranca {

@@ -5,7 +5,7 @@ import lombok.AllArgsConstructor;
 import lombok.Getter;
 
 /**
- * CO-TI: diretório externo consultado no login antes da senha local (implementado pelo módulo identidade, para o AD).
+ * CTI: diretório externo consultado no login antes da senha local (implementado pelo módulo identidade, para o AD).
  *
  * <p>Regras que a implementação deve seguir:
  * <ul>

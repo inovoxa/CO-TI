@@ -18,7 +18,7 @@ import java.util.List;
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils.getLoginUserId;
 
-@Tag(name = "CO-TI - Inventário: segurança e meu computador")
+@Tag(name = "CTI - Inventário: segurança e meu computador")
 @RestController
 @RequestMapping("/inventario")
 @Validated

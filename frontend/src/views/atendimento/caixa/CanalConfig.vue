@@ -85,7 +85,7 @@
         <template v-else>
           <el-alert :closable="false" class="mb-12px" type="info">
             Crie o robô com o <b>@BotFather</b> no Telegram (/newbot) e cole o token. "Testar e
-            conectar" cadastra o webhook do CO-TI no robô.
+            conectar" cadastra o webhook do CTI no robô.
           </el-alert>
           <el-form-item label="Token do robô">
             <el-input

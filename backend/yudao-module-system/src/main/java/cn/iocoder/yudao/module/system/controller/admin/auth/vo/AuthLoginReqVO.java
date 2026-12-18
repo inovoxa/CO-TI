@@ -24,11 +24,11 @@ public class AuthLoginReqVO extends CaptchaVerificationReqVO {
     @Schema(description = "账号", requiredMode = Schema.RequiredMode.REQUIRED, example = "yudaoyuanma")
     @NotEmpty(message = "Informe o usuário")
     @Length(min = 1, max = 30, message = "Usuário deve ter de 1 a 30 caracteres")
-    // CO-TI: aceita o sAMAccountName do AD (joao.silva, ana-souza, svc_backup)
+    // CTI: aceita o sAMAccountName do AD (joao.silva, ana-souza, svc_backup)
     @Pattern(regexp = "^[a-zA-Z0-9._-]{1,30}$", message = "Usuário só pode ter letras, números, ponto, hífen e sublinhado")
     private String username;
 
-    /** CO-TI: o login chega como no Windows (DOMINIO\joao.silva ou joao.silva@dominio); valida e autentica só a conta */
+    /** CTI: o login chega como no Windows (DOMINIO\joao.silva ou joao.silva@dominio); valida e autentica só a conta */
     public AuthLoginReqVO setUsername(String username) {
         this.username = contaDoLogin(username);
         return this;
@@ -53,7 +53,7 @@ public class AuthLoginReqVO extends CaptchaVerificationReqVO {
 
     @Schema(description = "密码", requiredMode = Schema.RequiredMode.REQUIRED, example = "buzhidao")
     @NotEmpty(message = "Informe a senha")
-    @Length(min = 1, max = 128, message = "Senha deve ter até 128 caracteres") // CO-TI: senhas do AD podem passar de 16
+    @Length(min = 1, max = 128, message = "Senha deve ter até 128 caracteres") // CTI: senhas do AD podem passar de 16
     private String password;
 
     // ========== 绑定社交登录时，需要传递如下参数 ==========

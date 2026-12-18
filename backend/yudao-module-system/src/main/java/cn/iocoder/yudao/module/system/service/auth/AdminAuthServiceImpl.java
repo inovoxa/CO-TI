@@ -68,7 +68,7 @@ public class AdminAuthServiceImpl implements AdminAuthService {
     private EventosSeguranca eventosSeguranca;
     @Resource
     private StringRedisTemplate stringRedisTemplate;
-    /** CO-TI: auto-cadastro, SMS e login social ficam desligados; o acesso é por usuário e senha (AD ou local) */
+    /** CTI: auto-cadastro, SMS e login social ficam desligados; o acesso é por usuário e senha (AD ou local) */
     @Value("${coti.seguranca.login-alternativo:false}")
     private boolean loginAlternativo;
 
@@ -100,7 +100,7 @@ public class AdminAuthServiceImpl implements AdminAuthService {
     @Override
     public AdminUserDO authenticate(String username, String password) {
         final LoginLogTypeEnum logTypeEnum = LoginLogTypeEnum.LOGIN_USERNAME;
-        // CO-TI: diretório externo (AD) primeiro; se ele não decidir, segue a senha local
+        // CTI: diretório externo (AD) primeiro; se ele não decidir, segue a senha local
         if (autenticadorExterno != null) {
             AutenticadorExterno.Resultado externo = autenticadorExterno.autenticar(username, password);
             if (externo.getTipo() == AutenticadorExterno.Tipo.ACEITO) {
@@ -142,7 +142,7 @@ public class AdminAuthServiceImpl implements AdminAuthService {
             socialUserService.bindSocialUser(new SocialUserBindReqDTO(user.getId(), getUserType().getValue(),
                     reqVO.getSocialType(), reqVO.getSocialCode(), reqVO.getSocialState()));
         }
-        // 创建 Token 令牌，记录登录日志（CO-TI: ou pede o segundo fator）
+        // 创建 Token 令牌，记录登录日志（CTI: ou pede o segundo fator）
         return concluirLogin(user, reqVO.getUsername(), LoginLogTypeEnum.LOGIN_USERNAME);
     }
 
@@ -181,7 +181,7 @@ public class AdminAuthServiceImpl implements AdminAuthService {
         return createTokenAfterLoginSuccess(user, username, logType);
     }
 
-    /** CO-TI: quem tem segundo fator ativo recebe um desafio em vez dos tokens. */
+    /** CTI: quem tem segundo fator ativo recebe um desafio em vez dos tokens. */
     private AuthLoginRespVO concluirLogin(AdminUserDO user, String username, LoginLogTypeEnum logType) {
         if (segundoFator == null || !segundoFator.exige(user.getId())) {
             return createTokenAfterLoginSuccess(user, username, logType);

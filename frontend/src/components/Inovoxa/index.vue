@@ -1,4 +1,4 @@
-<!-- Assinatura da Inovoxa, dona do CO-TI: fica no login e no rodapé, independente da identidade da instância -->
+<!-- Assinatura da Inovoxa, dona do CTI: fica no login e no rodapé, independente da identidade da instância -->
 <template>
   <a
     v-if="ASSINATURA_INOVOXA_VISIVEL"

@@ -16,7 +16,7 @@ import java.util.List;
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils.getLoginUserId;
 
-@Tag(name = "CO-TI - Importação do GLPI")
+@Tag(name = "CTI - Importação do GLPI")
 @RestController
 @RequestMapping("/itsm/importacao")
 @Validated

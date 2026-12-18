@@ -23,7 +23,7 @@ import static cn.iocoder.yudao.module.inventario.enums.ErrorCodeConstants.MUDANC
 
 /**
  * Mudança com itens afetados (mapa de impacto, etapa 3): os equipamentos em que a mudança mexe (cmdb.mudanca_ativo) e o
- * que fica sem rede por causa deles. Durante a janela prevista, com a mudança aberta, os monitores do CO-TI desses
+ * que fica sem rede por causa deles. Durante a janela prevista, com a mudança aberta, os monitores do CTI desses
  * equipamentos e dos afetados ficam em manutenção (o monitoramento pergunta em {@link #monitoresEmMudanca()}).
  */
 @Service
@@ -126,7 +126,7 @@ public class MudancaImpactoService {
     }
 
     /**
-     * Monitores do CO-TI que estão em manutenção agora por causa de uma mudança (os dos equipamentos escolhidos e dos
+     * Monitores do CTI que estão em manutenção agora por causa de uma mudança (os dos equipamentos escolhidos e dos
      * afetados), com o título da mudança. Mudança aberta e dentro da janela prevista. Em cache de um minuto.
      */
     public Map<Long, String> monitoresEmMudanca() {

@@ -268,7 +268,7 @@ public class EstoqueService {
         }).toList();
     }
 
-    /** Pessoas para o campo Pessoa do movimento (usuários do CO-TI e do AD), com a unidade. */
+    /** Pessoas para o campo Pessoa do movimento (usuários do CTI e do AD), com a unidade. */
     public List<PessoasDoContato.Pessoa> buscarPessoas(String busca) {
         return pessoas.buscar(busca);
     }

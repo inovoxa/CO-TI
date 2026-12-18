@@ -24,7 +24,7 @@ import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUti
  * A permissão abre a tela; quem pode o quê em cada pasta é conferido no serviço, pelo papel da pessoa na pasta.
  * Os pedidos que levam ou trazem senha não entram no log de acesso.
  */
-@Tag(name = "CO-TI - Cofre de senhas")
+@Tag(name = "CTI - Cofre de senhas")
 @RestController
 @RequestMapping("/cofre")
 @Validated

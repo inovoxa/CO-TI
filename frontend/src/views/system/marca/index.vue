@@ -28,7 +28,7 @@
             <template #tip>PNG, JPG ou WebP quadrado, de até 1 MB.</template>
           </UploadImg>
           <div class="mt-6px w-full text-12px text-[var(--el-text-color-secondary)]">
-            Sem logo enviada, vale a do CO-TI. Ela também vira o ícone da aba.
+            Sem logo enviada, vale a do CTI. Ela também vira o ícone da aba.
           </div>
         </el-form-item>
         <el-form-item label="Texto da tela de login">
@@ -81,7 +81,7 @@
           <div class="previa__menu">
             <img :src="form.logo || logoPadrao" alt="" class="h-32px w-32px object-contain" />
             <span class="ml-10px truncate text-15px font-700 text-white">{{
-              form.nome || 'Centro de Operações de TI'
+              form.nome || 'Centro de Tecnologia da Informação'
             }}</span>
           </div>
           <div
@@ -98,7 +98,7 @@
           <div class="previa__login">
             <img :src="form.logo || logoPadrao" alt="" class="h-40px w-40px object-contain" />
             <span class="ml-10px truncate text-17px font-bold">{{
-              form.nome || 'Centro de Operações de TI'
+              form.nome || 'Centro de Tecnologia da Informação'
             }}</span>
           </div>
         </div>
@@ -116,7 +116,7 @@ import fundoPadrao from '@/assets/imgs/login-fundo.jpg'
 
 defineOptions({ name: 'SystemMarca' })
 
-const NOME_PADRAO = 'Centro de Operações de TI'
+const NOME_PADRAO = 'Centro de Tecnologia da Informação'
 const message = useMessage()
 const marca = useMarcaStore()
 const formRef = ref<FormInstance>()

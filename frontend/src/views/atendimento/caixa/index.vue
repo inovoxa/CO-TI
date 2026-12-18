@@ -87,7 +87,7 @@
             placeholder="https://sistema.empresa/coti/respostas"
           />
           <div class="dica"
-            >O CO-TI manda para cá cada resposta, assinada com o segredo da caixa (cabeçalho
+            >O CTI manda para cá cada resposta, assinada com o segredo da caixa (cabeçalho
             X-CO-TI-Assinatura).</div
           >
         </el-form-item>

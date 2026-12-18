@@ -466,7 +466,7 @@ export default {
     btn_zoom_out: 'Zoom out',
     preview: 'Preview'
   },
-  // ========== CO-TI ==========
+  // ========== CTI ==========
   coti: {
     carregandoSistema: 'Loading...',
     mfa: {

@@ -39,7 +39,7 @@ import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 /**
- * Painel "Assistente" do chamado: junta, na hora em que o técnico abre o chamado, o que já existe no CO-TI e ajuda a
+ * Painel "Assistente" do chamado: junta, na hora em que o técnico abre o chamado, o que já existe no CTI e ajuda a
  * atender (artigos da base, chamados parecidos já resolvidos, quem abriu, a máquina da pessoa, o monitoramento da
  * unidade e o problema em andamento). Nada é copiado para o chamado: tudo é lido do cadastro de origem.
  *

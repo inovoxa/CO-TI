@@ -18,7 +18,7 @@ import java.io.IOException;
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils.getLoginUserId;
 
-@Tag(name = "CO-TI - Monitoramento: importar do Uptime Kuma")
+@Tag(name = "CTI - Monitoramento: importar do Uptime Kuma")
 @RestController
 @RequestMapping("/monitoramento/importar")
 @Validated

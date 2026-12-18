@@ -21,7 +21,7 @@ import java.util.concurrent.locks.ReentrantLock;
  * aponta o que a auditoria costuma cobrar. Nada é alterado no AD: as correções continuam com a equipe, no AD.
  * <ul>
  *   <li><b>sem_uso</b>: conta ativa sem login há mais de N dias (ou nunca usada, criada há mais de 30 dias);</li>
- *   <li><b>desativado_no_coti</b>: a pessoa está desativada no CO-TI, mas a conta continua ativa no AD;</li>
+ *   <li><b>desativado_no_coti</b>: a pessoa está desativada no CTI, mas a conta continua ativa no AD;</li>
  *   <li><b>senha_nunca_expira</b>: conta ativa com "a senha nunca expira";</li>
  *   <li><b>senha_antiga</b>: senha sem troca há mais de N dias (fora as que nunca expiram, que já aparecem acima);</li>
  *   <li><b>privilegiada</b>: conta ativa protegida como administrativa (adminCount) ou membro de grupo de administradores.</li>
@@ -40,7 +40,7 @@ public class HigieneAdService {
     public static final Map<String, String> ROTULOS = new LinkedHashMap<>();
 
     static {
-        ROTULOS.put(DESATIVADO_NO_COTI, "Desativada no CO-TI, ativa no AD");
+        ROTULOS.put(DESATIVADO_NO_COTI, "Desativada no CTI, ativa no AD");
         ROTULOS.put(SEM_USO, "Sem uso");
         ROTULOS.put(PRIVILEGIADA, "Privilegiada (administradores)");
         ROTULOS.put(SENHA_NUNCA_EXPIRA, "Senha nunca expira");
@@ -64,7 +64,7 @@ public class HigieneAdService {
     @Resource
     private AvisoInfraService avisoInfra;
 
-    /** Uma conta da última varredura, com a pessoa do CO-TI ligada a ela (se houver) e os achados. */
+    /** Uma conta da última varredura, com a pessoa do CTI ligada a ela (se houver) e os achados. */
     @Data
     public static class Conta {
         private String login;
@@ -81,7 +81,7 @@ public class HigieneAdService {
         private LocalDateTime criadaEm;
         private Long pessoaId;
         private String pessoa;
-        /** 0 = ativa, 1 = desativada no CO-TI; nulo sem vínculo */
+        /** 0 = ativa, 1 = desativada no CTI; nulo sem vínculo */
         private Integer statusNoCoti;
         private List<String> achados = new ArrayList<>();
     }
@@ -143,7 +143,7 @@ public class HigieneAdService {
         Resultado r = resultado(90, 180);
         int n = r.getContagens().getOrDefault(DESATIVADO_NO_COTI, 0);
         if (n > 0) {
-            avisoInfra.avisar("higiene-ad-desativados", n + " pessoa(s) desativada(s) no CO-TI continuam com a conta ativa no AD."
+            avisoInfra.avisar("higiene-ad-desativados", n + " pessoa(s) desativada(s) no CTI continuam com a conta ativa no AD."
                     + " Veja em Infraestrutura → Higiene do AD e desative no AD as que já saíram.");
         }
     }
@@ -201,7 +201,7 @@ public class HigieneAdService {
         r.setContas(totais[0]);
         r.setAtivas(totais[1]);
         r.setUltimaVarredura(ultima[0]);
-        // os mais graves primeiro: desativada no CO-TI, depois privilegiada sem uso
+        // os mais graves primeiro: desativada no CTI, depois privilegiada sem uso
         comAchado.sort(Comparator.comparingInt((Conta c) -> c.getAchados().contains(DESATIVADO_NO_COTI) ? 0
                 : c.getAchados().contains(PRIVILEGIADA) && c.getAchados().contains(SEM_USO) ? 1 : 2));
         r.setCortado(comAchado.size() > LIMITE_NA_TELA);
@@ -248,7 +248,7 @@ public class HigieneAdService {
         }
         auditoria.registrar("relatorio.exportado", userId, null, Map.of("relatorio", "higiene_ad", "linhas", linhas.size()));
         return List.of(new Planilha.Aba("Higiene do AD", List.of("Login", "Nome", "Achados", "Último login", "Senha trocada em",
-                "Criada em", "Bloqueada", "Grupos de administradores", "Pessoa no CO-TI", "Situação no CO-TI", "Descrição", "DN"), linhas));
+                "Criada em", "Bloqueada", "Grupos de administradores", "Pessoa no CTI", "Situação no CTI", "Descrição", "DN"), linhas));
     }
 
     private static Timestamp ts(LocalDateTime t) {

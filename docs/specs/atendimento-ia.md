@@ -1,7 +1,7 @@
 # Atendimento — assistente de IA e copiloto
 
 **Origem:** o Chatwoot tem um assistente (Captain) na pasta `enterprise/`, cuja licença proíbe copiar ou
-adaptar o código. O CO-TI reimplementa do zero a *ideia* de um assistente que responde pelos canais e de um copiloto
+adaptar o código. O CTI reimplementa do zero a *ideia* de um assistente que responde pelos canais e de um copiloto
 para o atendente. Nenhum código, prompt ou estrutura de dados daquela pasta foi consultado ou copiado. Esta
 especificação é a referência da implementação.
 
@@ -12,7 +12,7 @@ especificação é a referência da implementação.
 
   | Tipo | Observação |
   |---|---|
-  | **OpenRouter** | manda também `HTTP-Referer` (endereço público do CO-TI) e `X-Title: CO-TI` |
+  | **OpenRouter** | manda também `HTTP-Referer` (endereço público do CTI) e `X-Title: CTI` |
   | OpenAI, Anthropic (endpoint compatível), Google Gemini (endpoint compatível), Groq, DeepSeek, Mistral | — |
   | **Ollama (local)** | sem chave; para quem não pode mandar dados para fora |
   | Outro compatível | vLLM, LM Studio, proxy próprio |

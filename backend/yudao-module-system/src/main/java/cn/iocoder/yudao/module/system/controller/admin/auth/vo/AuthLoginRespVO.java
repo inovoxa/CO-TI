@@ -27,7 +27,7 @@ public class AuthLoginRespVO {
     @Schema(description = "过期时间", requiredMode = Schema.RequiredMode.REQUIRED)
     private LocalDateTime expiresTime;
 
-    // ========== CO-TI: login em duas etapas ==========
+    // ========== CTI: login em duas etapas ==========
 
     @Schema(description = "true = falta o código do autenticador; os tokens só vêm depois de /system/auth/login-mfa")
     private Boolean mfaPendente;

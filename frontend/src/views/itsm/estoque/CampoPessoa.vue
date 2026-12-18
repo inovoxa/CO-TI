@@ -1,4 +1,4 @@
-<!-- Campo Pessoa do movimento do estoque: busca usuários do CO-TI e do AD enquanto se digita. Escolher um liga o movimento
+<!-- Campo Pessoa do movimento do estoque: busca usuários do CTI e do AD enquanto se digita. Escolher um liga o movimento
      ao usuário (pessoaId) e avisa o pai para preencher o setor ou unidade; digitar outro nome desfaz a ligação, para quem
      não tem cadastro (terceirizado, visitante). -->
 <template>
@@ -30,7 +30,7 @@
         </div>
         <div class="detalhe">
           {{ [item.login, item.unidade || item.setor].filter(Boolean).join(' · ') }}
-          <template v-if="item.origem === 'ad-externo'"> · ainda sem cadastro no CO-TI</template>
+          <template v-if="item.origem === 'ad-externo'"> · ainda sem cadastro no CTI</template>
         </div>
       </template>
     </el-autocomplete>
@@ -45,7 +45,7 @@ import * as Api from '@/api/itsm/estoque'
 
 const props = withDefaults(
   defineProps<{ nome?: string; pessoaId?: number; placeholder?: string }>(),
-  { placeholder: 'Nome ou login (usuários do CO-TI e do AD)' }
+  { placeholder: 'Nome ou login (usuários do CTI e do AD)' }
 )
 const emit = defineEmits<{
   'update:nome': [v: string]

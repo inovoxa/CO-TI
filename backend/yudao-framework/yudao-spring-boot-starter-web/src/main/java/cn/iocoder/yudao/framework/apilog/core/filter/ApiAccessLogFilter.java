@@ -202,7 +202,7 @@ public class ApiAccessLogFilter extends ApiRequestFilter {
             sanitizeJson(rootNode, sanitizeKeys);
             return JsonUtils.toJsonString(rootNode);
         } catch (Exception e) {
-            // CO-TI: corpo que não é JSON pode conter senha (ex.: formulário); não gravar nem logar o conteúdo
+            // CTI: corpo que não é JSON pode conter senha (ex.: formulário); não gravar nem logar o conteúdo
             log.warn("[sanitizeJson][corpo não é JSON; omitido do log ({} caracteres)]", jsonString.length());
             return "[omitido]";
         }

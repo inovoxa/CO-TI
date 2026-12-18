@@ -23,7 +23,7 @@ Todos são do OCS Inventory NG 2.12.6 (GPL-2.0-or-later; ver NOTICE).
 - o nginx aceita até 2 GB nessa rota, sem buffer.
 
 **Guarda:**
-- o CO-TI calcula MD5 (o digest que o agente confere) e SHA-256 (para conferência humana);
+- o CTI calcula MD5 (o digest que o agente confere) e SHA-256 (para conferência humana);
 - grava os fragmentos de 1 MB em `CO_TI_INVENTARIO_PACOTES_PASTA` (padrão `/app/arquivos/pacotes`, no volume
   `arquivos`).
 
@@ -54,7 +54,7 @@ pacote. Isso garante que o histórico diz exatamente o que rodou em cada máquin
    `INFO_LOC`/`PACK_LOC` = `CO_TI_INVENTARIO_PACOTES_ENDERECO`, ou o endereço público (`CO_TI_URL_PUBLICA`) +
    `/download`, sem o esquema.
 4. **Resultado:** o agente manda `QUERY=DOWNLOAD` com `ID` e `ERR`. O agente Unix manda os campos como atributos da
-   raiz (XML::Simple); o Windows, como elementos. O CO-TI lê os dois.
+   raiz (XML::Simple); o Windows, como elementos. O CTI lê os dois.
    - `SUCCESS*` e `EXIT_CODE_0` → `sucesso`;
    - qualquer outro código (`ERR_BAD_DIGEST`, `ERR_EXECUTE`, `ERR_TIMEOUT`, `EXIT_CODE_n`…) → `erro`, com o código
      guardado.

@@ -20,7 +20,7 @@ import static cn.iocoder.yudao.module.system.service.retencao.RetencaoService.*;
 /**
  * Retenção dos registros técnicos que só crescem: tokens de sessão expirados; logs de operação, acesso, API e tarefas; avisos
  * do sino; e-mails já enviados; e o controle dos avisos de SLA. Os prazos vêm da tela de Infraestrutura ({@link RetencaoService}).
- * Roda todo dia pelo agendador do Spring (as "Tarefas agendadas" do RuoYi dependem do Quartz, que o CO-TI não liga).
+ * Roda todo dia pelo agendador do Spring (as "Tarefas agendadas" do RuoYi dependem do Quartz, que o CTI não liga).
  *
  * <p>Apaga em lotes, para não segurar a tabela travada nem gerar uma transação gigante. Prazo 0 = guardar para sempre.
  * Dados do negócio (chamados, conversas, chat, inventário, trilha de auditoria) não entram aqui. O registro de e-mails recebidos

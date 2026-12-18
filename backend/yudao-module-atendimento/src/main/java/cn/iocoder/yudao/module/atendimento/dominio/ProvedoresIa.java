@@ -41,7 +41,7 @@ public final class ProvedoresIa {
             if (urlPublica != null && !urlPublica.isBlank()) {
                 h.put("HTTP-Referer", urlPublica);
             }
-            h.put("X-Title", "CO-TI");
+            h.put("X-Title", "CTI");
             return h;
         }
         return Map.of();

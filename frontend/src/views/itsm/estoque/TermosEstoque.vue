@@ -81,7 +81,7 @@
     />
     <div class="mt-6px text-12px text-[var(--el-text-color-secondary)]">
       O termo nasce na retirada de um item com identificação para uma pessoa escolhida na lista (usuário do
-      CO-TI). Ela recebe o aviso no sino e por e-mail e assina em "Meus termos"; quem não assina é
+      CTI). Ela recebe o aviso no sino e por e-mail e assina em "Meus termos"; quem não assina é
       lembrado de novo a cada 3 dias (de manhã, em dia útil). Na devolução, manutenção ou baixa, o termo é encerrado.
     </div>
   </Dialog>

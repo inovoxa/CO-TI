@@ -24,7 +24,7 @@ import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils.getLoginUserId;
 
 /** Página "Agentes": envios recebidos e limpeza (máquinas repetidas e paradas). */
-@Tag(name = "CO-TI - Inventário: envios dos agentes e limpeza")
+@Tag(name = "CTI - Inventário: envios dos agentes e limpeza")
 @RestController
 @RequestMapping("/inventario/limpeza")
 @Validated

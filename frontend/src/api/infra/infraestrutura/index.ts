@@ -152,7 +152,7 @@ export interface ContaHigieneAd {
   criadaEm?: string
   pessoaId?: number
   pessoa?: string
-  /** 0 = ativa no CO-TI, 1 = desativada; vazio sem vínculo */
+  /** 0 = ativa no CTI, 1 = desativada; vazio sem vínculo */
   statusNoCoti?: number
   /** desativado_no_coti | sem_uso | privilegiada | senha_nunca_expira | senha_antiga */
   achados: string[]
@@ -170,9 +170,9 @@ export interface HigieneAd {
 }
 export const ACHADOS_AD: Record<string, { rotulo: string; cor: 'danger' | 'warning' | 'info' | 'primary'; ajuda: string }> = {
   desativado_no_coti: {
-    rotulo: 'Desativada no CO-TI, ativa no AD',
+    rotulo: 'Desativada no CTI, ativa no AD',
     cor: 'danger',
-    ajuda: 'A pessoa foi desativada no CO-TI, mas a conta continua entrando na rede. Desative no AD quem já saiu.'
+    ajuda: 'A pessoa foi desativada no CTI, mas a conta continua entrando na rede. Desative no AD quem já saiu.'
   },
   sem_uso: {
     rotulo: 'Sem uso',

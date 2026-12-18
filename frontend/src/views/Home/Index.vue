@@ -1,4 +1,4 @@
-<!-- Tela de início do CO-TI: pendências do usuário, situação dos módulos que o perfil enxerga e atalhos -->
+<!-- Tela de início do CTI: pendências do usuário, situação dos módulos que o perfil enxerga e atalhos -->
 <template>
   <div class="inicio">
     <el-card shadow="never" class="boas-vindas">
@@ -8,9 +8,9 @@
         </el-avatar>
         <div class="bv__texto">
           <h2>{{ saudacao }}, {{ username }}</h2>
-          <p>{{ hoje }} · Centro de Operações de TI</p>
+          <p>{{ hoje }} · Centro de Tecnologia da Informação</p>
           <el-tooltip v-if="versao" :disabled="!versao.commit" :content="`commit ${versao.commit}`" placement="bottom">
-            <p class="bv__versao">CO-TI {{ rotuloVersao }}</p>
+            <p class="bv__versao">CTI {{ rotuloVersao }}</p>
           </el-tooltip>
         </div>
         <div class="bv__acoes">

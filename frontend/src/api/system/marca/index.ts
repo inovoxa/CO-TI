@@ -1,6 +1,6 @@
 import request from '@/config/axios'
 
-/** Nome, logo, foto e texto do login da instância (Sistema > Identidade visual). Vazio = o padrão do CO-TI. */
+/** Nome, logo, foto e texto do login da instância (Sistema > Identidade visual). Vazio = o padrão do CTI. */
 export interface Marca {
   nome: string
   logo: string

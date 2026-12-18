@@ -387,7 +387,7 @@ public class UnidadeService {
         String contato = monitoramentoProperties.getGeocodificacaoContato();
         try {
             HttpRequest req = HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(10))
-                    .header("User-Agent", "CO-TI/1.0" + (contato == null || contato.isBlank() ? "" : " (" + contato + ")"))
+                    .header("User-Agent", "CTI/1.0" + (contato == null || contato.isBlank() ? "" : " (" + contato + ")"))
                     .header("Accept-Language", "pt-BR").GET().build();
             HttpResponse<String> r = http.send(req, HttpResponse.BodyHandlers.ofString());
             if (r.statusCode() != 200) {
@@ -405,7 +405,7 @@ public class UnidadeService {
 
     private Map<String, Object> get(String url) {
         try {
-            HttpRequest req = HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(8)).header("User-Agent", "CO-TI/1.0").GET().build();
+            HttpRequest req = HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(8)).header("User-Agent", "CTI/1.0").GET().build();
             HttpResponse<String> r = http.send(req, HttpResponse.BodyHandlers.ofString());
             if (r.statusCode() == 400 || r.statusCode() == 404) {
                 return null;

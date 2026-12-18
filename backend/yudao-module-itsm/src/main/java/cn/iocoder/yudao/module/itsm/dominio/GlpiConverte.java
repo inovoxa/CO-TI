@@ -8,7 +8,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Conversões de dados do GLPI 10/11 para o CO-TI. Sem banco e sem Spring, para ser testadas à parte.
+ * Conversões de dados do GLPI 10/11 para o CTI. Sem banco e sem Spring, para ser testadas à parte.
  *
  * <p>Os códigos de situação, papéis (solicitante/técnico/observador), estados de tarefa e de aprovação são os mesmos
  * nos dois sistemas; aqui ficam só as diferenças: o texto (o GLPI 10 grava o HTML com as entidades escapadas, o 11
@@ -58,7 +58,7 @@ public final class GlpiConverte {
      * Troca os endereços do GLPI pelos arquivos já copiados. Imagem de documento que não veio vira um aviso em texto
      * (senão ficaria quebrada apontando para um servidor que vai ser desligado); link sem arquivo perde o destino.
      *
-     * @param url documento → endereço no CO-TI, ou null se não foi copiado
+     * @param url documento → endereço no CTI, ou null se não foi copiado
      */
     public static String trocarDocumentos(String html, Function<Long, String> url) {
         if (html == null || !html.contains("document.send.php")) {
@@ -137,7 +137,7 @@ public final class GlpiConverte {
         return n.isEmpty() ? login : n;
     }
 
-    /** Login do GLPI como usuário do CO-TI (o yudao aceita letras, números, ponto, hífen e sublinhado; até 30). */
+    /** Login do GLPI como usuário do CTI (o yudao aceita letras, números, ponto, hífen e sublinhado; até 30). */
     public static String login(String glpi) {
         if (glpi == null) {
             return null;

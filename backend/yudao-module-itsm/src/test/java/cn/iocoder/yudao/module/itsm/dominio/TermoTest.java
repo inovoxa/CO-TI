@@ -56,7 +56,7 @@ class TermoTest {
     void carimboTemPessoaDataIpECodigo() {
         String c = Termo.carimbo("Maria Silva", "maria.silva", LocalDateTime.of(2026, 12, 4, 9, 5, 7), "10.0.15.23", "abc123");
         assertEquals("Assinado eletronicamente por Maria Silva (maria.silva) em 04/12/2026 09:05:07, a partir do IP 10.0.15.23, "
-                + "com o próprio login no CO-TI.\nCódigo de verificação (SHA-256 do documento): abc123", c);
+                + "com o próprio login no CTI.\nCódigo de verificação (SHA-256 do documento): abc123", c);
     }
 
     @Test

@@ -8,7 +8,7 @@
   <div class="tv" @mousemove="mostrarControles">
     <header class="tv__top">
       <div>
-        <h1>Centro de Operações de TI</h1>
+        <h1>Centro de Tecnologia da Informação</h1>
         <p>{{ store.unidade ? store.unidade.name : `${store.unidades.length} unidades` }} · {{ QUADROS[atual].titulo }}</p>
       </div>
       <div class="tv__status">

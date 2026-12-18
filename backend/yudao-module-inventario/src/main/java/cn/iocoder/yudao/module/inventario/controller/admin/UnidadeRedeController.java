@@ -23,7 +23,7 @@ import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils.getLoginUserId;
 
 /** Unidade pela faixa de IP (Inventário → Rede). */
-@Tag(name = "CO-TI - Inventário: unidade pela faixa de IP")
+@Tag(name = "CTI - Inventário: unidade pela faixa de IP")
 @RestController
 @RequestMapping("/inventario/unidade-rede")
 @Validated

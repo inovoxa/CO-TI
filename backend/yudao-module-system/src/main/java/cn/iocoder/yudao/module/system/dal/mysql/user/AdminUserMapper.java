@@ -54,7 +54,7 @@ public interface AdminUserMapper extends BaseMapperX<AdminUserDO> {
         return selectList(AdminUserDO::getDeptId, deptIds);
     }
 
-    /** CO-TI: usuários ativos cujo nome ou login contém o trecho (índice trigram), em ordem de nome. */
+    /** CTI: usuários ativos cujo nome ou login contém o trecho (índice trigram), em ordem de nome. */
     default List<AdminUserDO> selectListParaBusca(Integer status, String trecho, int limite) {
         String padrao = "%" + trecho.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
         return selectList(new LambdaQueryWrapperX<AdminUserDO>()

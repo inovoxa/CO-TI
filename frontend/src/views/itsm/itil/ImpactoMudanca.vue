@@ -161,7 +161,7 @@
         <el-table
           v-else
           :data="d.sistemas"
-          empty-text="Nenhum monitor do CO-TI aponta para esses equipamentos"
+          empty-text="Nenhum monitor do CTI aponta para esses equipamentos"
           max-height="420"
           size="small"
         >
@@ -251,7 +251,7 @@ const avisoJanela = computed((): { titulo: string; tipo: 'success' | 'info' | 'w
     return {
       tipo: 'info',
       titulo:
-        'Inclua os equipamentos em que a mudança mexe: o CO-TI mostra o que fica sem rede e, na janela prevista, segura os avisos.'
+        'Inclua os equipamentos em que a mudança mexe: o CTI mostra o que fica sem rede e, na janela prevista, segura os avisos.'
     }
   if (r.emJanela)
     return {

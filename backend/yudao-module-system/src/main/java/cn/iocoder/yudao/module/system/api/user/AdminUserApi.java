@@ -33,7 +33,7 @@ public interface AdminUserApi {
     AdminUserRespDTO getUserByMobile(String mobile);
 
     /**
-     * CO-TI: usuário pelo login (a conta do AD, sem domínio)
+     * CTI: usuário pelo login (a conta do AD, sem domínio)
      *
      * @param username login
      * @return o usuário ou null

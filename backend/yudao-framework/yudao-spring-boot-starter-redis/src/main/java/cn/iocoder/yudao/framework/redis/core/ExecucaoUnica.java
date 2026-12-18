@@ -9,7 +9,7 @@ import java.lang.management.ManagementFactory;
 import java.time.Duration;
 
 /**
- * CO-TI: com vários backends atrás do balanceador, cada tarefa agendada roda em uma instância só a cada vez. A
+ * CTI: com vários backends atrás do balanceador, cada tarefa agendada roda em uma instância só a cada vez. A
  * primeira instância que chega marca a vez no Redis (com validade) e roda; as outras veem a marca e pulam. A marca não
  * é apagada no fim, senão uma instância cujo relógio disparou segundos depois rodaria a mesma vez de novo.
  *

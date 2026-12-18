@@ -30,7 +30,7 @@ import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUti
 /**
  * Manutenções, canais de aviso e unidades (com endereço e mapa).
  */
-@Tag(name = "CO-TI - Monitoramento: manutenções, canais e unidades")
+@Tag(name = "CTI - Monitoramento: manutenções, canais e unidades")
 @RestController
 @RequestMapping("/monitoramento")
 @Validated

@@ -17,7 +17,7 @@ public final class Email {
     /** Linha posta no topo das notificações; na resposta, o que vem depois dela é o e-mail citado. */
     public static final String MARCA_RESPOSTA = "##- Responda acima desta linha -##";
 
-    // [CO-TI #123], [Chamado #123], [#123] — o número entre colchetes depois de "#"
+    // [CTI #123], [Chamado #123], [#123] — o número entre colchetes depois de "#"
     private static final Pattern NUMERO_ASSUNTO = Pattern.compile("\\[[^\\]#]{0,40}#\\s*(\\d{1,12})\\s*]");
     // Message-ID das notificações: <coti.chamado.123@dominio> e <coti.123.456.x@dominio>
     private static final Pattern NUMERO_REFERENCIA = Pattern.compile("<coti\\.(?:chamado\\.)?(\\d{1,12})[.@]");
@@ -92,7 +92,7 @@ public final class Email {
             return Optional.of("resposta automática");
         }
         if (cabecalhos.containsKey("x-co-ti-chamado")) {
-            return Optional.of("notificação do próprio CO-TI");
+            return Optional.of("notificação do próprio CTI");
         }
         if (cabecalhos.containsKey("list-id") || cabecalhos.containsKey("list-unsubscribe")) {
             return Optional.of("lista de e-mails");

@@ -12,7 +12,7 @@ spring:
   servlet:
     # 文件上传相关配置项
     multipart:
-      max-file-size: 50MB # CO-TI: o mesmo limite do nginx (client_max_body_size 50m); o History do Chrome passa de 26 MB
+      max-file-size: 50MB # CTI: o mesmo limite do nginx (client_max_body_size 50m); o History do Chrome passa de 26 MB
       max-request-size: 50MB
 
   # Jackson 配置项

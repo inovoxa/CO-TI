@@ -72,7 +72,7 @@
             class="w-full"
             filterable
             multiple
-            placeholder="usuários do CO-TI"
+            placeholder="usuários do CTI"
           />
         </el-form-item>
         <el-form-item label="Outros e-mails">
@@ -103,13 +103,13 @@
             placeholder="#noc-alertas:prefeitura.gov.br ou !id:servidor"
         /></el-form-item>
         <el-form-item label="Servidor"
-          ><el-input v-model="cfg.homeserver" placeholder="vazio = o do CO-TI"
+          ><el-input v-model="cfg.homeserver" placeholder="vazio = o do CTI"
         /></el-form-item>
         <el-form-item label="Token"
           ><el-input
             v-model="cfg.token"
             :placeholder="
-              cfg.tokenDefinido ? 'guardado (deixe vazio para manter)' : 'vazio = o do bot do CO-TI'
+              cfg.tokenDefinido ? 'guardado (deixe vazio para manter)' : 'vazio = o do bot do CTI'
             "
             show-password
         /></el-form-item>

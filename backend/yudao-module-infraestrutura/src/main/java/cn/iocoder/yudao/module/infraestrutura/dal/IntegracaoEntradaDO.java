@@ -9,7 +9,7 @@ import lombok.Data;
 
 import java.time.LocalDateTime;
 
-/** Um sistema externo que pode avisar o CO-TI, e o que fazer com o aviso. Os campos opcionais aceitam ser limpos na tela (ALWAYS). */
+/** Um sistema externo que pode avisar o CTI, e o que fazer com o aviso. Os campos opcionais aceitam ser limpos na tela (ALWAYS). */
 @TableName("integracao.entrada")
 @KeySequence("integracao.entrada_seq")
 @Data

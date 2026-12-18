@@ -75,7 +75,7 @@ export const baixarModeloTelefones = (): Promise<Blob> =>
 export const importarTelefones = (arquivo: File): Promise<ImportacaoTelefones> =>
   request.upload({ url: '/itsm/telefone/importar', data: { arquivo } })
 
-/** Pessoa para o campo Nome do contato (digitando @): usuário local, do AD já no CO-TI ou só no AD. */
+/** Pessoa para o campo Nome do contato (digitando @): usuário local, do AD já no CTI ou só no AD. */
 export interface PessoaContato {
   origem: 'local' | 'ad' | 'ad-externo'
   usuarioId?: number

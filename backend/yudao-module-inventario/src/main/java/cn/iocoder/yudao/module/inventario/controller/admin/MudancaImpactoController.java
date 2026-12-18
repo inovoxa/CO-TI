@@ -18,7 +18,7 @@ import java.io.IOException;
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils.getLoginUserId;
 
-@Tag(name = "CO-TI - Inventário: equipamentos afetados por uma mudança")
+@Tag(name = "CTI - Inventário: equipamentos afetados por uma mudança")
 @RestController
 @RequestMapping("/inventario/mudanca-impacto")
 @Validated

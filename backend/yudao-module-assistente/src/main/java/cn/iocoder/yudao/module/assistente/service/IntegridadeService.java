@@ -20,7 +20,7 @@ import java.util.*;
 import java.util.function.Supplier;
 
 /**
- * Checkup do CO-TI numa resposta só (ferramenta "integridade_coti" do Assistente e do MCP, e o GET /saude): a
+ * Checkup do CTI numa resposta só (ferramenta "integridade_coti" do Assistente e do MCP, e o GET /saude): a
  * plataforma (backup, espaço, rotinas, filas de e-mail e webhooks, migrações do banco) e o inventário (inconsistências,
  * patrimônio, cobertura de unidades, alertas, agentes sem contato). Cada parte só aparece para quem tem a permissão
  * dela, e uma parte que falha não derruba as outras.
@@ -189,7 +189,7 @@ public class IntegridadeService {
         d.put("achados", c);
         d.put("exemplos", r.getLista().stream().limit(15).map(x -> Map.of("login", x.getLogin(), "achados", x.getAchados())).toList());
         return new Item("ad", nivel, r.getAtivas() + " contas ativas no AD: " + c.get(HigieneAdService.DESATIVADO_NO_COTI)
-                + " de pessoas desativadas no CO-TI, " + c.get(HigieneAdService.SEM_USO) + " sem uso há 90 dias, "
+                + " de pessoas desativadas no CTI, " + c.get(HigieneAdService.SEM_USO) + " sem uso há 90 dias, "
                 + c.get(HigieneAdService.PRIVILEGIADA) + " privilegiadas, " + c.get(HigieneAdService.SENHA_NUNCA_EXPIRA)
                 + " com senha que nunca expira" + (velha ? " (varredura de mais de 2 dias)" : ""), d);
     }

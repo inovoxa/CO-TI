@@ -1,4 +1,4 @@
-# Centro de Operações de TI sobre o RuoYi-Vue-Pro (yudao)
+# Centro de Tecnologia da Informação sobre o RuoYi-Vue-Pro (yudao)
 
 Este pacote adiciona ao RuoYi-Vue-Pro um telão para a área de **tecnologia e inteligência** de um órgão público ou de uma grande empresa, com:
 

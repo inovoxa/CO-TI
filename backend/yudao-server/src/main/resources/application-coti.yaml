@@ -9,7 +9,7 @@ spring:
       - org.springframework.boot.autoconfigure.quartz.QuartzAutoConfiguration # 默认 local 环境，不开启 Quartz 的自动配置
       - org.springframework.ai.vectorstore.qdrant.autoconfigure.QdrantVectorStoreAutoConfiguration # 禁用 AI 模块的 Qdrant，手动创建
       - org.springframework.ai.vectorstore.milvus.autoconfigure.MilvusVectorStoreAutoConfiguration # 禁用 AI 模块的 Milvus，手动创建
-  # CO-TI: as rotinas @Scheduled (verificações, SLA, e-mail, WhatsApp, AD) rodam em paralelo; o padrão do Spring é 1 thread,
+  # CTI: as rotinas @Scheduled (verificações, SLA, e-mail, WhatsApp, AD) rodam em paralelo; o padrão do Spring é 1 thread,
   # e uma rotina demorada (ex.: sincronizar um AD grande) parava todas as outras
   task:
     scheduling:
@@ -22,7 +22,7 @@ spring:
       web-stat-filter:
         enabled: false
       stat-view-servlet:
-        enabled: false # CO-TI: painel /druid desligado (expunha SQL e sessões sem senha)
+        enabled: false # CTI: painel /druid desligado (expunha SQL e sessões sem senha)
         allow: # 设置白名单，不填则允许所有访问
         url-pattern: /druid/*
         login-username: # 控制台管理用户名和密码
@@ -49,8 +49,8 @@ spring:
         test-while-idle: true
         test-on-borrow: false
         test-on-return: false
-        pool-prepared-statements: false # CO-TI: o PSCache do Druid fecha statements do driver PostgreSQL ("Este comando foi fechado") # 是否开启 PreparedStatement 缓存
-        max-pool-prepared-statement-per-connection-size: 0 # CO-TI: >0 religa o PSCache no Druid
+        pool-prepared-statements: false # CTI: o PSCache do Druid fecha statements do driver PostgreSQL ("Este comando foi fechado") # 是否开启 PreparedStatement 缓存
+        max-pool-prepared-statement-per-connection-size: 0 # CTI: >0 religa o PSCache no Druid
       primary: master
       datasource:
         master:
@@ -148,7 +148,7 @@ management:
     web:
       base-path: /actuator # Actuator 提供的 API 接口的根目录。默认为 /actuator
       exposure:
-        include: health,info # CO-TI: só o necessário para o healthcheck do Docker
+        include: health,info # CTI: só o necessário para o healthcheck do Docker
 
 # Spring Boot Admin 配置项
 spring:
@@ -171,17 +171,17 @@ logging:
   file:
     name: ${CO_TI_LOG_DIR:${user.home}/logs}/${spring.application.name}.log # 日志文件名，全路径
   level:
-    # CO-TI: em INFO. O DEBUG dos mappers gravava cada consulta com os parâmetros (inclusive hashes de senha e dados
+    # CTI: em INFO. O DEBUG dos mappers gravava cada consulta com os parâmetros (inclusive hashes de senha e dados
     # pessoais) e enchia o disco. Para investigar um problema, suba com LOGGING_LEVEL_CN_IOCODER_YUDAO=debug.
     cn.iocoder.yudao: info
     org.springframework.context.support.PostProcessorRegistrationDelegate: ERROR # TODO 芋艿：先禁用，Spring Boot 3.X 存在部分错误的 WARN 提示
 
 debug: false
 
-# CO-TI: captcha do login com fundos próprios (ferramentas/captcha/gerar_fundos.py) e marca d'água do produto
+# CTI: captcha do login com fundos próprios (ferramentas/captcha/gerar_fundos.py) e marca d'água do produto
 aj:
   captcha:
-    water-mark: CO-TI
+    water-mark: CTI
 
 --- #################### 微信公众号、小程序相关配置 ####################
 wx:
@@ -218,8 +218,8 @@ yudao:
   captcha:
     enable: ${CO_TI_CAPTCHA:true}
   security:
-    mock-enable: false # CO-TI: nunca aceitar token de teste
-    password-encoder-length: ${CO_TI_BCRYPT_CUSTO:12} # CO-TI: o padrão do RuoYi (4) é fraco demais; hashes antigos continuam valendo
+    mock-enable: false # CTI: nunca aceitar token de teste
+    password-encoder-length: ${CO_TI_BCRYPT_CUSTO:12} # CTI: o padrão do RuoYi (4) é fraco demais; hashes antigos continuam valendo
   pay:
     order-notify-url: http://localhost/admin-api/pay/notify/order # 支付渠道的【支付】回调地址
     refund-notify-url: http://localhost/admin-api/pay/notify/refund # 支付渠道的【退款】回调地址
@@ -233,14 +233,14 @@ yudao:
     miniprogram-state: developer # 跳转小程序类型：开发版为 “developer”；体验版为 “trial”为；正式版为 “formal”
 
 justauth:
-  enabled: false # CO-TI: login social chinês desligado; o login é pelo AD
+  enabled: false # CTI: login social chinês desligado; o login é pelo AD
   type: {}
   cache:
     type: REDIS
     prefix: 'social_auth_state:' # 缓存前缀，目前只对 Redis 缓存生效，默认 JUSTAUTH::STATE::
     timeout: 24h # 超时时长，目前只对 Redis 缓存生效，默认 3 分钟
 
---- #################### CO-TI ####################
+--- #################### CTI ####################
 
 spring:
   flyway:
@@ -254,7 +254,7 @@ spring:
 
 yudao:
   tenant:
-    enable: false # CO-TI é single-tenant: uma instalação por empresa, filiais em system_dept/monitor_unit
+    enable: false # CTI é single-tenant: uma instalação por empresa, filiais em system_dept/monitor_unit
   websocket:
     sender-type: ${CO_TI_WS_SENDER:local} # use "redis" com mais de uma instância do backend
 
@@ -272,7 +272,7 @@ coti:
     # Ver senhas do cofre exige a verificação em duas etapas ativa na conta de quem vê
     exigir-mfa: ${CO_TI_COFRE_EXIGIR_MFA:true}
   atendimento:
-    # Endereço público do CO-TI: monta os links dos anexos mandados aos canais e o endereço dos webhooks de entrada
+    # Endereço público do CTI: monta os links dos anexos mandados aos canais e o endereço dos webhooks de entrada
     url-publica: ${CO_TI_URL_PUBLICA:}
     # APIs dos provedores (troque só para apontar a um simulador em teste)
     meta-graph-url: ${CO_TI_META_GRAPH_URL:https://graph.facebook.com/v23.0}
@@ -343,7 +343,7 @@ coti:
     limite-gb: ${CO_TI_LOGS_LIMITE_GB:50}   # acima disso os dias mais antigos saem antes do prazo, preservando 7; 0 = sem limite
     fila-maxima: ${CO_TI_LOGS_FILA:200000}
   infra:
-    disco-limite-gb: ${CO_TI_DISCO_LIMITE_GB:0}   # espaço reservado ao CO-TI, para a previsão e os avisos; 0 = o que o servidor informa
+    disco-limite-gb: ${CO_TI_DISCO_LIMITE_GB:0}   # espaço reservado ao CTI, para a previsão e os avisos; 0 = o que o servidor informa
   # Prazos padrão: a tela Infraestrutura > Visão geral vale sobre estes valores
   retencao:   # limpeza diária de registros técnicos antigos (LimpezaRegistrosJob); 0 = guardar para sempre
     log-operacoes-dias: ${CO_TI_RETENCAO_LOG_OPERACOES_DIAS:730}
@@ -363,7 +363,7 @@ coti:
     # verificação em duas etapas precisa recadastrar e as senhas do cofre não abrem mais.
     chave-mestra: ${CO_TI_CHAVE_MESTRA:}
     mfa:
-      emissor: ${CO_TI_MFA_EMISSOR:CO-TI}   # nome que aparece no aplicativo autenticador
+      emissor: ${CO_TI_MFA_EMISSOR:CTI}   # nome que aparece no aplicativo autenticador
     login-alternativo: false               # auto-cadastro, SMS e login social do RuoYi ficam desligados
   ad:
     habilitado: ${CO_TI_AD_HABILITADO:false}

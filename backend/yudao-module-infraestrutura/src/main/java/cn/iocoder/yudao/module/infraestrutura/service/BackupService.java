@@ -22,7 +22,7 @@ import java.util.List;
 import java.util.stream.Stream;
 
 /**
- * Saúde do próprio CO-TI: o backup (pela pasta que o container de backup grava, montada só para leitura no backend) e as
+ * Saúde do próprio CTI: o backup (pela pasta que o container de backup grava, montada só para leitura no backend) e as
  * rotinas agendadas com erro. Problema vira aviso no sino dos administradores, no máximo uma vez por dia por assunto.
  */
 @Slf4j
@@ -47,7 +47,7 @@ public class BackupService {
     /** Lê a pasta: ultimo.json (o último bom), ultimo-erro.json (a última falha), agenda.json e os arquivos guardados. */
     static InfraVOs.Backup ler(Path dir, LocalDateTime agora) {
         if (!Files.isDirectory(dir)) {
-            return new InfraVOs.Backup("sem_pasta", "A pasta de backups não está ligada ao CO-TI: não dá para conferir daqui."
+            return new InfraVOs.Backup("sem_pasta", "A pasta de backups não está ligada ao CTI: não dá para conferir daqui."
                     + " No docker-compose, o backend precisa de \"./backups:/backups:ro\".", null, null, null, null, null, 0, 0, null, null, null);
         }
         JsonNode ultimo = json(dir.resolve("ultimo.json"));
@@ -104,7 +104,7 @@ public class BackupService {
     public void conferir() {
         InfraVOs.Backup b = situacao();
         if ("falhou".equals(b.situacao()) || "atrasado".equals(b.situacao())) {
-            avisoInfra.avisar("backup-" + b.situacao(), "Backup do CO-TI: " + b.mensagem());
+            avisoInfra.avisar("backup-" + b.situacao(), "Backup do CTI: " + b.mensagem());
         }
         conferirRotinas();
     }
@@ -115,7 +115,7 @@ public class BackupService {
                 SELECT nome FROM infra_rotina WHERE status = 'erro' AND ultima_falha >= now() - interval '24 hours' ORDER BY nome
                 """, String.class);
         if (!comErro.isEmpty()) {
-            avisoInfra.avisar("rotinas-com-erro", comErro.size() + " rotina(s) agendada(s) do CO-TI com erro nas últimas 24 horas: "
+            avisoInfra.avisar("rotinas-com-erro", comErro.size() + " rotina(s) agendada(s) do CTI com erro nas últimas 24 horas: "
                     + String.join(", ", comErro.stream().limit(5).toList()) + (comErro.size() > 5 ? "…" : "")
                     + ". Veja o erro em Infraestrutura → Rotinas.");
         }

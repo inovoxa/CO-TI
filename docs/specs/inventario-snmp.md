@@ -1,7 +1,7 @@
 # Inventário por SNMP (F3c-2)
 
 Impressoras, switches, roteadores, nobreaks e outros equipamentos sem agente entram no CMDB por SNMP. Quem consulta é o
-próprio servidor do CO-TI, com a biblioteca SNMP4J 3.9 (Apache 2.0).
+próprio servidor do CTI, com a biblioteca SNMP4J 3.9 (Apache 2.0).
 
 ## Credenciais (Inventário → SNMP)
 

@@ -28,13 +28,13 @@ Problemas desse desenho:
 3. **Dados pessoais ficam na conversa** (CPF, nascimento, e-mail pessoal) e na memória do agente.
 4. **Três cópias do catálogo** (SQL, JSON dos formulários, MAPA do WF22) e o prompt repetindo os campos.
 
-## O que o CO-TI faz (F2e)
+## O que o CTI faz (F2e)
 
 O fluxo é **determinístico** e roda sobre o **catálogo de formulários** que já existe (F1c: os 25 formulários de
 `formularios_definicoes.json`). A mesma definição serve ao portal e ao WhatsApp. Validação, aprovação e operação
 no AD são exatamente as do portal (`FormularioService.enviar`).
 
-| n8n | CO-TI |
+| n8n | CTI |
 |---|---|
 | prompt com o menu e os campos | menu e perguntas gerados do catálogo (grupos e formulários ativos, na ordem) |
 | validação pelo modelo | `Formulario.validar` por resposta (regex, data, e-mail, opções), com a mensagem de erro e a mesma pergunta de novo |

@@ -17,7 +17,7 @@ import java.util.function.Supplier;
 /**
  * Estado dos indicadores de TI de cada unidade + feed de ocorrências do telão.
  *
- * <p>Só dados reais, vindos dos módulos do CO-TI:
+ * <p>Só dados reais, vindos dos módulos do CTI:
  * <ul>
  *   <li><b>Monitoramento</b>: link principal (estado, latência, disponibilidade 24 h) e serviços no ar;</li>
  *   <li><b>Service Desk</b>: chamados abertos e com SLA vencido.</li>

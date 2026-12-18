@@ -12,7 +12,7 @@ const elLocaleMap = {
   en: en
 }
 
-// CO-TI: só português do Brasil; um idioma antigo em cache (en, zh-CN) é ignorado
+// CTI: só português do Brasil; um idioma antigo em cache (en, zh-CN) é ignorado
 const IDIOMA_PADRAO: LocaleType = 'pt-BR'
 const idiomaSalvo = (): LocaleType => IDIOMA_PADRAO
 interface LocaleState {

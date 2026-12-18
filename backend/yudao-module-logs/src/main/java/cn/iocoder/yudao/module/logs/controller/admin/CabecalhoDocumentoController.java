@@ -16,7 +16,7 @@ import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
  * imprime o próprio termo de responsabilidade também precisa dele. Só a leitura; editar continua com o Administrador,
  * em Logs → Histórico do navegador → Cabeçalho dos relatórios.
  */
-@Tag(name = "CO-TI - Cabeçalho dos documentos")
+@Tag(name = "CTI - Cabeçalho dos documentos")
 @RestController
 @RequestMapping("/logs/cabecalho-documento")
 public class CabecalhoDocumentoController {

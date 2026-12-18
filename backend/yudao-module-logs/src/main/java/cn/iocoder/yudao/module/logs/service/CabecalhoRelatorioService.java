@@ -14,7 +14,7 @@ import static cn.iocoder.yudao.module.logs.enums.ErrorCodeConstants.HISTORICO_IN
 
 /**
  * Cabeçalho dos relatórios em PDF: nome do órgão, setor, endereço e logo. Uma linha só, porque cada órgão tem a própria
- * instalação do CO-TI.
+ * instalação do CTI.
  */
 @Service
 public class CabecalhoRelatorioService {

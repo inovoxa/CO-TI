@@ -17,7 +17,7 @@ import java.util.regex.Pattern;
  *   <li>host, porta, banco e usuário são validados e vão em propriedades separadas, nunca concatenados com texto
  *       livre na URL;</li>
  *   <li>{@code allowLoadLocalInfile}, {@code allowUrlInLocalInfile} e {@code autoDeserialize} desligados: um servidor
- *       malicioso não consegue ler arquivos do CO-TI nem fazer o driver desserializar objetos;</li>
+ *       malicioso não consegue ler arquivos do CTI nem fazer o driver desserializar objetos;</li>
  *   <li>datas zeradas do MySQL ({@code 0000-00-00}) viram vazio.</li>
  * </ul>
  */
@@ -48,7 +48,7 @@ public class GlpiFonte implements AutoCloseable {
         p.setProperty("connectTimeout", "10000");
         p.setProperty("socketTimeout", "600000");
         p.setProperty("sslMode", exigirTls ? "VERIFY_IDENTITY" : "PREFERRED");
-        // datas como o relógio do CO-TI as entende: a sessão do MySQL usa o mesmo deslocamento
+        // datas como o relógio do CTI as entende: a sessão do MySQL usa o mesmo deslocamento
         p.setProperty("preserveInstants", "false");
         conexao = DriverManager.getConnection("jdbc:mysql://" + host + ":" + porta + "/" + banco, p);
         conexao.setReadOnly(true);

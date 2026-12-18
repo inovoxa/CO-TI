@@ -1,7 +1,7 @@
 # Atendimento — horário, macros e automações
 
 Comportamento de referência: Chatwoot 4.19, parte MIT (`app/models/automation_rule.rb`, `macro.rb`, `working_hour.rb`).
-Nada é copiado; esta especificação descreve o que o CO-TI faz.
+Nada é copiado; esta especificação descreve o que o CTI faz.
 
 ## Horário de atendimento
 

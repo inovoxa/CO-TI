@@ -57,7 +57,7 @@
 
       <el-col :span="24" class="mt-3">
         <el-card shadow="hover">
-          <template #header>Como mandar os logs para o CO-TI</template>
+          <template #header>Como mandar os logs para o CTI</template>
           <el-tabs>
             <el-tab-pane label="FortiGate">
               <p>Na CLI do FortiGate (formato padrão, chave=valor), apontando para este servidor:</p>

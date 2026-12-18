@@ -31,7 +31,7 @@ Monitores de disponibilidade no lugar do Uptime Kuma. O Kuma 2.5.7 (MIT) é refe
 alterar, a guardada continua. A chave do cliente Docker fica cifrada do mesmo jeito em `monitor.docker_host`. Use usuários
 só de leitura nos bancos: a consulta roda com as permissões do usuário informado.
 
-**Docker:** o CO-TI não monta o `docker.sock`. Cada servidor é cadastrado com a URL da API (`https://servidor:2376` com o
+**Docker:** o CTI não monta o `docker.sock`. Cada servidor é cadastrado com a URL da API (`https://servidor:2376` com o
 `dockerd --tlsverify`, colando ca.pem, cert.pem e key.pem; ou `http://servidor:2375` só em rede isolada).
 
 **Consulta JSON:** aceita caminhos simples (`status`, `$.dados.servicos[0].estado`, `itens["nome com espaço"]`).
@@ -71,8 +71,8 @@ Com "abrir chamado quando cair":
 
 | Canal | Configuração | Envio |
 |---|---|---|
-| E-mail | pessoas do CO-TI e/ou endereços | fila de e-mail do Service Desk, modelos `monitor-caiu`, `monitor-voltou` e `monitor-certificado` (editáveis) |
-| Matrix | sala; servidor e token opcionais (padrão: os do bot do CO-TI) | `PUT /_matrix/client/v3/rooms/<sala>/send/m.room.message/<txn>` |
+| E-mail | pessoas do CTI e/ou endereços | fila de e-mail do Service Desk, modelos `monitor-caiu`, `monitor-voltou` e `monitor-certificado` (editáveis) |
+| Matrix | sala; servidor e token opcionais (padrão: os do bot do CTI) | `PUT /_matrix/client/v3/rooms/<sala>/send/m.room.message/<txn>` |
 | Telegram | token do bot e chat | `POST /bot<token>/sendMessage` |
 | Webhook | URL e segredo opcional | `POST` JSON `{evento, monitor, estado, msg, latenciaMs, duracaoForaS, chamadoId, momento, texto}`; com segredo, `X-COTI-Assinatura: sha256=<HMAC do corpo>` |
 
@@ -156,7 +156,7 @@ Sem internet, deixe as duas URLs vazias e marque o ponto no mapa (ou digite as c
 ## Uptime Kuma ao vivo
 
 Monitoramento → Monitores → "Uptime Kuma ao vivo" (permissão `monitoramento:monitor:update`). Serve para quem quer
-manter o Kuma verificando: o CO-TI só espelha o estado de cada monitor e cuida do telão, dos avisos, do chamado
+manter o Kuma verificando: o CTI só espelha o estado de cada monitor e cuida do telão, dos avisos, do chamado
 automático e do histórico.
 
 1. **Cadastro do Kuma:** nome, endereço (ex.: `https://kuma.orgao.gov.br`) e a chave de API criada no Kuma em
@@ -169,11 +169,11 @@ automático e do histórico.
 3. **Monitor do tipo "Uptime Kuma (ao vivo)":** também pode ser criado à mão, com o Kuma e o id do monitor lá (o
    número de `/dashboard/<id>`; no Kuma 1.x, que não informa o id, vale o nome).
 
-**Como o estado vem.** O CO-TI lê `GET /metrics` (Basic, só a chave como senha) e usa `monitor_status`,
+**Como o estado vem.** O CTI lê `GET /metrics` (Basic, só a chave como senha) e usa `monitor_status`,
 `monitor_response_time` e `monitor_cert_days_remaining`, conferidos em `server/prometheus.js` do Kuma 2.5.7. Uma
 leitura serve a todos os monitores do mesmo Kuma por 15 s, porque o Kuma limita a autenticação da API a 60 por minuto.
 
-| No Kuma | No CO-TI |
+| No Kuma | No CTI |
 |---|---|
 | 1 no ar | no ar, com o tempo de resposta |
 | 0 fora | fora do ar **na hora**: as tentativas já foram feitas no Kuma |
@@ -182,8 +182,8 @@ leitura serve a todos os monitores do mesmo Kuma por 15 s, porque o Kuma limita 
 | não aparece (pausado ou excluído lá) | pendente (ou continua fora, se já estava) |
 | Kuma sem resposta, chave recusada | pendente (ou continua fora, se já estava): não abre chamado de todos os monitores de uma vez |
 
-- As tentativas, o tempo limite e o "invertido" do CO-TI não valem para este tipo: o Kuma já faz isso. As janelas de
-  manutenção do CO-TI continuam valendo.
+- As tentativas, o tempo limite e o "invertido" do CTI não valem para este tipo: o Kuma já faz isso. As janelas de
+  manutenção do CTI continuam valendo.
 - Para saber quando o próprio Kuma cai, crie um monitor HTTP comum apontando para ele.
 - O aviso de certificado vem desligado nos monitores sincronizados (o Kuma já avisa); dá para ligar em cada um.
 - O Kuma não informa a mensagem de erro no `/metrics`: a mensagem mostra só o estado ("fora do ar no Kuma").
@@ -201,15 +201,15 @@ ser concedida).
 2. **Confirmar:** escolha os monitores, quantos dias de histórico (0, 1, 7 ou 30), se vêm os canais e as manutenções
    e, se quiser, uma unidade para todos. A análise vale 1 hora; o arquivo é apagado ao confirmar ou ao expirar.
 
-| No Kuma | No CO-TI |
+| No Kuma | No CTI |
 |---|---|
 | `http`, `keyword`, `json-query`, `port`, `ping`, `dns`, `push`, `manual` | o tipo equivalente; intervalo, tentativas, intervalo de nova tentativa, reaviso, tempo limite, invertido, ignorar TLS, redirecionamentos, códigos aceitos, método, corpo, cabeçalhos, aviso de certificado e ativo/pausado |
 | autenticação Basic | cabeçalho `Authorization` (aviso na análise) |
 | consulta JSONata que não é caminho simples | monitor pausado, com a expressão na descrição para revisar |
-| `push_token` | o mesmo token (os scripts continuam funcionando apontando para o CO-TI) |
+| `push_token` | o mesmo token (os scripts continuam funcionando apontando para o CTI) |
 | `group` | não vira monitor; o nome do grupo vai na descrição dos monitores dele |
 | outros tipos (docker, mqtt, bancos, gRPC, navegador real…) | não entram (listados na análise) |
-| notificação `telegram`, `matrix`, `webhook`, `smtp` | canal Telegram, Matrix, webhook ou e-mail (destinatários do SMTP; sai pelo servidor de e-mail do CO-TI); "padrão" e ligações com monitores |
+| notificação `telegram`, `matrix`, `webhook`, `smtp` | canal Telegram, Matrix, webhook ou e-mail (destinatários do SMTP; sai pelo servidor de e-mail do CTI); "padrão" e ligações com monitores |
 | outras notificações | não entram |
 | manutenção `manual`, `single`, `recurring-weekday` | manual, uma vez, toda semana (0 = domingo vira 7) |
 | outras estratégias (cron, por intervalo, dia do mês) | não entram |

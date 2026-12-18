@@ -14,7 +14,7 @@ public final class Previsao {
     }
 
     /**
-     * Com reserva definida, o total é a reserva e o usado é o que o CO-TI ocupa; o livre nunca passa do que o servidor informa,
+     * Com reserva definida, o total é a reserva e o usado é o que o CTI ocupa; o livre nunca passa do que o servidor informa,
      * porque o disco pode acabar antes da reserva. Sem reserva, vale o disco que o servidor informa.
      *
      * @param reservaBytes 0 = sem reserva

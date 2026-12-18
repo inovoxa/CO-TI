@@ -327,7 +327,7 @@ public class SnmpService {
     /** @param registrarSemResposta false = IP só da faixa extra: sem resposta, não entra na lista de consultados */
     /**
      * @param doKuma veio de um monitor SNMP do Kuma: é switch para quem o monitora, então as portas são lidas mesmo que a
-     *               descrição não diga (switch que se apresenta só como "Linux", de fabricante que o CO-TI não conhece)
+     *               descrição não diga (switch que se apresenta só como "Linux", de fabricante que o CTI não conhece)
      */
     private SnmpVOs.Resultado consultar(SnmpCliente cliente, String ip, List<SnmpCredencialDO> creds, boolean registrarSemResposta,
                                         boolean doKuma) {

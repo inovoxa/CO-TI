@@ -511,7 +511,7 @@ public class ConexaoAdSshService {
                 return "Nada atendeu em " + host + ":" + porta + ". O serviço sshd está rodando? O firewall do Windows libera a porta " + porta + "?";
             }
             if (c instanceof NoRouteToHostException) {
-                return "Sem rota até " + host + ". Confira a rede e o firewall entre o CO-TI e o servidor";
+                return "Sem rota até " + host + ". Confira a rede e o firewall entre o CTI e o servidor";
             }
             if (c instanceof SocketTimeoutException) {
                 return "O servidor " + host + ":" + porta + " não respondeu a tempo. Confira o firewall e se o endereço está certo";

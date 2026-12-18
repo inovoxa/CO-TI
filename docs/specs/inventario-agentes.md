@@ -1,6 +1,6 @@
 # Inventário: agentes OCS e GLPI Agent (F3a)
 
-O CO-TI recebe o inventário dos agentes que já estão instalados nas máquinas, sem trocar nada nelas. O destino
+O CTI recebe o inventário dos agentes que já estão instalados nas máquinas, sem trocar nada nelas. O destino
 é o CMDB (`cmdb.ativo`), o mesmo cadastro de ativos que o Service Desk usa.
 
 Referências: servidor OCS Inventory NG 2.12.6 (GPL-2.0-or-later; ver NOTICE) e formato JSON do GLPI Agent.

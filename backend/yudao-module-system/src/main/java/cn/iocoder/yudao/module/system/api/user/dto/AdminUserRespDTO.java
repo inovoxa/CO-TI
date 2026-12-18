@@ -22,7 +22,7 @@ public class AdminUserRespDTO {
      */
     private String nickname;
 
-    /** CO-TI: login de rede */
+    /** CTI: login de rede */
     private String username;
     /**
      * 帐号状态

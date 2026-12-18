@@ -91,7 +91,7 @@
     </el-row>
   </el-form>
   <AssistenteSenha v-if="assistente" v-model="assistenteAberto" />
-  <!-- CO-TI: segunda etapa (verificação em duas etapas) -->
+  <!-- CTI: segunda etapa (verificação em duas etapas) -->
   <el-form
     v-if="mfa.desafio"
     ref="formMfa"
@@ -162,7 +162,7 @@ const captchaType = ref('blockPuzzle') // blockPuzzle 滑块 clickWord 点击文
 
 const getShow = computed(() => unref(getLoginState) === LoginStateEnum.LOGIN && !mfa.desafio)
 
-// CO-TI: "Esqueci minha senha" abre o assistente (some se a caixa da tela de login estiver desativada)
+// CTI: "Esqueci minha senha" abre o assistente (some se a caixa da tela de login estiver desativada)
 const assistente = ref(false)
 const assistenteAberto = ref(false)
 const capsLock = ref(false)
@@ -170,7 +170,7 @@ const verCapsLock = (e: KeyboardEvent) => {
   capsLock.value = !!e.getModifierState?.('CapsLock')
 }
 
-// CO-TI: login em duas etapas
+// CTI: login em duas etapas
 const formMfa = ref()
 const campoCodigoMfa = ref()
 const mfa = reactive({ desafio: '', codigo: '', formulario: null as any })
@@ -189,7 +189,7 @@ const loginData = reactive({
     username: import.meta.env.VITE_APP_DEFAULT_LOGIN_USERNAME || '',
     password: import.meta.env.VITE_APP_DEFAULT_LOGIN_PASSWORD || '',
     captchaVerification: '',
-    rememberMe: false // CO-TI: computador compartilhado não guarda o usuário sem a pessoa pedir
+    rememberMe: false // CTI: computador compartilhado não guarda o usuário sem a pessoa pedir
   }
 })
 
@@ -266,7 +266,7 @@ const handleLogin = async (params: any) => {
   }
 }
 
-// CO-TI: segunda etapa
+// CTI: segunda etapa
 const enviarCodigoMfa = async () => {
   const valido = await formMfa.value?.validate().catch(() => false)
   if (!valido) {

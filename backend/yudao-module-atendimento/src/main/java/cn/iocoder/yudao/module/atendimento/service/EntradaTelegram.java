@@ -120,7 +120,7 @@ public class EntradaTelegram {
             dados.put("respondeA", chatId + ":" + r.get("message_id"));
         }
         if (conteudo.isEmpty() && anexos.isEmpty()) {
-            conteudo.append("[mensagem de um tipo que o CO-TI ainda não mostra]");
+            conteudo.append("[mensagem de um tipo que o CTI ainda não mostra]");
         }
         LocalDateTime quando = m.get("date") instanceof Number n ? LocalDateTime.ofInstant(Instant.ofEpochSecond(n.longValue()), ZoneId.systemDefault()) : null;
         conversaService.receber(caixa, new ConversaService.Recebida(chatId,

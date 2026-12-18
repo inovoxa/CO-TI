@@ -32,7 +32,7 @@ public interface AdminAuthService {
     AuthLoginRespVO login(@Valid AuthLoginReqVO reqVO);
 
     /**
-     * CO-TI: segunda etapa do login, para quem tem segundo fator ativo
+     * CTI: segunda etapa do login, para quem tem segundo fator ativo
      */
     AuthLoginRespVO loginSegundoFator(@Valid cn.iocoder.yudao.module.system.controller.admin.auth.vo.AuthMfaLoginReqVO reqVO);
 

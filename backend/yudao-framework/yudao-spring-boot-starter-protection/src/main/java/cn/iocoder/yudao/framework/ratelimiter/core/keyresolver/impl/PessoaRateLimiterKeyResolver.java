@@ -6,7 +6,7 @@ import cn.iocoder.yudao.framework.web.core.util.WebFrameworkUtils;
 import org.aspectj.lang.JoinPoint;
 
 /**
- * CO-TI: limite por pessoa e por operação. O {@link UserRateLimiterKeyResolver} inclui os argumentos na chave, então cada
+ * CTI: limite por pessoa e por operação. O {@link UserRateLimiterKeyResolver} inclui os argumentos na chave, então cada
  * texto diferente tem um limite próprio e o limite nunca é atingido.
  */
 public class PessoaRateLimiterKeyResolver implements RateLimiterKeyResolver {

@@ -17,7 +17,7 @@ import static cn.iocoder.yudao.module.inventario.enums.ErrorCodeConstants.ACESSO
 
 /**
  * Acesso remoto a partir do inventário: o botão da ficha copia o IP da máquina para o técnico colar no programa de acesso
- * remoto (o Aspia não abre por link). O CO-TI não conecta nada sozinho: registra quem pediu acesso a qual máquina.
+ * remoto (o Aspia não abre por link). O CTI não conecta nada sozinho: registra quem pediu acesso a qual máquina.
  */
 @Service
 public class AcessoRemotoService {

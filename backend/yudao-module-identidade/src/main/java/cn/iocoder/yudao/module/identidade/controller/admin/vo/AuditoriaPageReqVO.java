@@ -10,7 +10,7 @@ import java.time.LocalDateTime;
 
 import static cn.iocoder.yudao.framework.common.util.date.DateUtils.FORMAT_YEAR_MONTH_DAY_HOUR_MINUTE_SECOND;
 
-@Schema(description = "CO-TI - filtro da trilha de auditoria")
+@Schema(description = "CTI - filtro da trilha de auditoria")
 @Data
 @EqualsAndHashCode(callSuper = true)
 public class AuditoriaPageReqVO extends PageParam {

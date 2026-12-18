@@ -196,7 +196,7 @@ public class EntradaWhatsapp {
                 dados.put("pedido", corpo);
             }
             case "system" -> conteudo = texto(corpo.get("body"));
-            default -> conteudo = "[mensagem de um tipo que o CO-TI ainda não mostra: " + tipo + "]";
+            default -> conteudo = "[mensagem de um tipo que o CTI ainda não mostra: " + tipo + "]";
         }
         if (m.get("context") instanceof Map<?, ?> ctx && ctx.get("id") != null) {
             dados.put("respondeA", ctx.get("id").toString());

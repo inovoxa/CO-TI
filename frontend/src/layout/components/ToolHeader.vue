@@ -38,7 +38,7 @@ const size = computed(() => appStore.getSize)
 // 布局
 const layout = computed(() => appStore.getLayout)
 
-// CO-TI: no lugar do seletor de idioma (o portal é só em português), o assistente de IA em janela flutuante
+// CTI: no lugar do seletor de idioma (o portal é só em português), o assistente de IA em janela flutuante
 const assistente = computed(() => checkPermi(['assistente:usar']))
 const chat = computed(() => checkPermi(['chat:usar']))
 // atalho para a tela de Usuários, no lugar da busca de telas

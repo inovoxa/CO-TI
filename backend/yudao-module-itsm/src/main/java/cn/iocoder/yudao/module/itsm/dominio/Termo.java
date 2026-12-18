@@ -69,7 +69,7 @@ public final class Termo {
     public static String carimbo(String pessoa, String login, LocalDateTime quando, String ip, String hash) {
         return "Assinado eletronicamente por " + limpo(pessoa) + (vazio(login) ? "" : " (" + limpo(login) + ")") + " em "
                 + quando.format(DATA_HORA_SEGUNDOS) + (vazio(ip) ? "" : ", a partir do IP " + ip)
-                + ", com o próprio login no CO-TI.\nCódigo de verificação (SHA-256 do documento): " + hash;
+                + ", com o próprio login no CTI.\nCódigo de verificação (SHA-256 do documento): " + hash;
     }
 
     public static String hash(String documento) {

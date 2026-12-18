@@ -19,7 +19,7 @@ import java.util.List;
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils.getLoginUserId;
 
-@Tag(name = "CO-TI - Logs: navegação na internet (FortiGate)")
+@Tag(name = "CTI - Logs: navegação na internet (FortiGate)")
 @RestController
 @RequestMapping("/logs/navegacao")
 @Validated

@@ -39,7 +39,7 @@ import static cn.iocoder.yudao.module.itsm.enums.ErrorCodeConstants.TERMO_INVALI
 
 /**
  * Termo de responsabilidade digital. Nasce na retirada de um item do estoque (controle por unidade) para um usuário do
- * CO-TI; a pessoa lê e assina em "Meus termos" com o próprio login. Fica guardado o texto exato, o SHA-256 dele, a data,
+ * CTI; a pessoa lê e assina em "Meus termos" com o próprio login. Fica guardado o texto exato, o SHA-256 dele, a data,
  * o IP e o navegador. Na devolução, manutenção ou baixa o termo é encerrado: o assinado continua no histórico, o
  * pendente é cancelado.
  */
@@ -77,7 +77,7 @@ public class TermoService {
 
     // ------------------------------------------------------------------ ciclo de vida (chamado pelo estoque)
 
-    /** Retirada de um item por unidade para um usuário do CO-TI: cria o termo pendente e avisa a pessoa depois do commit. */
+    /** Retirada de um item por unidade para um usuário do CTI: cria o termo pendente e avisa a pessoa depois do commit. */
     public void aoRetirar(EstoqueMovimentoDO mov, EstoqueItemDO item, String tipoItem) {
         if (mov.getPessoaId() == null) {
             return; // nome digitado, sem cadastro: segue o termo em papel

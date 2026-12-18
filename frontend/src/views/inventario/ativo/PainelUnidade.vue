@@ -279,7 +279,7 @@ const testarRelatorio = async () => {
     if (n) message.success('Relatório na fila de e-mail: chega em instantes')
     else
       message.warning(
-        'Nada enviado: confira se o e-mail do CO-TI está configurado e ligado e se você tem e-mail cadastrado.'
+        'Nada enviado: confira se o e-mail do CTI está configurado e ligado e se você tem e-mail cadastrado.'
       )
   } finally {
     testando.value = false

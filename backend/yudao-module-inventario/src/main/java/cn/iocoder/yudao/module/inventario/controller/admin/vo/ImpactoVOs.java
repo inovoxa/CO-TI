@@ -23,7 +23,7 @@ public class ImpactoVOs {
         private List<Unidade> unidades = new ArrayList<>();
         /** Monitores cujo alvo é o próprio ativo ou um afetado */
         private List<Sistema> sistemas = new ArrayList<>();
-        /** Quem acompanha o próprio equipamento fora do CO-TI (monitor SNMP do Kuma pelo IP dele) */
+        /** Quem acompanha o próprio equipamento fora do CTI (monitor SNMP do Kuma pelo IP dele) */
         private List<Monitorado> monitoradoPor = new ArrayList<>();
         /** Nenhuma ligação calculada em toda a instalação: o SNMP ainda não leu nenhum switch */
         private Boolean semDados;

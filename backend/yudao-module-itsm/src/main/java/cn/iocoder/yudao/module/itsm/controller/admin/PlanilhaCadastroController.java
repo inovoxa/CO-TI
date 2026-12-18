@@ -32,7 +32,7 @@ import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUti
  * Exportar e importar (com prévia) os cadastros do Service Desk. Além da permissão de cada cadastro, a API só aceita o
  * perfil Administrador nesses caminhos (PlanilhasSoAdministrador).
  */
-@Tag(name = "CO-TI - Planilhas dos cadastros do Service Desk")
+@Tag(name = "CTI - Planilhas dos cadastros do Service Desk")
 @RestController
 @RequestMapping("/itsm")
 @Validated

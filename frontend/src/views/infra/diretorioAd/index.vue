@@ -16,7 +16,7 @@
       </div>
       <el-alert v-if="tela.dados.habilitado && tela.erroConexao" :closable="false" :title="tela.erroConexao" class="mt-12px" show-icon type="error" />
       <p class="ajuda mt-12px">
-        Quem está no AD entra no CO-TI com o mesmo usuário e senha da rede (ex.: <code>joao</code>, <code>PMA\joao</code> ou
+        Quem está no AD entra no CTI com o mesmo usuário e senha da rede (ex.: <code>joao</code>, <code>PMA\joao</code> ou
         <code>joao@pma.local</code>). A conta é criada no primeiro acesso. O <b>admin</b> local continua entrando mesmo com o AD
         fora do ar.
       </p>
@@ -25,7 +25,7 @@
     <el-form v-if="form" ref="formRef" :disabled="!podeAlterar" :model="form" label-position="top">
       <ContentWrap title="Servidor">
         <el-form-item>
-          <el-switch v-model="form.habilitado" active-text="Permitir que usuários do AD entrem no CO-TI" />
+          <el-switch v-model="form.habilitado" active-text="Permitir que usuários do AD entrem no CTI" />
         </el-form-item>
         <el-row :gutter="16">
           <el-col :md="12" :xs="24">
@@ -61,7 +61,7 @@
           title="Sem criptografia, a senha de quem entra passa aberta pela rede até o DC"
           type="error"
         >
-          Use só se o DC não tem certificado e o caminho entre o CO-TI e o DC é todo na rede interna, como no GLPI sem SSL. Quando o
+          Use só se o DC não tem certificado e o caminho entre o CTI e o DC é todo na rede interna, como no GLPI sem SSL. Quando o
           DC ganhar certificado, troque para LDAPS ou StartTLS.
         </el-alert>
         <el-form-item v-if="form.seguranca !== 'nenhuma'" class="mt-12px" label="Certificado da CA do AD">
@@ -118,7 +118,7 @@
           <el-input
             v-model="form.filtro"
             :rows="2"
-            placeholder="(memberOf=CN=GG-CO-TI,OU=Grupos,DC=pma,DC=local)"
+            placeholder="(memberOf=CN=GG-CTI,OU=Grupos,DC=pma,DC=local)"
             type="textarea"
           />
           <div class="ajuda">
@@ -169,7 +169,7 @@
           <el-input v-model="form.ouRaiz" placeholder="vazio = o BaseDN" />
         </el-form-item>
 
-        <el-form-item class="mt-12px" label="Grupos do AD que dão perfil no CO-TI">
+        <el-form-item class="mt-12px" label="Grupos do AD que dão perfil no CTI">
           <div class="grupos">
             <div v-for="(g, i) in grupos" :key="i" class="grupo">
               <el-input v-model="g.grupo" placeholder="GG-TI-NOC ou o DN completo do grupo" />
@@ -192,7 +192,7 @@
 
       <ContentWrap title="Sincronização">
         <el-form-item>
-          <el-switch v-model="form.desativarAusentes" active-text="Desativar no CO-TI quem for desativado ou excluído do AD" />
+          <el-switch v-model="form.desativarAusentes" active-text="Desativar no CTI quem for desativado ou excluído do AD" />
         </el-form-item>
         <p class="ajuda">
           Roda a cada 30 minutos e reativa quem voltar. Se mais de 20% das contas sumirem de uma vez, ninguém é desativado, porque

@@ -132,7 +132,7 @@ public class CapacidadeService {
         Previsao.Disco d = disco();
         int nivel = Previsao.nivelDeAviso(d.percentual());
         if (nivel > 0) {
-            avisoInfra.avisar("disco-" + nivel, "O espaço do CO-TI está em " + d.percentual() + "%. Restam "
+            avisoInfra.avisar("disco-" + nivel, "O espaço do CTI está em " + d.percentual() + "%. Restam "
                     + d.livreBytes() / GB + " GB. Veja o que mais cresce em Infraestrutura > Visão geral.");
         }
     }

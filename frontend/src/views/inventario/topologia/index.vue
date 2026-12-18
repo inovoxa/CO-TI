@@ -1,5 +1,5 @@
 <!-- Topologia da unidade: a árvore de equipamentos pelo mapa de impacto (portas dos switches lidas pelo SNMP), com o
-     estado dos monitores do CO-TI e do Kuma. Grupos (computadores, telefones, desconhecidos) abrem com um clique;
+     estado dos monitores do CTI e do Kuma. Grupos (computadores, telefones, desconhecidos) abrem com um clique;
      um equipamento abre a ficha. A tabela embaixo tem os mesmos dados. -->
 <template>
   <ContentWrap>
@@ -305,7 +305,7 @@ const passos = computed(() => {
       ok: d.responderam > 0,
       texto: d.responderam
         ? `${d.responderam} responderam ao SNMP`
-        : 'Nenhum respondeu ao SNMP: confira a comunidade e se o servidor do CO-TI alcança os switches na porta 161/UDP'
+        : 'Nenhum respondeu ao SNMP: confira a comunidade e se o servidor do CTI alcança os switches na porta 161/UDP'
     },
     {
       ok: d.comPortas > 0,

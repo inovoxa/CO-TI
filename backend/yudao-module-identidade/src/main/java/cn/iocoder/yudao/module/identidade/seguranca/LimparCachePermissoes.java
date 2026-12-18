@@ -13,7 +13,7 @@ import java.util.List;
 /**
  * Limpa os caches de permissão do yudao (Redis) quando o servidor sobe.
  *
- * <p>As migrations do CO-TI dão menus a perfis direto no banco (system_role_menu). O yudao guarda no Redis quais
+ * <p>As migrations do CTI dão menus a perfis direto no banco (system_role_menu). O yudao guarda no Redis quais
  * perfis têm cada menu, e o Redis sobrevive à atualização: sem esta limpeza, um perfil que ganhou um menu já
  * existente (ex.: "Abrir chamado" para o Atendente) continuaria sem a permissão até o cache expirar. Os caches se
  * refazem sozinhos na primeira consulta.

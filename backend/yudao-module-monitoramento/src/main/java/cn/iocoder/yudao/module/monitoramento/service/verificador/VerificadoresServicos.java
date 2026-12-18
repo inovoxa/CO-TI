@@ -160,7 +160,7 @@ public class VerificadoresServicos {
             return "sem conexão com o banco: " + (e.getCause() != null ? Verificadores.erroRede(e.getCause()) : msg);
         }
         if (msg.contains("No suitable driver")) {
-            return "driver do banco não está instalado no CO-TI";
+            return "driver do banco não está instalado no CTI";
         }
         return msg.length() > 300 ? msg.substring(0, 300) + "…" : msg;
     }
@@ -362,7 +362,7 @@ public class VerificadoresServicos {
                 default -> Resultado.falha(ms(t0), "resposta RADIUS inesperada (código " + (buf[0] & 0xff) + ")");
             };
         } catch (SocketTimeoutException e) {
-            return Resultado.falha("sem resposta do RADIUS em " + m.getTempoLimiteS() + " s (confira o IP do CO-TI como cliente no servidor)");
+            return Resultado.falha("sem resposta do RADIUS em " + m.getTempoLimiteS() + " s (confira o IP do CTI como cliente no servidor)");
         } catch (IOException e) {
             return Resultado.falha(ms(t0), Verificadores.erroRede(e));
         }
@@ -383,7 +383,7 @@ public class VerificadoresServicos {
             if (codigo != 0) {
                 return Resultado.falha(ms(t0), switch (codigo) {
                     case 4, 5 -> "usuário ou senha recusados pelo MQTT";
-                    case 1 -> "versão do MQTT recusada (o CO-TI usa 3.1.1)";
+                    case 1 -> "versão do MQTT recusada (o CTI usa 3.1.1)";
                     default -> "conexão MQTT recusada (código " + codigo + ")";
                 });
             }

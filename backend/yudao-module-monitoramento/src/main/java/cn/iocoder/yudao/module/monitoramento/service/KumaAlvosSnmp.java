@@ -16,8 +16,8 @@ import java.util.regex.Pattern;
 
 /**
  * Switches que o Uptime Kuma acompanha por SNMP viram alvos da varredura do inventário: o Kuma só lê um valor (está no
- * ar?), o CO-TI lê a tabela de MACs e o LLDP de cada um para o mapa de impacto. Vale para todos os Kuma cadastrados em
- * Monitores → "Uptime Kuma ao vivo", mesmo sem acompanhar os monitores no CO-TI.
+ * ar?), o CTI lê a tabela de MACs e o LLDP de cada um para o mapa de impacto. Vale para todos os Kuma cadastrados em
+ * Monitores → "Uptime Kuma ao vivo", mesmo sem acompanhar os monitores no CTI.
  */
 @Component
 @Slf4j

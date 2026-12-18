@@ -121,7 +121,7 @@ export default {
   },
   login: {
     welcome: 'Bem-vindo',
-    message: 'Centro de Operações de TI',
+    message: 'Centro de Tecnologia da Informação',
     tenantname: 'Empresa',
     username: 'Usuário',
     password: 'Senha',
@@ -381,7 +381,7 @@ export default {
       signUpFormTitle: 'Cadastrar',
       forgetFormTitle: 'Redefinir senha',
 
-      signInTitle: 'Centro de Operações de TI',
+      signInTitle: 'Centro de Tecnologia da Informação',
       signInDesc: 'Entre com a sua conta da rede',
       policy: 'Li e aceito a política de privacidade',
       scanSign: 'leia o código para entrar',
@@ -462,7 +462,7 @@ export default {
     btn_zoom_out: 'Afastar',
     preview: 'Prévia'
   },
-  // ========== CO-TI ==========
+  // ========== CTI ==========
   coti: {
     carregandoSistema: 'Carregando o sistema...',
     mfa: {

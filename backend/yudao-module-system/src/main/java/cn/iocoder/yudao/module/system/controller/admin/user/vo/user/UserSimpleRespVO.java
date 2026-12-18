@@ -17,7 +17,7 @@ public class UserSimpleRespVO {
     @Schema(description = "用户昵称", requiredMode = Schema.RequiredMode.REQUIRED, example = "芋道")
     private String nickname;
 
-    @Schema(description = "CO-TI: login de rede (perguntas \"usuário de rede\" do catálogo)", example = "joao.silva")
+    @Schema(description = "CTI: login de rede (perguntas \"usuário de rede\" do catálogo)", example = "joao.silva")
     private String username;
 
     @Schema(description = "头像")

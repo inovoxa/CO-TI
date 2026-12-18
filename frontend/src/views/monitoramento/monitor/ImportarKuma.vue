@@ -45,7 +45,7 @@
               </template>
             </el-table-column>
             <el-table-column label="No Kuma" prop="tipoKuma" width="100" />
-            <el-table-column label="No CO-TI" width="130">
+            <el-table-column label="No CTI" width="130">
               <template #default="{ row }">
                 <span v-if="row.tipo">{{ rotuloTipo(row.tipo) }}</span>
                 <el-tag v-else disable-transitions size="small" type="info">não entra</el-tag>
@@ -65,7 +65,7 @@
           <el-table :data="analise.canais" max-height="380" size="small">
             <el-table-column label="Canal" min-width="180" prop="nome" />
             <el-table-column label="No Kuma" prop="tipoKuma" width="120" />
-            <el-table-column label="No CO-TI" width="120">
+            <el-table-column label="No CTI" width="120">
               <template #default="{ row }">{{ row.tipo || 'não entra' }}</template>
             </el-table-column>
             <el-table-column label="Atenção" min-width="240" prop="aviso" />
@@ -75,7 +75,7 @@
           <el-table :data="analise.manutencoes" max-height="380" size="small">
             <el-table-column label="Manutenção" min-width="180" prop="nome" />
             <el-table-column label="No Kuma" prop="tipoKuma" width="150" />
-            <el-table-column label="No CO-TI" width="110">
+            <el-table-column label="No CTI" width="110">
               <template #default="{ row }">{{ row.tipo || 'não entra' }}</template>
             </el-table-column>
             <el-table-column label="Atenção" min-width="220" prop="aviso" />

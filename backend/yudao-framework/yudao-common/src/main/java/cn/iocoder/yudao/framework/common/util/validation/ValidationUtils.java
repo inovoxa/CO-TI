@@ -18,7 +18,7 @@ import java.util.regex.Pattern;
  */
 public class ValidationUtils {
 
-    // CO-TI: telefone internacional (+55 16 99999-9999, (16) 3333-4444); o RuoYi só aceitava celular chinês
+    // CTI: telefone internacional (+55 16 99999-9999, (16) 3333-4444); o RuoYi só aceitava celular chinês
     private static final Pattern PATTERN_MOBILE = Pattern.compile("^\\+?[0-9][0-9 ()-]{6,22}[0-9]$");
 
     private static final Pattern PATTERN_URL = Pattern.compile("^(https?|ftp|file)://[-a-zA-Z0-9+&@#/%?=~_|!:,.;]*[-a-zA-Z0-9+&@#/%=~_|]");

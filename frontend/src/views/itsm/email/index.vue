@@ -216,37 +216,65 @@
   </ContentWrap>
 
   <!-- modelo -->
-  <Dialog v-model="ev.visivel" :title="ev.form?.nome" width="860px">
-    <el-form v-if="ev.form" label-width="110px">
-      <el-form-item v-if="ev.form.destinatariosFixos" label="Para">
-        {{ ev.form.destinatariosFixos }}
-      </el-form-item>
-      <el-form-item v-else label="Para">
-        <el-checkbox v-model="ev.form.paraSolicitante">Solicitantes</el-checkbox>
-        <el-checkbox v-model="ev.form.paraObservador">Observadores</el-checkbox>
-        <el-checkbox v-model="ev.form.paraTecnico">Técnicos e equipes</el-checkbox>
-        <el-checkbox v-model="ev.form.paraAprovador">Aprovadores pendentes</el-checkbox>
-      </el-form-item>
-      <el-form-item label="Assunto"
-        ><el-input v-model="ev.form.assunto" maxlength="255"
-      /></el-form-item>
-      <el-form-item label="Texto (HTML)">
-        <el-input v-model="ev.form.corpo" :rows="10" class="font-mono" type="textarea" />
-        <div v-if="ev.form.variaveis" class="dica">
-          Variáveis: <code>{{ ev.form.variaveis }}</code> — escapadas.
+  <Dialog v-model="ev.visivel" :title="ev.form?.nome" width="1180px">
+    <div v-if="ev.form" class="modelo">
+      <el-form label-position="top" class="modelo-form">
+        <el-form-item v-if="ev.form.destinatariosFixos" label="Para">
+          {{ ev.form.destinatariosFixos }}
+        </el-form-item>
+        <el-form-item v-else label="Para">
+          <el-checkbox v-model="ev.form.paraSolicitante">Solicitantes</el-checkbox>
+          <el-checkbox v-model="ev.form.paraObservador">Observadores</el-checkbox>
+          <el-checkbox v-model="ev.form.paraTecnico">Técnicos e equipes</el-checkbox>
+          <el-checkbox v-model="ev.form.paraAprovador">Aprovadores pendentes</el-checkbox>
+        </el-form-item>
+        <el-form-item label="Assunto"
+          ><el-input v-model="ev.form.assunto" maxlength="255" @input="atualizarPrevia"
+        /></el-form-item>
+        <el-form-item label="Texto (HTML)">
+          <el-input
+            v-model="ev.form.corpo"
+            :rows="14"
+            class="font-mono"
+            type="textarea"
+            @input="atualizarPrevia"
+          />
+          <div class="dica">
+            Formatação pronta: <code>&lt;h2&gt;</code> título,
+            <code>&lt;a class="botao" href="…"&gt;</code> botão,
+            <code>&lt;table class="dados"&gt;</code> tabela de informações (rótulo e valor),
+            <code>&lt;blockquote&gt;</code> texto citado e
+            <code>&lt;p class="aviso"&gt;</code> destaque amarelo.
+          </div>
+          <div v-if="ev.form.variaveis" class="dica">
+            Variáveis: <code>{{ ev.form.variaveis }}</code> — escapadas.
+          </div>
+          <div v-else class="dica">
+            Variáveis:
+            <code v-pre
+              >{{ chamado.id }} {{ chamado.titulo }} {{ chamado.status }} {{ chamado.prioridade }}
+              {{ chamado.categoria }} {{ chamado.solicitante }} {{ chamado.prazo }}
+              {{ chamado.link }} {{ autor }} {{ portal }}</code
+            >
+            — escapadas. <code v-pre>{{{conteudo}}} {{{chamado.descricao}}}</code> entram como HTML
+            (já saneado).
+          </div>
+        </el-form-item>
+      </el-form>
+      <div class="previa">
+        <div class="previa-topo">
+          <span>Prévia com dados de exemplo</span>
+          <Icon v-if="ev.carregando" class="is-loading" icon="ep:loading" />
         </div>
-        <div v-else class="dica">
-          Variáveis:
-          <code v-pre
-            >{{ chamado.id }} {{ chamado.titulo }} {{ chamado.status }} {{ chamado.prioridade }}
-            {{ chamado.categoria }} {{ chamado.solicitante }} {{ chamado.prazo }} {{ chamado.link }}
-            {{ autor }} {{ portal }}</code
-          >
-          — escapadas. <code v-pre>{{{conteudo}}} {{{chamado.descricao}}}</code> entram como HTML
-          (já saneado).
-        </div>
-      </el-form-item>
-    </el-form>
+        <div class="previa-assunto"><b>Assunto:</b> {{ ev.assuntoPrevia || '—' }}</div>
+        <iframe
+          class="previa-quadro"
+          :srcdoc="ev.htmlPrevia"
+          sandbox=""
+          title="Prévia do e-mail"
+        ></iframe>
+      </div>
+    </div>
     <template #footer>
       <el-button v-if="pode" type="primary" @click="salvarEvento(ev.form!, true)">Salvar</el-button>
       <el-button @click="ev.visivel = false">Fechar</el-button>
@@ -374,10 +402,42 @@ const testarEnvio = async () => {
     : message.error('Falhou: ' + r.erro)
 }
 
-const ev = reactive({ visivel: false, form: undefined as ItsmApi.EmailEvento | undefined })
+const ev = reactive({
+  visivel: false,
+  form: undefined as ItsmApi.EmailEvento | undefined,
+  htmlPrevia: '',
+  assuntoPrevia: '',
+  carregando: false
+})
+let atrasoPrevia: ReturnType<typeof setTimeout> | undefined
+/** Remonta a prévia meio segundo depois da última tecla. */
+const atualizarPrevia = () => {
+  clearTimeout(atrasoPrevia)
+  atrasoPrevia = setTimeout(async () => {
+    const f = ev.form
+    if (!f) return
+    ev.carregando = true
+    try {
+      const r = await ItsmApi.previaEmailEvento({
+        evento: f.evento,
+        assunto: f.assunto,
+        corpo: f.corpo
+      })
+      ev.htmlPrevia = r.html
+      ev.assuntoPrevia = r.assunto
+    } catch {
+      // modelo pela metade: mantém a última prévia
+    } finally {
+      ev.carregando = false
+    }
+  }, 500)
+}
 const editarEvento = (e: ItsmApi.EmailEvento) => {
   ev.form = { ...e }
+  ev.htmlPrevia = ''
+  ev.assuntoPrevia = ''
   ev.visivel = true
+  atualizarPrevia()
 }
 const salvarEvento = async (e: ItsmApi.EmailEvento, fechar = false) => {
   await ItsmApi.salvarEmailEvento(e)
@@ -462,6 +522,51 @@ onMounted(async () => {
 </script>
 
 <style scoped>
+.modelo {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  gap: 20px;
+}
+
+.previa {
+  display: flex;
+  min-height: 560px;
+  overflow: hidden;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 8px;
+  flex-direction: column;
+}
+
+.previa-topo {
+  display: flex;
+  padding: 8px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--el-text-color-secondary);
+  background: var(--el-fill-color-light);
+  justify-content: space-between;
+  align-items: center;
+}
+
+.previa-assunto {
+  padding: 8px 12px;
+  font-size: 13px;
+  border-bottom: 1px solid var(--el-border-color-lighter);
+}
+
+.previa-quadro {
+  width: 100%;
+  background: #f1f4f8;
+  border: 0;
+  flex: 1;
+}
+
+@media (width <= 1200px) {
+  .modelo {
+    grid-template-columns: 1fr;
+  }
+}
+
 .dica {
   margin-top: 4px;
   font-size: 12px;

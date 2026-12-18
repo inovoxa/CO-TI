@@ -1,6 +1,6 @@
 # Atribuição automática de conversas (com limite por atendente)
 
-Especificação própria do CO-TI. Escrita a partir do comportamento esperado de uma central de atendimento, sem
+Especificação própria do CTI. Escrita a partir do comportamento esperado de uma central de atendimento, sem
 copiar nem traduzir código da pasta `enterprise/` do Chatwoot (ver NOTICE e a decisão registrada no plano).
 
 ## Objetivo

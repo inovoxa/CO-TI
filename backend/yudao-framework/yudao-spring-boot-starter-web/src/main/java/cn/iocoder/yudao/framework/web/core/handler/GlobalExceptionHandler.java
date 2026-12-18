@@ -403,99 +403,99 @@ public class GlobalExceptionHandler {
         }
         // 1. 工作流
         if (message.contains("bpm_")) {
-            log.error("[Módulo yudao-module-bpm desativado no CO-TI: tabelas não importadas]");
+            log.error("[Módulo yudao-module-bpm desativado no CTI: tabelas não importadas]");
             return CommonResult.error(NOT_IMPLEMENTED.getCode(),
-                    "[Módulo yudao-module-bpm desativado no CO-TI: tabelas não importadas]");
+                    "[Módulo yudao-module-bpm desativado no CTI: tabelas não importadas]");
         }
         // 2. 支付平台
         if (message.contains("pay_")) {
-            log.error("[Módulo yudao-module-pay desativado no CO-TI: tabelas não importadas]");
+            log.error("[Módulo yudao-module-pay desativado no CTI: tabelas não importadas]");
             return CommonResult.error(NOT_IMPLEMENTED.getCode(),
-                    "[Módulo yudao-module-pay desativado no CO-TI: tabelas não importadas]");
+                    "[Módulo yudao-module-pay desativado no CTI: tabelas não importadas]");
         }
         // 3. 数据报表
         if (message.contains("report_")) {
-            log.error("[Módulo yudao-module-report desativado no CO-TI: tabelas não importadas]");
+            log.error("[Módulo yudao-module-report desativado no CTI: tabelas não importadas]");
             return CommonResult.error(NOT_IMPLEMENTED.getCode(),
-                    "[Módulo yudao-module-report desativado no CO-TI: tabelas não importadas]");
+                    "[Módulo yudao-module-report desativado no CTI: tabelas não importadas]");
         }
         // 4. 微信公众号
         if (message.contains("mp_")) {
-            log.error("[Módulo yudao-module-mp desativado no CO-TI: tabelas não importadas]");
+            log.error("[Módulo yudao-module-mp desativado no CTI: tabelas não importadas]");
             return CommonResult.error(NOT_IMPLEMENTED.getCode(),
-                    "[Módulo yudao-module-mp desativado no CO-TI: tabelas não importadas]");
+                    "[Módulo yudao-module-mp desativado no CTI: tabelas não importadas]");
         }
         // 5. 商城系统
         if (StrUtil.containsAny(message, "product_", "promotion_", "trade_")) {
-            log.error("[Módulo yudao-module-mall desativado no CO-TI: tabelas não importadas]");
+            log.error("[Módulo yudao-module-mall desativado no CTI: tabelas não importadas]");
             return CommonResult.error(NOT_IMPLEMENTED.getCode(),
-                    "[Módulo yudao-module-mall desativado no CO-TI: tabelas não importadas]");
+                    "[Módulo yudao-module-mall desativado no CTI: tabelas não importadas]");
         }
         // 6. ERP 系统
         if (message.contains("erp_")) {
-            log.error("[Módulo yudao-module-erp desativado no CO-TI: tabelas não importadas]");
+            log.error("[Módulo yudao-module-erp desativado no CTI: tabelas não importadas]");
             return CommonResult.error(NOT_IMPLEMENTED.getCode(),
-                    "[Módulo yudao-module-erp desativado no CO-TI: tabelas não importadas]");
+                    "[Módulo yudao-module-erp desativado no CTI: tabelas não importadas]");
         }
         // 7. WMS 仓库管理系统
         if (message.contains("wms_")) {
-            log.error("[Módulo yudao-module-wms desativado no CO-TI: tabelas não importadas]");
+            log.error("[Módulo yudao-module-wms desativado no CTI: tabelas não importadas]");
             return CommonResult.error(NOT_IMPLEMENTED.getCode(),
-                    "[Módulo yudao-module-wms desativado no CO-TI: tabelas não importadas]");
+                    "[Módulo yudao-module-wms desativado no CTI: tabelas não importadas]");
         }
         // 8. CRM 系统
         if (message.contains("crm_")) {
-            log.error("[Módulo yudao-module-crm desativado no CO-TI: tabelas não importadas]");
+            log.error("[Módulo yudao-module-crm desativado no CTI: tabelas não importadas]");
             return CommonResult.error(NOT_IMPLEMENTED.getCode(),
-                    "[Módulo yudao-module-crm desativado no CO-TI: tabelas não importadas]");
+                    "[Módulo yudao-module-crm desativado no CTI: tabelas não importadas]");
         }
         // 9. MES 系统
         if (message.contains("mes_")) {
-            log.error("[Módulo yudao-module-mes desativado no CO-TI: tabelas não importadas]");
+            log.error("[Módulo yudao-module-mes desativado no CTI: tabelas não importadas]");
             return CommonResult.error(NOT_IMPLEMENTED.getCode(),
-                    "[Módulo yudao-module-mes desativado no CO-TI: tabelas não importadas]");
+                    "[Módulo yudao-module-mes desativado no CTI: tabelas não importadas]");
         }
         // 10. HRM 人力资源管理系统
         if (message.contains("hrm_")) {
-            log.error("[Módulo yudao-module-hrm desativado no CO-TI: tabelas não importadas]");
+            log.error("[Módulo yudao-module-hrm desativado no CTI: tabelas não importadas]");
             return CommonResult.error(NOT_IMPLEMENTED.getCode(),
-                    "[Módulo yudao-module-hrm desativado no CO-TI: tabelas não importadas]");
+                    "[Módulo yudao-module-hrm desativado no CTI: tabelas não importadas]");
         }
         // 11. FMS 财务管理系统
         if (message.contains("fms_")) {
-            log.error("[Módulo yudao-module-fms desativado no CO-TI: tabelas não importadas]");
+            log.error("[Módulo yudao-module-fms desativado no CTI: tabelas não importadas]");
             return CommonResult.error(NOT_IMPLEMENTED.getCode(),
-                    "[Módulo yudao-module-fms desativado no CO-TI: tabelas não importadas]");
+                    "[Módulo yudao-module-fms desativado no CTI: tabelas não importadas]");
         }
         // 12. PMS 项目管理系统
         if (message.contains("pms_")) {
-            log.error("[Módulo yudao-module-pms desativado no CO-TI: tabelas não importadas]");
+            log.error("[Módulo yudao-module-pms desativado no CTI: tabelas não importadas]");
             return CommonResult.error(NOT_IMPLEMENTED.getCode(),
-                    "[Módulo yudao-module-pms desativado no CO-TI: tabelas não importadas]");
+                    "[Módulo yudao-module-pms desativado no CTI: tabelas não importadas]");
         }
         // 13. OA 协同办公
         if (message.contains("oa_")) {
-            log.error("[Módulo yudao-module-oa desativado no CO-TI: tabelas não importadas]");
+            log.error("[Módulo yudao-module-oa desativado no CTI: tabelas não importadas]");
             return CommonResult.error(NOT_IMPLEMENTED.getCode(),
-                    "[Módulo yudao-module-oa desativado no CO-TI: tabelas não importadas]");
+                    "[Módulo yudao-module-oa desativado no CTI: tabelas não importadas]");
         }
         // 14. AI 大模型
         if (message.contains("ai_")) {
-            log.error("[Módulo yudao-module-ai desativado no CO-TI: tabelas não importadas]");
+            log.error("[Módulo yudao-module-ai desativado no CTI: tabelas não importadas]");
             return CommonResult.error(NOT_IMPLEMENTED.getCode(),
-                    "[Módulo yudao-module-ai desativado no CO-TI: tabelas não importadas]");
+                    "[Módulo yudao-module-ai desativado no CTI: tabelas não importadas]");
         }
         // 15. IoT 物联网
         if (message.contains("iot_")) {
-            log.error("[Módulo yudao-module-iot desativado no CO-TI: tabelas não importadas]");
+            log.error("[Módulo yudao-module-iot desativado no CTI: tabelas não importadas]");
             return CommonResult.error(NOT_IMPLEMENTED.getCode(),
-                    "[Módulo yudao-module-iot desativado no CO-TI: tabelas não importadas]");
+                    "[Módulo yudao-module-iot desativado no CTI: tabelas não importadas]");
         }
         // 16. IM 即时通讯
         if (message.contains("im_")) {
-            log.error("[Módulo yudao-module-im desativado no CO-TI: tabelas não importadas]");
+            log.error("[Módulo yudao-module-im desativado no CTI: tabelas não importadas]");
             return CommonResult.error(NOT_IMPLEMENTED.getCode(),
-                    "[Módulo yudao-module-im desativado no CO-TI: tabelas não importadas]");
+                    "[Módulo yudao-module-im desativado no CTI: tabelas não importadas]");
         }
         return null;
     }

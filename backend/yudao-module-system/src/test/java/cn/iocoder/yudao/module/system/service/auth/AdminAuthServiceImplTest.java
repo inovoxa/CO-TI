@@ -65,7 +65,7 @@ public class AdminAuthServiceImplTest extends BaseDbUnitTest {
     private MemberService memberService;
     @MockitoBean
     private Validator validator;
-    // CO-TI
+    // CTI
     @MockitoBean
     private StringRedisTemplate stringRedisTemplate;
     @MockitoBean
@@ -79,7 +79,7 @@ public class AdminAuthServiceImplTest extends BaseDbUnitTest {
     @SuppressWarnings("unchecked")
     public void setUp() {
         authService.setCaptchaEnable(true);
-        // CO-TI: os testes originais de SMS, social e registro continuam valendo com o login alternativo ligado
+        // CTI: os testes originais de SMS, social e registro continuam valendo com o login alternativo ligado
         ReflectUtil.setFieldValue(AopTestUtils.getUltimateTargetObject(authService), "loginAlternativo", true);
         when(stringRedisTemplate.opsForHash()).thenReturn(hashOps);
         // 注入一个 Validator 对象
@@ -163,7 +163,7 @@ public class AdminAuthServiceImplTest extends BaseDbUnitTest {
         );
     }
 
-    // ========== CO-TI: segundo fator e login alternativo ==========
+    // ========== CTI: segundo fator e login alternativo ==========
 
     @Test
     public void testLogin_comSegundoFatorDevolveDesafioSemToken() {

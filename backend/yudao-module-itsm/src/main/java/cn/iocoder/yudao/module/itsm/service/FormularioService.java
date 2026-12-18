@@ -422,7 +422,7 @@ public class FormularioService {
 
     /**
      * Importa formulários no formato do formularios_definicoes.json ({formularios:[{menu, nome, descricao, icon,
-     * categoria_form, ticket:{type, urgency, impact}, secoes}]}) com as extensões do CO-TI: codigo, titulo_modelo,
+     * categoria_form, ticket:{type, urgency, impact}, secoes}]}) com as extensões do CTI: codigo, titulo_modelo,
      * aprovacao, aprovador_campo, acao_ad e categoria. Atualiza pelo código (menu); cria os que não existem.
      *
      * @param criarCategorias cria "grupo > formulário" quando a categoria não existe

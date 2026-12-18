@@ -8,6 +8,7 @@ import cn.iocoder.yudao.module.itsm.dal.dataobject.EmailConfigDO;
 import cn.iocoder.yudao.module.itsm.dal.dataobject.EmailSaidaDO;
 import cn.iocoder.yudao.module.itsm.dal.mysql.EmailConfigMapper;
 import cn.iocoder.yudao.module.itsm.dal.mysql.EmailSaidaMapper;
+import cn.iocoder.yudao.module.itsm.dominio.EmailLayout;
 import cn.iocoder.yudao.module.itsm.dominio.HtmlSeguro;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import jakarta.annotation.Resource;
@@ -101,8 +102,12 @@ public class EnvioEmailService {
             return "Preencha o servidor SMTP e o remetente";
         }
         try {
-            enviar(sessao(cfg), cfg, EmailSaidaDO.builder().para(destino).assunto("CO-TI: teste de envio")
-                    .corpo("<p>Se você recebeu esta mensagem, o envio de e-mails do CO-TI está funcionando.</p>")
+            enviar(sessao(cfg), cfg, EmailSaidaDO.builder().para(destino).assunto("CTI: teste de envio")
+                    .corpo(EmailLayout.montar(cfg.getRemetenteNome(), "<h2>Tudo certo com o envio</h2>"
+                            + "<p>Se você recebeu esta mensagem, o envio de e-mails do CTI está funcionando.</p>"
+                            + "<table class=\"dados\"><tr><td>Servidor</td><td>" + HtmlUtils.htmlEscape(cfg.getSmtpHost()) + "</td></tr>"
+                            + "<tr><td>Remetente</td><td>" + HtmlUtils.htmlEscape(cfg.getRemetenteEmail()) + "</td></tr></table>",
+                            cfg.getAssinatura(), "Mensagem de teste enviada pela tela de E-mail do CTI.", null))
                     .messageId("<coti.teste." + System.currentTimeMillis() + "@" + NotificacaoEmailService.dominio(cfg.getRemetenteEmail()) + ">")
                     .build());
             return null;
@@ -137,16 +142,14 @@ public class EnvioEmailService {
         if (cfg == null || !Boolean.TRUE.equals(cfg.getAtivo()) || cfg.getSmtpHost() == null || cfg.getRemetenteEmail() == null) {
             return false;
         }
-        String corpo = "<div style=\"font-family:Arial,sans-serif;font-size:14px\">"
-                + "<p>Olá! O pedido de reset de senha (chamado #" + chamadoId + ": " + HtmlUtils.htmlEscape(titulo) + ") foi aprovado e executado.</p>"
-                + "<p>Sua senha provisória é:</p>"
-                + "<p style=\"font-family:Consolas,monospace;font-size:20px;letter-spacing:1px;padding:10px 14px;background:#f2f4f7;"
-                + "border-radius:6px;display:inline-block\">" + MARCA_SEGREDO + "</p>"
+        String corpo = EmailLayout.montar(cfg.getRemetenteNome(), "<h2>Sua senha provisória</h2>"
+                + "<p>O pedido de reset de senha (chamado #" + chamadoId + ": " + HtmlUtils.htmlEscape(titulo) + ") foi aprovado e executado.</p>"
+                + "<p style=\"margin:18px 0;text-align:center\"><span style=\"display:inline-block;font-family:Consolas,'Courier New',monospace;"
+                + "font-size:22px;letter-spacing:2px;padding:12px 20px;background:#f1f4f8;border:1px dashed #c7d0dc;border-radius:8px;color:#111827\">"
+                + MARCA_SEGREDO + "</span></p>"
                 + "<p>Ela vale para um único acesso: no primeiro login o sistema pede uma senha nova.</p>"
-                + "<p>Se não foi você que pediu, avise a equipe de TI imediatamente.</p>"
-                + (cfg.getAssinatura() == null ? "" : "<div style=\"margin-top:16px;color:#666\">" + cfg.getAssinatura() + "</div>")
-                + "<p style=\"margin-top:20px;color:#9a9a9a;font-size:11px\">Aviso automático do CO-TI. Por segurança, apague este e-mail"
-                + " depois de usar a senha.</p></div>";
+                + "<p class=\"aviso\">Se não foi você que pediu, avise a equipe de TI imediatamente.</p>",
+                cfg.getAssinatura(), "Aviso automático do CTI. Por segurança, apague este e-mail depois de usar a senha.", null);
         emailSaidaMapper.insert(EmailSaidaDO.builder().chamadoId(chamadoId).evento("senha_provisoria").para(para.trim().toLowerCase(Locale.ROOT))
                 .assunto("Sua senha provisória (chamado #" + chamadoId + ")").corpo(corpo).segredo(cifrador.cifrar(senha, CONTEXTO_SEGREDO))
                 .messageId("<coti.senha." + UUID.randomUUID().toString().replace("-", "") + "@"

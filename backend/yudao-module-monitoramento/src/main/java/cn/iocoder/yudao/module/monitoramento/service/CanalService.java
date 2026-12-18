@@ -77,7 +77,7 @@ public class CanalService {
                 case "reaviso" -> "🔴 Continua fora do ar: " + n;
                 case "voltou" -> "🟢 Normalizado: " + n;
                 case "certificado" -> "🟠 Certificado perto de vencer: " + n;
-                default -> "ℹ️ Teste do canal de aviso do CO-TI";
+                default -> "ℹ️ Teste do canal de aviso do CTI";
             };
         }
 
@@ -274,7 +274,7 @@ public class CanalService {
         String token = Optional.ofNullable(segredo(cfg, "token")).orElse(matrixToken);
         String sala = cfg.get("sala") == null ? null : String.valueOf(cfg.get("sala")).trim();
         if (servidor == null || servidor.isBlank() || token == null || token.isBlank() || sala == null || sala.isBlank()) {
-            throw new IllegalStateException("informe a sala (e o servidor e token, se não forem os do CO-TI)");
+            throw new IllegalStateException("informe a sala (e o servidor e token, se não forem os do CTI)");
         }
         servidor = servidor.replaceAll("/+$", "");
         String sala2 = sala;

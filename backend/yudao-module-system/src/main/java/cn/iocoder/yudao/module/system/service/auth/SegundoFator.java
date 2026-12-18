@@ -1,7 +1,7 @@
 package cn.iocoder.yudao.module.system.service.auth;
 
 /**
- * CO-TI: segundo fator do login (implementado pelo módulo identidade, com TOTP).
+ * CTI: segundo fator do login (implementado pelo módulo identidade, com TOTP).
  * Se existir o bean, todo caminho que emite token passa por ele.
  */
 public interface SegundoFator {

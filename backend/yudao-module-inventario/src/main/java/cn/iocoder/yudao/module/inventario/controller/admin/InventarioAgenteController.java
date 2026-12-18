@@ -19,7 +19,7 @@ import org.springframework.web.bind.annotation.*;
  * {@code /front/inventory.php} (GLPI Agent, como no GLPI) para cá. A proteção é a lista de redes permitidas e,
  * opcionalmente, usuário e senha HTTP Basic ({@code coti.inventario.*}).
  */
-@Tag(name = "CO-TI - Inventário: agentes OCS e GLPI Agent")
+@Tag(name = "CTI - Inventário: agentes OCS e GLPI Agent")
 @RestController
 @RequestMapping("/inventario/agente")
 public class InventarioAgenteController {

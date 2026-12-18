@@ -24,7 +24,7 @@ import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionU
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils.getLoginUserId;
 
-@Tag(name = "CO-TI - Infraestrutura")
+@Tag(name = "CTI - Infraestrutura")
 @RestController
 @RequestMapping("/infraestrutura")
 @Validated
@@ -56,7 +56,7 @@ public class InfraestruturaController {
     private String commit;
 
     @GetMapping("/versao")
-    @Operation(summary = "Versão do CO-TI instalada (tela inicial): a tag da imagem ou \"main\", e o commit")
+    @Operation(summary = "Versão do CTI instalada (tela inicial): a tag da imagem ou \"main\", e o commit")
     public CommonResult<Map<String, String>> versao() {
         // qualquer pessoa logada: sem dado sensível, ajuda a saber o que está instalado ao pedir suporte
         String v = versaoSistema == null || versaoSistema.isBlank() ? "local" : versaoSistema.replaceFirst("^v", "");

@@ -19,7 +19,7 @@ import java.util.List;
 
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 
-@Tag(name = "CO-TI - Cadastros do Service Desk")
+@Tag(name = "CTI - Cadastros do Service Desk")
 @RestController
 @RequestMapping("/itsm")
 @Validated

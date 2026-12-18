@@ -45,7 +45,7 @@ public class EntradaApiService {
         if (conteudo.isEmpty() && req.getAnexos().isEmpty()) {
             throw exception(CONVERSA_VAZIA);
         }
-        // anexos vêm no corpo (Base64): o CO-TI não busca endereços informados por terceiros
+        // anexos vêm no corpo (Base64): o CTI não busca endereços informados por terceiros
         List<AtendimentoVOs.Anexo> anexos = new ArrayList<>();
         for (AtendimentoVOs.AnexoApi a : req.getAnexos()) {
             byte[] dados;

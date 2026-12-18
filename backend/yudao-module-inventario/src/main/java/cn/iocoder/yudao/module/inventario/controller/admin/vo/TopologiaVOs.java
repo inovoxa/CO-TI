@@ -89,7 +89,7 @@ public class TopologiaVOs {
         private String porta;
         /** Equipamento de outra unidade que está no caminho (o switch central do prédio, por exemplo) */
         private Boolean foraDaUnidade;
-        /** Estado pelo monitor do CO-TI ou do Kuma ligado a ele; null = sem monitor */
+        /** Estado pelo monitor do CTI ou do Kuma ligado a ele; null = sem monitor */
         private Estado estado;
         private LocalDateTime vistoEm;
     }

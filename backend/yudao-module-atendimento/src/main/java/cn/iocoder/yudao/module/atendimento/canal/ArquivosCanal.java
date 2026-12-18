@@ -12,7 +12,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Arquivos que passam pelos canais: lê do armazenamento do CO-TI o que o atendente anexou (para mandar ao provedor)
+ * Arquivos que passam pelos canais: lê do armazenamento do CTI o que o atendente anexou (para mandar ao provedor)
  * e grava o que o contato mandou.
  */
 @Component
@@ -26,17 +26,17 @@ public class ArquivosCanal {
     @Resource
     private FileApi fileApi;
 
-    /** Arquivo anexado a uma mensagem do CO-TI. */
+    /** Arquivo anexado a uma mensagem do CTI. */
     public record Local(byte[] dados, String nome, String tipo) {
     }
 
     /**
-     * @throws Canal.FalhaDefinitiva o anexo não é do CO-TI ou não existe mais
+     * @throws Canal.FalhaDefinitiva o anexo não é do CTI ou não existe mais
      */
     public Local ler(AtendimentoVOs.Anexo a) throws Exception {
         Matcher m = a.getUrl() == null ? null : ENDERECO.matcher(a.getUrl());
         if (m == null || !m.matches()) {
-            throw new Canal.FalhaDefinitiva("anexo fora do armazenamento do CO-TI");
+            throw new Canal.FalhaDefinitiva("anexo fora do armazenamento do CTI");
         }
         String caminho = HttpUtils.decodeUrlPath(m.group(2));
         if (caminho.contains("..")) {

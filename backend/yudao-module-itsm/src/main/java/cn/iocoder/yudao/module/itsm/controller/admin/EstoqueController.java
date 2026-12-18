@@ -21,7 +21,7 @@ import java.util.List;
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils.getLoginUserId;
 
-@Tag(name = "CO-TI - Estoque GTI")
+@Tag(name = "CTI - Estoque GTI")
 @RestController
 @RequestMapping("/itsm/estoque")
 @Validated
@@ -95,7 +95,7 @@ public class EstoqueController {
     }
 
     @GetMapping("/pessoas")
-    @Operation(summary = "Usuários do CO-TI e do AD para o campo Pessoa do movimento, com a unidade")
+    @Operation(summary = "Usuários do CTI e do AD para o campo Pessoa do movimento, com a unidade")
     @PreAuthorize("@ss.hasPermission('itsm:estoque:update')")
     public CommonResult<List<PessoasDoContato.Pessoa>> pessoas(@RequestParam("busca") String busca) {
         return success(estoqueService.buscarPessoas(busca));

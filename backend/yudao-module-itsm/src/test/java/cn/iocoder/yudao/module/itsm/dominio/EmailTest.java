@@ -18,13 +18,13 @@ class EmailTest {
 
     @Test
     void assuntoNaoQuebraCabecalho() {
-        assertEquals("[CO-TI #7] a Bcc: x@y & z",
-                Email.preencherAssunto("[CO-TI #{{chamado.id}}] {{chamado.titulo}}", Map.of("chamado.id", "7", "chamado.titulo", "a\r\nBcc: x@y & z")));
+        assertEquals("[CTI #7] a Bcc: x@y & z",
+                Email.preencherAssunto("[CTI #{{chamado.id}}] {{chamado.titulo}}", Map.of("chamado.id", "7", "chamado.titulo", "a\r\nBcc: x@y & z")));
     }
 
     @Test
     void achaOChamadoNaResposta() {
-        assertEquals(Optional.of(123L), Email.chamadoCitado("RE: [CO-TI #123] Impressora", null, null));
+        assertEquals(Optional.of(123L), Email.chamadoCitado("RE: [CTI #123] Impressora", null, null));
         assertEquals(Optional.of(9L), Email.chamadoCitado("Res: Res: [Chamado #9]", null, null));
         assertEquals(Optional.of(55L), Email.chamadoCitado("Sem número", "<coti.55.900.ab@empresa.gov.br>", null));
         assertEquals(Optional.of(56L), Email.chamadoCitado(null, null, "<abc@x> <coti.chamado.56@empresa.gov.br>"));

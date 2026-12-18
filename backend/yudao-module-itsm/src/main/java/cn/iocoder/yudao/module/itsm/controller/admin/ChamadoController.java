@@ -26,7 +26,7 @@ import java.util.Map;
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils.getLoginUserId;
 
-@Tag(name = "CO-TI - Chamados (equipe técnica)")
+@Tag(name = "CTI - Chamados (equipe técnica)")
 @RestController
 @RequestMapping("/itsm/chamado")
 @Validated

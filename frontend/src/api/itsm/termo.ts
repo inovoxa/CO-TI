@@ -1,6 +1,6 @@
 import request from '@/config/axios'
 
-/** Termo de responsabilidade digital (nasce na retirada de um item do estoque para um usuário do CO-TI) */
+/** Termo de responsabilidade digital (nasce na retirada de um item do estoque para um usuário do CTI) */
 export interface Termo {
   id: number
   movimentoId: number

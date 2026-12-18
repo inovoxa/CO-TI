@@ -35,7 +35,7 @@ import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionU
 import static cn.iocoder.yudao.module.identidade.enums.ErrorCodeConstants.USUARIOS_INVALIDO;
 
 /**
- * Sistema → Usuários do CO-TI, por cima do cadastro do yudao: perfis, origem (AD ou local), último acesso, segundo
+ * Sistema → Usuários do CTI, por cima do cadastro do yudao: perfis, origem (AD ou local), último acesso, segundo
  * fator e sessões abertas; ações em lote; revisão de acessos; planilha com prévia.
  * <p>
  * A lista passa pelo escopo de dados do perfil (mapper do yudao com a regra de unidade); o resto completa por id.

@@ -226,7 +226,7 @@ public class AssistenteVirtualService {
 
     public List<AssistenteVirtualVOs.LinhaImportacao> previaImportacao(AssistenteVirtualVOs.Arquivo arq) {
         if (arq == null || arq.getTextos() == null || !"co-ti/assistente-virtual".equals(arq.getTipo())) {
-            throw exception(ASSISTENTE_IMPORTACAO_INVALIDA, "não é uma exportação do assistente virtual do CO-TI");
+            throw exception(ASSISTENTE_IMPORTACAO_INVALIDA, "não é uma exportação do assistente virtual do CTI");
         }
         Map<String, String> atuais = alteradosDoBanco();
         List<AssistenteVirtualVOs.LinhaImportacao> linhas = new ArrayList<>();

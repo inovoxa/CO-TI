@@ -49,7 +49,7 @@ export type LoginFormType = {
   rememberMe: boolean
 }
 
-// CO-TI: "lembrar" guarda só o usuário. A senha (do AD) nunca vai para o navegador: a "criptografia" do RuoYi
+// CTI: "lembrar" guarda só o usuário. A senha (do AD) nunca vai para o navegador: a "criptografia" do RuoYi
 // usava uma chave privada embutida no próprio bundle, o que equivale a texto puro.
 export const getLoginForm = () => {
   const loginForm: LoginFormType = wsCache.get(CACHE_KEY.LoginForm)

@@ -31,7 +31,7 @@ import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUti
  * Autoatendimento: qualquer usuário logado abre e acompanha os próprios chamados.
  * Não há permissão de menu aqui de propósito; o serviço confere a participação em cada chamado.
  */
-@Tag(name = "CO-TI - Meus chamados (autoatendimento)")
+@Tag(name = "CTI - Meus chamados (autoatendimento)")
 @RestController
 @RequestMapping("/itsm/portal")
 @Validated

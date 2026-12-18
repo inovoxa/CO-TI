@@ -14,10 +14,10 @@ import org.springframework.web.bind.annotation.*;
 /**
  * Webhooks dos provedores, sem login do portal. A autenticação é do próprio provedor: assinatura
  * {@code X-Hub-Signature-256} com a chave secreta do app (Meta) ou o cabeçalho
- * {@code X-Telegram-Bot-Api-Secret-Token} cadastrado pelo CO-TI (Telegram). Resposta vazia e rápida: o conteúdo é
+ * {@code X-Telegram-Bot-Api-Secret-Token} cadastrado pelo CTI (Telegram). Resposta vazia e rápida: o conteúdo é
  * processado depois, numa fila.
  */
-@Tag(name = "CO-TI - Atendimento: webhooks dos canais (Meta, Telegram)")
+@Tag(name = "CTI - Atendimento: webhooks dos canais (Meta, Telegram)")
 @RestController
 @RequestMapping("/atendimento/canal")
 public class CanalWebhookController {

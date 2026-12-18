@@ -1,10 +1,10 @@
-<!-- Uptime Kuma ao vivo: o Kuma verifica e o CO-TI espelha o estado de cada monitor pelo /metrics -->
+<!-- Uptime Kuma ao vivo: o Kuma verifica e o CTI espelha o estado de cada monitor pelo /metrics -->
 <template>
   <Dialog v-model="visivel" :title="titulo" width="960px">
     <!-- lista -->
     <template v-if="modo === 'lista'">
       <p class="mt-0 text-13px text-[var(--el-text-color-secondary)]">
-        O Kuma continua verificando os links e serviços. O CO-TI lê o estado de cada monitor no
+        O Kuma continua verificando os links e serviços. O CTI lê o estado de cada monitor no
         <code>/metrics</code> do Kuma e cuida do telão, dos avisos, do chamado automático e do
         histórico. No Kuma, crie a chave em <b>Configurações → Chaves de API</b>.
       </p>
@@ -157,7 +157,7 @@
               atualiza {{ row.mudanca }}
             </span>
             <span v-else class="text-[var(--el-color-danger)]">
-              {{ row.mudanca }} — marcado, o monitor do CO-TI é excluído
+              {{ row.mudanca }} — marcado, o monitor do CTI é excluído
             </span>
           </template>
         </el-table-column>
@@ -427,7 +427,7 @@ const sincronizar = async (acao: 'aplicar' | 'ignorar' | 'voltar') => {
   const remover = acao === 'aplicar' ? paraAplicar.value.filter((i) => i.situacao === 'sumiu') : []
   if (remover.length) {
     await message.confirm(
-      `Excluir ${remover.length} monitor(es) do CO-TI que não estão mais no Kuma, com o histórico deles?`
+      `Excluir ${remover.length} monitor(es) do CTI que não estão mais no Kuma, com o histórico deles?`
     )
   }
   salvando.value = true

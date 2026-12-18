@@ -1,6 +1,6 @@
 # Logs centralizados (no lugar do Graylog)
 
-O CO-TI recebe os logs da rede, separa os campos e monta painéis no estilo do Graylog: abas, filtro para todos os
+O CTI recebe os logs da rede, separa os campos e monta painéis no estilo do Graylog: abas, filtro para todos os
 quadros, contadores com a variação do período anterior, rankings, mensagens e histograma. Módulo
 `backend/yudao-module-logs`; telas em `frontend/src/views/logs`.
 
@@ -9,7 +9,7 @@ quadros, contadores com a variação do período anterior, rankings, mensagens e
 | Entrada | Porta no servidor | Uso |
 |---|---|---|
 | Syslog UDP | `CO_TI_SYSLOG_PORTA` (514) | FortiGate, switches, servidores Linux |
-| Syslog TCP | `CO_TI_SYSLOG_PORTA` (514) | o mesmo, sem perda: com a fila cheia o CO-TI segura a conexão e quem manda espera |
+| Syslog TCP | `CO_TI_SYSLOG_PORTA` (514) | o mesmo, sem perda: com a fila cheia o CTI segura a conexão e quem manda espera |
 | GELF UDP | `CO_TI_GELF_PORTA` (12201) | Windows pelo NXLog ou Winlogbeat (aceita pedaços, gzip e zlib) |
 
 Dentro do contêiner as portas são 1514 e 12201 (o processo não roda como root). `CO_TI_LOGS_PERMITIDOS` limita quem

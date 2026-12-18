@@ -50,7 +50,7 @@ public class MfaService implements SegundoFator {
     @Resource
     private AuditoriaService auditoria;
 
-    @org.springframework.beans.factory.annotation.Value("${coti.seguranca.mfa.emissor:CO-TI}")
+    @org.springframework.beans.factory.annotation.Value("${coti.seguranca.mfa.emissor:CTI}")
     private String emissor;
 
     @Value

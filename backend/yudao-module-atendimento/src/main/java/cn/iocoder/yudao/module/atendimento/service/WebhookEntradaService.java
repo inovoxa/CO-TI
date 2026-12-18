@@ -168,7 +168,7 @@ public class WebhookEntradaService {
     }
 
     // =====================================================================================================
-    // Telegram: um endereço por caixa, com o segredo que o CO-TI cadastrou
+    // Telegram: um endereço por caixa, com o segredo que o CTI cadastrou
     // =====================================================================================================
 
     public boolean registrarTelegram(Long caixaId, byte[] corpo, String segredo) {

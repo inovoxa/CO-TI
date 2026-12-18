@@ -100,7 +100,7 @@ public class RetencaoService {
                 new Definicao(LOG_OPERACOES, "Log de operações", "", "dias", logOperacoes, 90, true),
                 new Definicao(LOG_ACESSO, "Log de acessos", "Entradas no portal", "dias", logAcesso, 30, true),
                 new Definicao(LOG_ERROS, "Erros do sistema", "", "dias", logErros, 7, true),
-                new Definicao(DISCO_LIMITE_GB, "Espaço reservado ao CO-TI", "Base da previsão e dos avisos. Use quando o servidor não informa o disco real", "GB", discoLimiteGb, 1, true));
+                new Definicao(DISCO_LIMITE_GB, "Espaço reservado ao CTI", "Base da previsão e dos avisos. Use quando o servidor não informa o disco real", "GB", discoLimiteGb, 1, true));
     }
 
     public List<Item> listar() {

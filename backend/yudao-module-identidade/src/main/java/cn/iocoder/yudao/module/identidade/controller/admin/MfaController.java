@@ -18,7 +18,7 @@ import java.util.List;
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils.getLoginUserId;
 
-@Tag(name = "CO-TI - Verificação em duas etapas")
+@Tag(name = "CTI - Verificação em duas etapas")
 @RestController
 @RequestMapping("/identidade/mfa")
 @Validated

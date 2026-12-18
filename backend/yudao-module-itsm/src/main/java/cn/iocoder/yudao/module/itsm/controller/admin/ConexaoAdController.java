@@ -23,8 +23,8 @@ import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils.getLoginUserId;
 import static cn.iocoder.yudao.module.itsm.enums.ErrorCodeConstants.CONEXAO_AD_INVALIDA;
 
-/** Tela "Conexão SSH com o AD": onde e como o CO-TI roda o script do AD, sem variáveis de ambiente nem reinício. */
-@Tag(name = "CO-TI - ITSM - Conexão SSH com o AD")
+/** Tela "Conexão SSH com o AD": onde e como o CTI roda o script do AD, sem variáveis de ambiente nem reinício. */
+@Tag(name = "CTI - ITSM - Conexão SSH com o AD")
 @RestController
 @RequestMapping("/itsm/conexao-ad")
 @Validated

@@ -20,7 +20,7 @@ import java.util.Map;
 
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 
-@Tag(name = "CO-TI - SLA, calendários e feriados")
+@Tag(name = "CTI - SLA, calendários e feriados")
 @RestController
 @RequestMapping("/itsm")
 @Validated

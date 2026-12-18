@@ -22,7 +22,7 @@ import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUti
  * Base de conhecimento. Leitura e busca valem para qualquer usuário logado (o serviço filtra: FAQ para todos,
  * internos com itsm:kb:query); escrita exige itsm:kb:update.
  */
-@Tag(name = "CO-TI - Base de conhecimento")
+@Tag(name = "CTI - Base de conhecimento")
 @RestController
 @RequestMapping("/itsm/kb")
 @Validated

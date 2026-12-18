@@ -14,18 +14,18 @@ import java.util.regex.PatternSyntaxException;
  * <p>Formato compatível com o formularios_definicoes.json do projeto anterior: tipos text, textarea, email,
  * number, date, select, radios, regex e location; "regex" no estilo JavaScript (/expressão/flags).
  *
- * <p>Tipo do CO-TI: "usuario", o login de rede de uma pessoa (no portal, lista com busca). Aqui só se confere o
+ * <p>Tipo do CTI: "usuario", o login de rede de uma pessoa (no portal, lista com busca). Aqui só se confere o
  * formato; se a conta existe, quem confere é o serviço, que tem o banco.
  *
- * <p>Tipo do CO-TI: "multipla", várias opções, gravadas separadas por "; ". Uma pergunta com "visivelSe" só vale quando
+ * <p>Tipo do CTI: "multipla", várias opções, gravadas separadas por "; ". Uma pergunta com "visivelSe" só vale quando
  * as condições casam: oculta, não é obrigatória e a resposta é descartada, inclusive se vier no envio.
  *
- * <p>Tipos do CO-TI: "cpf" (confere os dígitos verificadores e guarda só os 11 números), "aprovador" (no portal, lista
+ * <p>Tipos do CTI: "cpf" (confere os dígitos verificadores e guarda só os 11 números), "aprovador" (no portal, lista
  * de quem tem o papel Aprovador; guarda o e-mail, como uma pergunta de e-mail) e "sistema" (no portal, lista do
  * cadastro de sistemas; aqui só o tamanho, o serviço confere se o sistema existe). "confirmar" numa pergunta de e-mail
  * faz o portal pedir o e-mail duas vezes.
  *
- * <p>Tipos do CO-TI: "cns" (Cartão Nacional de Saúde, com o dígito conferido; guarda os 15 números) e "ocupacao" (no
+ * <p>Tipos do CTI: "cns" (Cartão Nacional de Saúde, com o dígito conferido; guarda os 15 números) e "ocupacao" (no
  * portal, lista do cadastro de ocupações/CBO; o serviço confere). "location" é, no portal, a lista de Unidades e
  * endereços; o serviço confere o nome.
  *

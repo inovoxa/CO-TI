@@ -25,7 +25,7 @@ const download = {
   zip: (data: Blob, fileName: string) => {
     download0(data, fileName, 'application/zip')
   },
-  // CO-TI: relatórios em PDF gerados no servidor
+  // CTI: relatórios em PDF gerados no servidor
   pdf: (data: Blob, fileName: string) => {
     download0(data, fileName, 'application/pdf')
   },

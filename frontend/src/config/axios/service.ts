@@ -207,7 +207,7 @@ service.interceptors.response.use(
           t('sys.api.errMsg901') +
           '</div>' +
           '<div> &nbsp; </div>' +
-          '<div>Documentação do CO-TI</div>' +
+          '<div>Documentação do CTI</div>' +
           '<div> &nbsp; </div>' +
           '<div>Ambiente de desenvolvimento: veja o README</div>'
       })

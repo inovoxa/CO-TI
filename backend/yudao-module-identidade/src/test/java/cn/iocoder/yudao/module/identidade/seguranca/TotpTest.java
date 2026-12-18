@@ -49,8 +49,8 @@ class TotpTest {
 
     @Test
     void uriParaQrCode() {
-        String uri = Totp.uri("CO-TI Empresa", "ana.souza", "ABC");
-        assertEquals("otpauth://totp/CO-TI%20Empresa:ana.souza?secret=ABC&issuer=CO-TI%20Empresa"
+        String uri = Totp.uri("CTI Empresa", "ana.souza", "ABC");
+        assertEquals("otpauth://totp/CTI%20Empresa:ana.souza?secret=ABC&issuer=CTI%20Empresa"
                 + "&algorithm=SHA1&digits=6&period=30", uri);
     }
 

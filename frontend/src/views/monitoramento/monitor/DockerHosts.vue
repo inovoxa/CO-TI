@@ -2,7 +2,7 @@
 <template>
   <Dialog v-model="visivel" title="Servidores Docker" width="820px">
     <p class="mt-0 text-13px text-[var(--el-text-color-secondary)]">
-      O CO-TI lê o estado dos containers pela API do Docker. Use
+      O CTI lê o estado dos containers pela API do Docker. Use
       <b>https://servidor:2376</b> com o <code>dockerd --tlsverify</code> e cole o ca.pem, o
       cert.pem e o key.pem do cliente. Sem TLS (<b>http://servidor:2375</b>), qualquer um na rede
       controla o Docker do servidor: só em rede isolada.

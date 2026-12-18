@@ -5,7 +5,7 @@ import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.Pattern;
 import lombok.Data;
 
-@Schema(description = "CO-TI - segunda etapa do login (código do autenticador ou de recuperação)")
+@Schema(description = "CTI - segunda etapa do login (código do autenticador ou de recuperação)")
 @Data
 public class AuthMfaLoginReqVO {
 
