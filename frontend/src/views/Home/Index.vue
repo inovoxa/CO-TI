@@ -342,7 +342,7 @@ const grupos = computed(() => {
   const g: { titulo: string; kpis: KpiItem[] }[] = []
   const pendencias: KpiItem[] = [
     {
-      label: 'Meus chamados abertos',
+      label: 'Meus chamados',
       valor: n(meusAbertos.value),
       apoio: meusAbertos.value ? 'acompanhe as respostas' : 'nada em aberto',
       to: link('ItsmPortal')
@@ -350,7 +350,7 @@ const grupos = computed(() => {
   ]
   if (tem('ItsmAprovacao')) {
     pendencias.push({
-      label: 'Aprovações aguardando',
+      label: 'Aprovações',
       valor: n(aprovacoes.value.length),
       apoio: aprovacoes.value.length ? 'pedidos esperando você' : 'nenhuma pendente',
       nivel: aprovacoes.value.length ? 'warn' : '',
@@ -477,8 +477,7 @@ const carregar = async () => {
     checkPermi(['monitoramento:monitor:query']) &&
       Promise.all([Monitoramento.getContagens(), Monitoramento.getEventos(2)]).then(([c, e]) => {
         monitores.value = c
-        // as quedas primeiro, depois o resto; cada parte da mais nova para a mais antiga
-        eventos.value = [...e.filter((x) => x.estado === 0), ...e.filter((x) => x.estado !== 0)].slice(0, 8)
+        eventos.value = e.slice(0, 8)
       }),
     checkPermi(['inventario:ativo:query']) &&
       Inventario.getContagens().then((c) => {
@@ -704,16 +703,23 @@ carregar()
   }
 }
 
-.is-ok {
-  background: var(--el-color-success);
-}
+/* só nas bolinhas: o cartão de indicador (Kpi) também usa is-ok e herdaria o fundo verde */
+.contagem,
+.ponto {
+  &.is-ok,
+  .is-ok {
+    background: var(--el-color-success);
+  }
 
-.is-atencao {
-  background: var(--el-color-warning);
-}
+  &.is-atencao,
+  .is-atencao {
+    background: var(--el-color-warning);
+  }
 
-.is-critico {
-  background: var(--el-color-danger);
+  &.is-critico,
+  .is-critico {
+    background: var(--el-color-danger);
+  }
 }
 
 /* o mapa pequeno só mostra; clicar em qualquer ponto abre o mapa completo */
