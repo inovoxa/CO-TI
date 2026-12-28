@@ -10,7 +10,7 @@
           <h2>{{ saudacao }}, {{ username }}</h2>
           <p>{{ hoje }} · Centro de Tecnologia da Informação</p>
           <el-tooltip
-            v-if="versao && admin"
+            v-if="versao"
             :disabled="!versao.commit"
             :content="`commit ${versao.commit}`"
             placement="bottom"
@@ -226,7 +226,7 @@
 
 <script lang="ts" setup>
 import { formatTime } from '@/utils'
-import { checkPermi, checkRole } from '@/utils/permission'
+import { checkPermi } from '@/utils/permission'
 import { useUserStore } from '@/store/modules/user'
 import { useRouter } from 'vue-router'
 import Kpi from '@/views/monitor/components/Kpi.vue'
@@ -261,7 +261,7 @@ const versao = ref<{ versao: string; commit: string }>()
 const rotuloVersao = computed(() => {
   const v = versao.value
   if (!v) return ''
-  // a versão interessa a quem dá suporte: só o administrador vê
+  // todos veem: ajuda a dizer ao suporte qual versão está no ar
   if (v.versao === 'main') return v.commit ? `Versão ${v.commit}` : 'Versão de desenvolvimento'
   if (v.versao === 'local') return 'Versão compilada no servidor'
   return `Versão ${v.versao}`
@@ -276,8 +276,6 @@ const ir = (rota: string, query?: Record<string, any>) => router.push({ name: ro
 const link = (rota: string, query?: Record<string, any>) =>
   tem(rota) ? { name: rota, query } : undefined
 const n = (v?: number) => (v ?? 0).toLocaleString('pt-BR')
-
-const admin = checkRole(['super_admin'])
 
 type Atalho = { rota: string; nome: string; icone: string; cor: string; novaAba?: boolean }
 const ATALHOS: Atalho[] = [
