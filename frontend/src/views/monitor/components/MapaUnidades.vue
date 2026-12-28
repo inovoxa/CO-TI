@@ -6,7 +6,34 @@
 -->
 <template>
   <div class="mapa-raiz">
-    <div ref="el" class="mapa"></div>
+    <div ref="el" class="mapa" @wheel="aoRolar"></div>
+    <template v-if="interativo">
+      <button
+        type="button"
+        class="mapa-botao ver-todas"
+        title="Ver todas as unidades"
+        aria-label="Ver todas as unidades"
+        @click="verTodas"
+      >
+        <Icon icon="ep:full-screen" :size="14" />
+      </button>
+      <el-select
+        v-model="procurada"
+        class="mapa-busca"
+        clearable
+        filterable
+        placeholder="Procurar unidade no mapa"
+        size="small"
+        @change="focar"
+      >
+        <el-option v-for="u in noMapa" :key="u.id" :label="u.name" :value="u.id" />
+      </el-select>
+    </template>
+    <transition name="aviso">
+      <div v-if="avisoRodinha" class="mapa-aviso">
+        Clique no mapa para aproximar com a rodinha, ou segure Ctrl enquanto rola
+      </div>
+    </transition>
     <!-- o Leaflet leva este bloco para dentro do popup; o Vue continua atualizando -->
     <div class="hidden">
       <div ref="painelEl" class="painel">
@@ -93,7 +120,7 @@ import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vu
 import { useRouter } from 'vue-router'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
-import { listarEquipamentos, listarLinks, type Link, type MonitorUnit } from '@/api/monitor'
+import { listarEquipamentos, listarLinks, type Link, type MonitorUnit, type Status } from '@/api/monitor'
 import ContatosUnidade from '@/views/itsm/telefone/ContatosUnidade.vue'
 
 const props = withDefaults(
@@ -102,6 +129,8 @@ const props = withDefaults(
     selecionada?: number
     tiles?: string
     interativo?: boolean
+    /** Só estas cores aparecem (clique na legenda); vazio = todas */
+    filtro?: Status[]
   }>(),
   {
     tiles: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
@@ -173,6 +202,7 @@ function ajustarPopup() {
 }
 
 function abrir(u: MonitorUnit) {
+  mexeu = true
   abertaId.value = u.id
   carregarPainel(u.id)
   L.popup({ maxWidth: 340, minWidth: 300, className: 'popup-unidade', autoPanPadding: [20, 20] })
@@ -193,32 +223,99 @@ function abrirMonitor() {
 }
 
 // ---------- marcadores
+/** A partir deste zoom (rua) cada unidade aparece sozinha */
+const ZOOM_SEM_GRUPO = 15
+/** Unidades normais a menos deste tanto de pixels viram um grupo com o número */
+const CELULA = 46
+const grupos = shallowRef<L.LayerGroup>()
+
+const posicao = (u: MonitorUnit): L.LatLngTuple => [Number(u.latitude), Number(u.longitude)]
+/** Ponto inválido (vazio ou 0,0) puxaria o enquadramento para o oceano */
+const temPonto = (u: MonitorUnit) => {
+  const [la, lo] = posicao(u)
+  return Number.isFinite(la) && Number.isFinite(lo) && !(la === 0 && lo === 0)
+}
+const noMapa = computed(() =>
+  props.unidades.filter(temPonto).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'))
+)
+const visiveis = computed(() =>
+  noMapa.value.filter((u) => !props.filtro?.length || props.filtro.includes(u.kpi?.status || 'ok'))
+)
+
+/**
+ * Desenha as unidades. Longe do zoom de rua, as normais (verdes) próximas viram um grupo com o número, que se abre ao
+ * clicar; as com problema e a selecionada ficam sempre sozinhas, para nunca se esconderem dentro de um grupo.
+ */
 function desenhar() {
-  if (!mapa.value) return
-  const muitos = props.unidades.length > 40
-  const raio = muitos ? 6 : 10
+  const m = mapa.value
+  if (!m || !grupos.value) return
+  const lista = visiveis.value
+  const raio = lista.length > 40 ? 6 : 10
+  const zoom = m.getZoom()
+  const soltas: MonitorUnit[] = []
+  const celulas = new Map<string, MonitorUnit[]>()
+  lista.forEach((u) => {
+    const status = u.kpi?.status || 'ok'
+    if (zoom >= ZOOM_SEM_GRUPO || status !== 'ok' || u.id === props.selecionada) {
+      soltas.push(u)
+      return
+    }
+    const p = m.project(posicao(u), zoom)
+    const k = `${Math.floor(p.x / CELULA)}:${Math.floor(p.y / CELULA)}`
+    const c = celulas.get(k)
+    if (c) c.push(u)
+    else celulas.set(k, [u])
+  })
+
+  grupos.value.clearLayers()
+  celulas.forEach((us) => {
+    if (us.length === 1) {
+      soltas.push(us[0])
+      return
+    }
+    const lat = us.reduce((s, u) => s + posicao(u)[0], 0) / us.length
+    const lng = us.reduce((s, u) => s + posicao(u)[1], 0) / us.length
+    const tam = us.length < 10 ? 28 : us.length < 50 ? 34 : 40
+    const apagado = !!props.selecionada
+    const g = L.marker([lat, lng], {
+      keyboard: false,
+      interactive: props.interativo,
+      icon: L.divIcon({
+        className: `grupo-unidades${apagado ? ' grupo-unidades--apagado' : ''}`,
+        iconSize: [tam, tam],
+        html: `<span>${us.length}</span>`
+      })
+    })
+    if (props.interativo) {
+      g.bindTooltip(`${us.length} unidades normais · clique para aproximar`, { direction: 'top' })
+      g.on('click', () =>
+        m.fitBounds(L.latLngBounds(us.map(posicao)), { padding: [40, 40], maxZoom: ZOOM_SEM_GRUPO })
+      )
+    }
+    grupos.value!.addLayer(g)
+  })
+
   const vistos = new Set<number>()
-  props.unidades.forEach((u) => {
+  soltas.forEach((u) => {
     vistos.add(u.id)
     const status = u.kpi?.status || 'ok'
-    const pos: L.LatLngExpression = [Number(u.latitude), Number(u.longitude)]
-    let m = marcadores.get(u.id)
-    if (!m) {
-      m = L.circleMarker(pos, { radius: raio, weight: 2, color: '#fff', fillOpacity: 0.95 }).addTo(
-        mapa.value!
-      )
-      if (props.interativo) m.on('click', () => abrir(u))
-      else m.bindTooltip(u.name)
-      marcadores.set(u.id, m)
+    const pos = posicao(u)
+    let mk = marcadores.get(u.id)
+    if (!mk) {
+      mk = L.circleMarker(pos, { radius: raio, weight: 2, color: '#fff', fillOpacity: 0.95 })
+      if (props.interativo) mk.on('click', () => abrir(u))
+      marcadores.set(u.id, mk)
     }
+    mk.setLatLng(pos)
+    if (!m.hasLayer(mk)) mk.addTo(m)
     const apagado = props.selecionada && props.selecionada !== u.id
-    m.setStyle({
+    mk.setStyle({
       fillColor: CORES[status],
       fillOpacity: apagado ? 0.35 : 0.95,
       radius: raio + (status === 'critico' ? 3 : 0)
     })
-    if (props.interativo) m.bindTooltip(u.name, { direction: 'top', offset: [0, -6] })
-    if (status === 'critico') m.bringToFront()
+    mk.bindTooltip(u.name, props.interativo ? { direction: 'top', offset: [0, -6] } : undefined)
+    if (status === 'critico') mk.bringToFront()
 
     // pulso nos pontos de atenção (fora do ar pulsa forte; atenção, devagar)
     const pulso = pulsos.get(u.id)
@@ -239,45 +336,118 @@ function desenhar() {
             iconSize: [tam, tam],
             html: '<i></i><i></i>'
           })
-        }).addTo(mapa.value!)
+        }).addTo(m)
       )
     }
   })
-  // unidade que saiu da lista
-  marcadores.forEach((m, id) => {
+  // dentro de um grupo, fora do filtro ou fora da lista: sai do mapa (o círculo fica guardado para voltar)
+  marcadores.forEach((mk, id) => {
     if (vistos.has(id)) return
-    m.remove()
-    marcadores.delete(id)
+    mk.remove()
     pulsos.get(id)?.remove()
     pulsos.delete(id)
+    if (!props.unidades.some((u) => u.id === id)) marcadores.delete(id)
   })
 }
 
+/** O usuário arrastou ou aproximou: o mapa deixa de se reenquadrar sozinho quando muda de tamanho */
+let mexeu = false
+
 function enquadrar() {
-  if (!mapa.value || !props.unidades.length) return
-  const sel = props.unidades.find((u) => u.id === props.selecionada)
-  if (sel)
-    mapa.value.flyTo(
-      [Number(sel.latitude), Number(sel.longitude)],
-      Math.max(mapa.value.getZoom(), 15),
-      { duration: 0.6 }
-    )
-  else
-    mapa.value.fitBounds(
-      L.latLngBounds(props.unidades.map((u) => [Number(u.latitude), Number(u.longitude)])),
-      { padding: [30, 30] }
-    )
+  const m = mapa.value
+  if (!m) return
+  const sel = noMapa.value.find((u) => u.id === props.selecionada)
+  if (sel) {
+    m.flyTo(posicao(sel), Math.max(m.getZoom(), 15), { duration: 0.6 })
+    return
+  }
+  const lista = visiveis.value.length ? visiveis.value : noMapa.value
+  if (!lista.length) return
+  m.fitBounds(L.latLngBounds(lista.map(posicao)), { padding: [30, 30], maxZoom: 16 })
 }
 
+/** Botão "Ver todas as unidades": volta ao enquadramento de todas (as do filtro de cor, se houver) */
+function verTodas() {
+  mexeu = false
+  procurada.value = undefined
+  mapa.value?.closePopup()
+  const lista = visiveis.value.length ? visiveis.value : noMapa.value
+  if (mapa.value && lista.length)
+    mapa.value.flyToBounds(L.latLngBounds(lista.map(posicao)), {
+      padding: [30, 30],
+      maxZoom: 16,
+      duration: 0.6
+    })
+}
+
+// ---------- busca no mapa
+const procurada = ref<number>()
+function focar(id?: number) {
+  const u = noMapa.value.find((x) => x.id === id)
+  const m = mapa.value
+  if (!u || !m) return
+  mexeu = true
+  m.closePopup()
+  m.once('moveend', () => {
+    desenhar()
+    abrir(u)
+  })
+  m.flyTo(posicao(u), Math.max(m.getZoom(), ZOOM_SEM_GRUPO + 1), { duration: 0.6 })
+}
+
+// ---------- rodinha do mouse: rolar a página não pode mexer no mapa sem querer
+const avisoRodinha = ref(false)
+let avisoTimer: ReturnType<typeof setTimeout> | undefined
+function aoRolar(e: WheelEvent) {
+  const m = mapa.value
+  if (!m || !props.interativo || m.scrollWheelZoom.enabled()) return
+  if (e.ctrlKey) {
+    // Ctrl + rodinha aproxima no ponto do mouse (sem dar zoom na página do navegador)
+    e.preventDefault()
+    mexeu = true
+    m.setZoomAround(m.mouseEventToLatLng(e), m.getZoom() + (e.deltaY < 0 ? 1 : -1))
+    return
+  }
+  avisoRodinha.value = true
+  clearTimeout(avisoTimer)
+  avisoTimer = setTimeout(() => (avisoRodinha.value = false), 1600)
+}
+
+let observador: ResizeObserver | undefined
+
 onMounted(() => {
-  mapa.value = L.map(el.value!, {
+  const m = L.map(el.value!, {
     zoomControl: props.interativo,
-    attributionControl: true
+    attributionControl: true,
+    // a rodinha só aproxima depois de clicar no mapa (ou com Ctrl); antes, ela rola a página
+    scrollWheelZoom: false,
+    // os pontos ficam muito juntos: dois cliques abririam uma unidade em vez de aproximar
+    doubleClickZoom: false
   }).setView([-15.8, -47.9], 4)
-  L.tileLayer(props.tiles, { maxZoom: 19, attribution: '&copy; OpenStreetMap' }).addTo(mapa.value)
-  mapa.value.on('popupclose', () => (abertaId.value = undefined))
+  mapa.value = m
+  L.tileLayer(props.tiles, { maxZoom: 19, attribution: '&copy; OpenStreetMap' }).addTo(m)
+  grupos.value = L.layerGroup().addTo(m)
+  m.on('popupclose', () => (abertaId.value = undefined))
+  m.on('zoomend', desenhar)
+  m.on('dragstart', () => (mexeu = true))
+  if (props.interativo) {
+    m.on('click', () => {
+      m.scrollWheelZoom.enable()
+      avisoRodinha.value = false
+    })
+    m.on('mouseout', () => m.scrollWheelZoom.disable())
+    m.on('zoomstart', () => {
+      if (m.scrollWheelZoom.enabled()) mexeu = true
+    })
+  }
   desenhar()
   enquadrar()
+  // o cartão ganha a altura final depois de montar: sem isto o primeiro enquadramento sai torto, num canto
+  observador = new ResizeObserver(() => {
+    m.invalidateSize()
+    if (!mexeu) enquadrar()
+  })
+  observador.observe(el.value!)
 })
 // redesenha quando muda a cor, o nome ou o ponto de alguma unidade (a lista é recarregada quando o cadastro muda)
 watch(
@@ -288,12 +458,20 @@ watch(
   () => props.unidades.length,
   () => {
     desenhar()
-    enquadrar()
+    if (!mexeu) enquadrar()
   }
 )
 watch(
   () => props.selecionada,
   () => {
+    desenhar()
+    enquadrar()
+  }
+)
+watch(
+  () => (props.filtro || []).join(','),
+  () => {
+    mapa.value?.closePopup()
     desenhar()
     enquadrar()
   }
@@ -305,13 +483,80 @@ watch(
     if (aberta.value && antes && s !== antes) carregarPainel(aberta.value.id)
   }
 )
+onBeforeUnmount(() => {
+  observador?.disconnect()
+  clearTimeout(avisoTimer)
+})
 onBeforeUnmount(() => mapa.value?.remove())
 </script>
 
 <style scoped lang="scss">
 .mapa-raiz {
+  position: relative;
   width: 100%;
   height: 100%;
+}
+
+/* os controles do Leaflet ficam em z-index 1000: estes vão por cima do mapa, junto deles */
+.mapa-botao {
+  position: absolute;
+  z-index: 1000;
+  display: flex;
+  width: 30px;
+  height: 30px;
+  color: #1f2937;
+  cursor: pointer;
+  background: #fff;
+  border: 2px solid rgb(0 0 0 / 20%);
+  border-radius: 4px;
+  background-clip: padding-box;
+  align-items: center;
+  justify-content: center;
+
+  &:hover {
+    background-color: #f4f4f4;
+  }
+}
+
+/* logo abaixo do + e do − */
+.ver-todas {
+  top: 84px;
+  left: 10px;
+}
+
+.mapa-busca {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 1000;
+  width: min(260px, calc(100% - 70px));
+  box-shadow: 0 1px 4px rgb(0 0 0 / 25%);
+}
+
+.mapa-aviso {
+  position: absolute;
+  bottom: 28px;
+  left: 50%;
+  z-index: 1000;
+  max-width: calc(100% - 40px);
+  padding: 7px 14px;
+  font-size: 13px;
+  color: #fff;
+  text-align: center;
+  pointer-events: none;
+  background: rgb(17 24 39 / 85%);
+  border-radius: 999px;
+  transform: translateX(-50%);
+}
+
+.aviso-enter-active,
+.aviso-leave-active {
+  transition: opacity 0.2s;
+}
+
+.aviso-enter-from,
+.aviso-leave-to {
+  opacity: 0;
 }
 
 .mapa {
@@ -535,6 +780,25 @@ onBeforeUnmount(() => mapa.value?.remove())
     animation: none;
     transform: scale(1.8);
   }
+}
+
+/* grupo de unidades normais próximas: verde, com o número */
+.grupo-unidades {
+  display: flex;
+  font-size: 12px;
+  font-weight: 700;
+  color: #fff;
+  background: rgb(22 163 74 / 90%);
+  border: 3px solid rgb(255 255 255 / 85%);
+  border-radius: 50%;
+  box-shadow: 0 0 0 4px rgb(22 163 74 / 25%);
+  align-items: center;
+  justify-content: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.grupo-unidades--apagado {
+  opacity: 0.4;
 }
 
 .popup-unidade .leaflet-popup-content {

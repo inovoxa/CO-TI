@@ -9,8 +9,13 @@
         <div class="bv__texto">
           <h2>{{ saudacao }}, {{ username }}</h2>
           <p>{{ hoje }} · Centro de Tecnologia da Informação</p>
-          <el-tooltip v-if="versao" :disabled="!versao.commit" :content="`commit ${versao.commit}`" placement="bottom">
-            <p class="bv__versao">CTI {{ rotuloVersao }}</p>
+          <el-tooltip
+            v-if="versao && admin"
+            :disabled="!versao.commit"
+            :content="`commit ${versao.commit}`"
+            placement="bottom"
+          >
+            <p class="bv__versao">{{ rotuloVersao }}</p>
           </el-tooltip>
         </div>
         <div class="bv__acoes">
@@ -22,6 +27,19 @@
           </el-button>
         </div>
       </div>
+      <nav v-if="atalhos.length" class="atalhos" aria-label="Acesso rápido">
+        <button
+          v-for="a in atalhos"
+          :key="a.rota"
+          type="button"
+          class="atalho"
+          :title="a.novaAba ? `${a.nome} (abre em outra aba)` : a.nome"
+          @click="abrirAtalho(a)"
+        >
+          <Icon :icon="a.icone" :size="18" :style="{ color: a.cor }" />
+          <span>{{ a.nome }}</span>
+        </button>
+      </nav>
     </el-card>
 
     <el-alert
@@ -41,15 +59,23 @@
     </el-alert>
 
     <el-skeleton :loading="loading" animated :rows="3" class="mt-12px">
-      <section v-for="g in grupos" :key="g.titulo" class="grupo">
-        <h3>{{ g.titulo }}</h3>
-        <div class="grid-kpi">
-          <Kpi v-for="k in g.kpis" :key="k.label" v-bind="k" />
-        </div>
-      </section>
+      <!-- os grupos dividem a linha conforme o número de cartões: "Para você" (2) cabe ao lado do Service Desk (4) -->
+      <div class="grupos">
+        <section
+          v-for="g in grupos"
+          :key="g.titulo"
+          class="grupo"
+          :style="{ flexGrow: g.kpis.length, flexBasis: `${g.kpis.length * 165}px` }"
+        >
+          <h3>{{ g.titulo }}</h3>
+          <div class="grid-kpi" :style="{ gridTemplateColumns: `repeat(${g.kpis.length}, minmax(0, 1fr))` }">
+            <Kpi v-for="k in g.kpis" :key="k.label" v-bind="k" />
+          </div>
+        </section>
+      </div>
     </el-skeleton>
 
-    <div class="cols">
+    <div class="cols" :class="{ 'cols--uma': !temMapa }">
       <div class="col">
         <el-card shadow="never" :body-style="{ padding: '0' }">
           <template #header>
@@ -118,24 +144,6 @@
             </li>
           </ul>
         </el-card>
-      </div>
-
-      <div class="col">
-        <el-card shadow="never">
-          <template #header><div class="ch">Acesso rápido</div></template>
-          <div class="atalhos">
-            <button
-              v-for="a in atalhos"
-              :key="a.rota"
-              type="button"
-              class="atalho"
-              @click="ir(a.rota)"
-            >
-              <Icon :icon="a.icone" :size="22" :style="{ color: a.cor }" />
-              <span>{{ a.nome }}</span>
-            </button>
-          </div>
-        </el-card>
 
         <el-card
           v-if="eventos.length"
@@ -157,11 +165,59 @@
               <div>
                 <span class="m">{{ ESTADOS[e.estado]?.rotulo }}</span>
                 <p
-                  >{{ e.monitorNome }}<template v-if="e.msg"> · {{ e.msg }}</template></p
+                  >{{ e.monitorNome
+                  }}<template v-if="detalhe(e)"> · {{ detalhe(e) }}</template></p
                 >
               </div>
             </li>
           </ol>
+        </el-card>
+      </div>
+
+      <div v-if="temMapa" class="col">
+        <el-card shadow="never" :body-style="{ padding: '0' }" class="card-mapa">
+          <template #header>
+            <div class="ch">
+              Mapa das unidades
+              <small class="contagem">
+                <i class="is-ok"></i>{{ n(monitor.contagemStatus.ok) }}
+                <i class="is-atencao"></i>{{ n(monitor.contagemStatus.atencao) }}
+                <i class="is-critico"></i>{{ n(monitor.contagemStatus.critico) }}
+              </small>
+              <el-link type="primary" :underline="false" @click="ir('MonitorVisaoGeral')">
+                Abrir mapa
+              </el-link>
+            </div>
+          </template>
+          <div
+            class="mini-mapa"
+            role="link"
+            tabindex="0"
+            title="Abrir o mapa das unidades"
+            @click="ir('MonitorVisaoGeral')"
+            @keydown.enter="ir('MonitorVisaoGeral')"
+          >
+            <MapaUnidades :unidades="monitor.unidades" :interativo="false" />
+          </div>
+          <ul v-if="comProblema.length" class="lista problemas">
+            <li
+              v-for="u in comProblema.slice(0, 4)"
+              :key="u.id"
+              @click="ir('MonitorVisaoGeral', { unidade: u.id })"
+            >
+              <i :class="`ponto is-${u.kpi?.status}`"></i>
+              <div class="lista__corpo">
+                <p>{{ u.name }}</p>
+                <small>{{ motivo(u) }}</small>
+              </div>
+            </li>
+            <li v-if="comProblema.length > 4" class="vazio">
+              e mais {{ comProblema.length - 4 }} com atenção ou problema
+            </li>
+          </ul>
+          <p v-else-if="monitor.unidades.length" class="tudo-normal">
+            Todas as {{ n(monitor.unidades.length) }} unidades normais.
+          </p>
         </el-card>
       </div>
     </div>
@@ -170,10 +226,14 @@
 
 <script lang="ts" setup>
 import { formatTime } from '@/utils'
-import { checkPermi } from '@/utils/permission'
+import { checkPermi, checkRole } from '@/utils/permission'
 import { useUserStore } from '@/store/modules/user'
 import { useRouter } from 'vue-router'
 import Kpi from '@/views/monitor/components/Kpi.vue'
+import MapaUnidades from '@/views/monitor/components/MapaUnidades.vue'
+import { useMonitorStore } from '@/store/modules/monitor'
+import { useMonitorSocket } from '@/hooks/web/useMonitorSocket'
+import type { MonitorUnit } from '@/api/monitor'
 import * as Itsm from '@/api/itsm'
 import * as Monitoramento from '@/api/monitoramento'
 import * as Inventario from '@/api/inventario'
@@ -201,9 +261,10 @@ const versao = ref<{ versao: string; commit: string }>()
 const rotuloVersao = computed(() => {
   const v = versao.value
   if (!v) return ''
-  if (v.versao === 'main') return `em desenvolvimento${v.commit ? ` (${v.commit})` : ''}`
-  if (v.versao === 'local') return 'compilado no servidor'
-  return v.versao
+  // a versão interessa a quem dá suporte: só o administrador vê
+  if (v.versao === 'main') return v.commit ? `Versão ${v.commit}` : 'Versão de desenvolvimento'
+  if (v.versao === 'local') return 'Versão compilada no servidor'
+  return `Versão ${v.versao}`
 })
 Infra.getVersao()
   .then((v) => (versao.value = v))
@@ -216,7 +277,10 @@ const link = (rota: string, query?: Record<string, any>) =>
   tem(rota) ? { name: rota, query } : undefined
 const n = (v?: number) => (v ?? 0).toLocaleString('pt-BR')
 
-const ATALHOS = [
+const admin = checkRole(['super_admin'])
+
+type Atalho = { rota: string; nome: string; icone: string; cor: string; novaAba?: boolean }
+const ATALHOS: Atalho[] = [
   { rota: 'ItsmCatalogo', nome: 'Catálogo de serviços', icone: 'ep:grid', cor: '#409eff' },
   { rota: 'ItsmPortal', nome: 'Meus chamados', icone: 'ep:chat-line-square', cor: '#409eff' },
   { rota: 'ItsmKb', nome: 'Base de conhecimento', icone: 'ep:reading', cor: '#67c23a' },
@@ -226,15 +290,44 @@ const ATALHOS = [
   { rota: 'AtendimentoConversa', nome: 'Conversas', icone: 'ep:chat-line-round', cor: '#25d366' },
   { rota: 'InventarioAtivo', nome: 'Inventário', icone: 'ep:monitor', cor: '#8e44ad' },
   { rota: 'MonitoramentoMonitor', nome: 'Monitoramento', icone: 'ep:odometer', cor: '#f56c6c' },
-  {
-    rota: 'MonitorVisaoGeral',
-    nome: 'Centro de Operações',
-    icone: 'ep:data-board',
-    cor: '#f56c6c'
-  },
+  { rota: 'MonitorVisaoGeral', nome: 'Mapa das unidades', icone: 'ep:map-location', cor: '#16a34a' },
+  { rota: 'MonitorTelao', nome: 'Telão', icone: 'ep:data-board', cor: '#f56c6c', novaAba: true },
   { rota: 'AssistenteInterno', nome: 'Assistente IA', icone: 'ep:magic-stick', cor: '#7c3aed' }
 ]
 const atalhos = ATALHOS.filter((a) => tem(a.rota))
+/** O telão é para a TV da sala: abre em outra aba, sem o menu */
+const abrirAtalho = (a: Atalho) =>
+  a.novaAba ? window.open(router.resolve({ name: a.rota }).href, '_blank') : ir(a.rota)
+
+// ---------- mapa das unidades (só para quem pode abrir o mapa)
+const temMapa = tem('MonitorVisaoGeral')
+const monitor = useMonitorStore()
+if (temMapa) {
+  monitor.carregar().catch(() => undefined)
+  // cores ao vivo, pela mesma conexão do Centro de Operações
+  useMonitorSocket()
+}
+const PESO = { critico: 0, atencao: 1, ok: 2 } as const
+const comProblema = computed(() =>
+  monitor.unidades
+    .filter((u) => u.kpi && u.kpi.status !== 'ok')
+    .sort((a, b) => PESO[a.kpi!.status] - PESO[b.kpi!.status] || a.name.localeCompare(b.name, 'pt-BR'))
+)
+/** Por que a unidade não está verde, em poucas palavras */
+const motivo = (u: MonitorUnit) => {
+  const k = u.kpi!
+  if (k.link === 'offline') return 'link principal fora do ar'
+  const fora = k.servicosTotal - k.servicosNoAr
+  if (fora > 0) return `${fora} de ${k.servicosTotal} ${k.servicosTotal === 1 ? 'serviço' : 'serviços'} fora do ar`
+  if (k.link === 'degradado') return 'link lento ou instável'
+  if (k.slaVencido) return `${k.slaVencido} ${k.slaVencido === 1 ? 'chamado' : 'chamados'} com SLA vencido`
+  if (k.latenciaMs > 120) return `resposta lenta (${k.latenciaMs} ms)`
+  return `disponibilidade de ${k.disponibilidade.toFixed(1)}% em 24 h`
+}
+
+/** "no ar no Kuma" só repete o estado ao lado: mostra a mensagem só quando ela diz algo a mais */
+const detalhe = (e: Monitoramento.Evento) =>
+  e.msg && !/^(no ar|fora do ar|lento|em manutenção|pausado)( no kuma)?$/i.test(e.msg.trim()) ? e.msg : ''
 
 const loading = ref(true)
 const meus = ref<Itsm.Chamado[]>([])
@@ -386,7 +479,8 @@ const carregar = async () => {
     checkPermi(['monitoramento:monitor:query']) &&
       Promise.all([Monitoramento.getContagens(), Monitoramento.getEventos(2)]).then(([c, e]) => {
         monitores.value = c
-        eventos.value = e.slice(0, 8)
+        // as quedas primeiro, depois o resto; cada parte da mais nova para a mais antiga
+        eventos.value = [...e.filter((x) => x.estado === 0), ...e.filter((x) => x.estado !== 0)].slice(0, 8)
       }),
     checkPermi(['inventario:ativo:query']) &&
       Inventario.getContagens().then((c) => {
@@ -440,7 +534,14 @@ carregar()
   gap: 8px;
 }
 
+.grupos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+}
+
 .grupo {
+  min-width: 0;
   margin-top: 14px;
 
   h3 {
@@ -455,7 +556,6 @@ carregar()
 
 .grid-kpi {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 10px;
 }
 
@@ -466,8 +566,16 @@ carregar()
   margin-top: 16px;
 }
 
+.cols--uma {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .col {
   min-width: 0;
+
+  > .el-card:first-child {
+    margin-top: 0;
+  }
 }
 
 .ch {
@@ -547,30 +655,105 @@ carregar()
   min-width: 0;
 }
 
+/* atalhos numa faixa logo abaixo da saudação: o primeiro clique do dia sem rolar a página */
 .atalhos {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: 8px;
+  padding-top: 14px;
+  margin-top: 14px;
+  border-top: 1px solid var(--el-border-color-lighter);
 }
 
 .atalho {
-  display: flex;
-  padding: 12px 6px;
-  font-size: 12px;
+  display: inline-flex;
+  padding: 7px 12px;
+  font-size: 13px;
   color: var(--el-text-color-primary);
-  text-align: center;
   cursor: pointer;
-  background: var(--el-bg-color);
+  background: var(--el-fill-color-lighter);
   border: 1px solid var(--el-border-color-lighter);
-  border-radius: 8px;
-  flex-direction: column;
+  border-radius: 999px;
   align-items: center;
-  gap: 6px;
+  gap: 7px;
+  transition:
+    border-color 0.15s,
+    background-color 0.15s;
 
   &:hover {
     background: var(--el-fill-color-light);
     border-color: var(--el-color-primary-light-5);
   }
+
+  &:focus-visible {
+    outline: 2px solid var(--el-color-primary);
+    outline-offset: 2px;
+  }
+}
+
+.contagem {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-variant-numeric: tabular-nums;
+
+  i {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    margin-left: 6px;
+    border-radius: 50%;
+  }
+}
+
+.is-ok {
+  background: var(--el-color-success);
+}
+
+.is-atencao {
+  background: var(--el-color-warning);
+}
+
+.is-critico {
+  background: var(--el-color-danger);
+}
+
+/* o mapa pequeno só mostra; clicar em qualquer ponto abre o mapa completo */
+.mini-mapa {
+  height: 300px;
+  cursor: pointer;
+
+  > * {
+    pointer-events: none;
+  }
+
+  :deep(.mapa) {
+    min-height: 0;
+    border-radius: 0;
+  }
+}
+
+.problemas {
+  border-top: 1px solid var(--el-border-color-lighter);
+
+  li {
+    padding: 8px 16px;
+  }
+
+  .ponto {
+    flex: none;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+  }
+}
+
+.tudo-normal {
+  padding: 10px 16px;
+  margin: 0;
+  font-size: 13px;
+  color: var(--el-text-color-secondary);
+  border-top: 1px solid var(--el-border-color-lighter);
 }
 
 .feed {
@@ -619,7 +802,7 @@ carregar()
 
 @media (width <= 1100px) {
   .grid-kpi {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
   }
 
   .cols {

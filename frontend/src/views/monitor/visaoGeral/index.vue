@@ -22,10 +22,22 @@ label="Serviços no ar" :valor="`${int(t.servOn)}/${int(t.servTot)}`" :apoio="t.
       <el-card shadow="never" class="card-mapa" :body-style="{ padding: '0' }">
         <template #header>
           <div class="ch">Unidades no mapa <small>clique numa unidade para ver a rede dela</small>
-            <span class="leg"><i class="is-ok"></i>{{ store.contagemStatus.ok }} <i class="is-atencao"></i>{{ store.contagemStatus.atencao }} <i class="is-critico"></i>{{ store.contagemStatus.critico }}</span>
+            <span class="leg" role="group" aria-label="Filtrar o mapa pela cor">
+              <el-tooltip v-for="c in CORES" :key="c.status" placement="top" :content="c.explica">
+                <button
+                  type="button"
+                  :class="['leg__item', { 'is-ativo': filtro.includes(c.status), 'is-apagado': filtro.length && !filtro.includes(c.status) }]"
+                  :aria-pressed="filtro.includes(c.status)"
+                  @click="alternar(c.status)"
+                >
+                  <i :class="`is-${c.status}`"></i>{{ store.contagemStatus[c.status] }}
+                </button>
+              </el-tooltip>
+              <el-link v-if="filtro.length" type="primary" :underline="false" class="ml-6px" @click="filtro = []">mostrar todas</el-link>
+            </span>
           </div>
         </template>
-        <MapaUnidades :unidades="store.unidades" :selecionada="store.unidadeId" @selecionar="store.setUnidade" />
+        <MapaUnidades :unidades="store.unidades" :selecionada="store.unidadeId" :filtro="filtro" @selecionar="store.setUnidade" />
       </el-card>
 
       <el-card shadow="never" :body-style="{ padding: '0' }">
@@ -46,7 +58,8 @@ label="Serviços no ar" :valor="`${int(t.servOn)}/${int(t.servTot)}`" :apoio="t.
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
+import type { Status } from '@/api/monitor'
 import { useRoute, useRouter } from 'vue-router'
 import { useMonitorStore } from '@/store/modules/monitor'
 import MonitorHeader from '../components/MonitorHeader.vue'
@@ -85,6 +98,21 @@ const ir = (...nomes: string[]) => {
   return name ? { name, query: route.query } : undefined
 }
 const abrirTelao = () => window.open(router.resolve({ name: 'MonitorTelao' }).href, '_blank')
+
+/** O que cada cor quer dizer (a mesma regra do servidor, MonitorKpiService.calcularStatus) */
+const CORES: { status: Status; explica: string }[] = [
+  { status: 'ok', explica: 'Normal: link no ar, todos os serviços no ar e nenhum chamado com SLA vencido. Clique para ver só estas.' },
+  {
+    status: 'atencao',
+    explica: 'Atenção: link lento, resposta acima de 120 ms, disponibilidade abaixo de 98% em 24 h, algum serviço fora ou chamado com SLA vencido. Clique para ver só estas.'
+  },
+  { status: 'critico', explica: 'Com problema: link principal fora do ar ou menos de 90% dos serviços da unidade no ar. Clique para ver só estas.' }
+]
+/** Cores que o mapa mostra (vazio = todas) */
+const filtro = ref<Status[]>([])
+const alternar = (s: Status) => {
+  filtro.value = filtro.value.includes(s) ? filtro.value.filter((x) => x !== s) : [...filtro.value, s]
+}
 </script>
 
 <style scoped lang="scss">
@@ -99,7 +127,14 @@ const abrirTelao = () => window.open(router.resolve({ name: 'MonitorTelao' }).hr
 }
 .leg {
   margin-left: auto; display: inline-flex; align-items: center; gap: 4px; font-weight: 400; font-size: 12px;
-  i { display: inline-block; width: 8px; height: 8px; margin-left: 6px; border-radius: 50%; }
+  i { display: inline-block; width: 8px; height: 8px; margin-right: 4px; border-radius: 50%; }
+  .leg__item {
+    display: inline-flex; align-items: center; padding: 2px 8px; font: inherit; color: inherit; cursor: pointer;
+    background: none; border: 1px solid transparent; border-radius: 999px;
+    &:hover { border-color: var(--el-border-color); }
+    &.is-ativo { background: var(--el-fill-color); border-color: var(--el-border-color); font-weight: 600; }
+    &.is-apagado { opacity: 0.45; }
+  }
   .is-ok { background: var(--el-color-success); } .is-atencao { background: var(--el-color-warning); } .is-critico { background: var(--el-color-danger); }
 }
 .feed {
