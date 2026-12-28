@@ -142,6 +142,53 @@ class SinoMonitorServiceTest {
         assertEquals("venceu há 3 dias", SinoMonitorService.prazo(-3));
     }
 
+    @Test
+    @SuppressWarnings("unchecked")
+    void quedasDaMesmaRodadaViramUmAvisoSoPorPessoa() {
+        List<SinoMonitorService.Queda> quedas = List.of(
+                new SinoMonitorService.Queda(monitor(DEPT), "Centro"),
+                new SinoMonitorService.Queda(monitorDe(8L, 200L), "Escola"),
+                new SinoMonitorService.Queda(monitorDe(9L, 200L), "Posto"));
+
+        service.cairam(quedas);
+
+        // quem vê tudo: um aviso com as 3
+        ArgumentCaptor<Map<String, Object>> params = ArgumentCaptor.forClass(Map.class);
+        verify(notifySendService).sendSingleNotifyToAdmin(eq(ADMIN), eq(SinoMonitorService.MODELO_CAIRAM), params.capture());
+        assertEquals(3, params.getValue().get("quantidade"));
+        assertEquals("Centro, Escola, Posto", params.getValue().get("monitores"));
+        verify(notifySendService, times(1)).sendSingleNotifyToAdmin(eq(NOC), any(), anyMap());
+        // o gestor do departamento só enxerga uma: recebe o aviso normal de queda
+        verify(notifySendService).sendSingleNotifyToAdmin(eq(GESTOR_DA_UNIDADE), eq(SinoMonitorService.MODELO_CAIU), anyMap());
+        // o de outro departamento enxerga duas: aviso agrupado com as duas
+        verify(notifySendService).sendSingleNotifyToAdmin(eq(GESTOR_DE_OUTRA), eq(SinoMonitorService.MODELO_CAIRAM), anyMap());
+        verify(notifySendService, never()).sendSingleNotifyToAdmin(eq(DESATIVADO), any(), anyMap());
+    }
+
+    @Test
+    void umaQuedaSoUsaOAvisoDeSempre() {
+        service.cairam(List.of(new SinoMonitorService.Queda(monitor(DEPT), "Centro")));
+
+        verify(notifySendService).sendSingleNotifyToAdmin(eq(ADMIN), eq(SinoMonitorService.MODELO_CAIU), anyMap());
+        verify(notifySendService, never()).sendSingleNotifyToAdmin(any(), eq(SinoMonitorService.MODELO_CAIRAM), anyMap());
+    }
+
+    @Test
+    void nomesDoAvisoAgrupadoCitamOsPrimeirosEOResto() {
+        List<SinoMonitorService.Queda> l = new java.util.ArrayList<>();
+        for (long i = 1; i <= 7; i++) {
+            l.add(new SinoMonitorService.Queda(monitorDe(i, DEPT), "U" + i));
+        }
+        assertEquals("U1, U2, U3, U4 e mais 3", SinoMonitorService.nomes(l));
+        // sem unidade, vale o nome do monitor; nome repetido aparece uma vez
+        assertEquals("Fila, Centro", SinoMonitorService.nomes(List.of(new SinoMonitorService.Queda(monitor(DEPT), null),
+                new SinoMonitorService.Queda(monitorDe(8L, DEPT), "Centro"), new SinoMonitorService.Queda(monitorDe(9L, DEPT), "Centro"))));
+    }
+
+    private static MonitorDO monitorDe(Long id, Long dept) {
+        return MonitorDO.builder().id(id).nome("Link " + id).deptId(dept).ultimaMsg("sem resposta").build();
+    }
+
     private static MonitorDO monitor(Long dept) {
         return MonitorDO.builder().id(7L).nome("Fila").deptId(dept).ultimaMsg("código 503").build();
     }

@@ -346,9 +346,8 @@ public class ExecucaoMonitores {
                 m.setChamadoId(chamadoId);
                 monMonitorMapper.updateById(MonitorDO.builder().id(m.getId()).chamadoId(chamadoId).build());
             }
-            if (t.avisar()) {
-                sinoMonitorService.caiu(m, unidade, link); // no sino só a queda: o reaviso continua apenas nos canais
-            }
+            // o sino não avisa aqui: o SinoQuedasJob avisa só se a queda durar alguns minutos (piscada não avisa) e junta
+            // as quedas da mesma rodada num aviso só
             canalService.avisar(new CanalService.Aviso(t.reaviso() ? "reaviso" : "caiu", m, unidade, m.getUltimaMsg(), null, link));
         } else if (t.estado() == Estados.NO_AR && t.avisar()) {
             Long fora = anterior != null && anterior == Estados.FORA && desdeAnterior != null

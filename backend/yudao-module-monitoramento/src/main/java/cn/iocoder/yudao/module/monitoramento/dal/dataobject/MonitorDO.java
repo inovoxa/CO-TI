@@ -81,6 +81,8 @@ public class MonitorDO extends BaseDO {
     private Integer certDias;
     private LocalDateTime certValidade;
     private LocalDateTime certAvisadoValidade;
+    /** estado_desde da queda já avisada no sino: a mesma queda não avisa de novo */
+    private LocalDateTime sinoAvisadoDesde;
     private Long chamadoId;
     private Long kumaId;
     /** Coluna gerada no banco: fora do ar (0), pendente (1), o resto (2); para ordenar as listas */

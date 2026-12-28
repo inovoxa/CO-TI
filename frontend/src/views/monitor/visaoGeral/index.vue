@@ -1,7 +1,7 @@
 <!-- Rota: /operacoes/visao-geral · Permissão: system:monitor-screen:query -->
 <template>
   <div class="pg">
-    <MonitorHeader titulo="Visão geral" fonte="Consolida todos os módulos por unidade">
+    <MonitorHeader titulo="Mapa das unidades" fonte="Consolida todos os módulos por unidade">
       <template #acoes>
         <el-button @click="abrirTelao">Abrir telão em tela cheia</el-button>
       </template>
