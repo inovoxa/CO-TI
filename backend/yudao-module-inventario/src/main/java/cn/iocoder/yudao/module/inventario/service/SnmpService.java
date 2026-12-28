@@ -604,11 +604,37 @@ public class SnmpService {
 
     // ======================================================================================= tela
 
-    public List<SnmpVOs.Alvo> alvosConsultados() {
+    /** Quantos IPs a lista não mostra: no máximo {@value #LIMITE_ALVOS} */
+    public static final int LIMITE_ALVOS = 500;
+
+    /**
+     * IPs consultados, os que responderam primeiro (do mais recente) e depois os mudos. Sem o NULLS LAST o Postgres põe
+     * os que nunca responderam no topo, e com mais de 500 mudos os que respondem sumiam da lista.
+     *
+     * @param situacao respondem | pararam | mudos; vazio = todos
+     * @param busca    parte do IP
+     */
+    public List<SnmpVOs.Alvo> alvosConsultados(String situacao, String busca) {
+        return alvosConsultados(situacao, busca, LIMITE_ALVOS);
+    }
+
+    private List<SnmpVOs.Alvo> alvosConsultados(String situacao, String busca, int limite) {
         Map<Long, String> creds = cmdbSnmpCredencialMapper.selectList().stream()
                 .collect(Collectors.toMap(SnmpCredencialDO::getId, SnmpCredencialDO::getNome));
-        List<SnmpAlvoDO> l = cmdbSnmpAlvoMapper.selectList(new LambdaQueryWrapperX<SnmpAlvoDO>().orderByDesc(SnmpAlvoDO::getUltimaResposta)
-                .last("LIMIT 500"));
+        LambdaQueryWrapperX<SnmpAlvoDO> q = new LambdaQueryWrapperX<>();
+        if ("respondem".equals(situacao)) {
+            q.isNotNull(SnmpAlvoDO::getUltimaResposta);
+        } else if ("pararam".equals(situacao)) {
+            q.isNotNull(SnmpAlvoDO::getUltimaResposta).apply("ultima_tentativa > ultima_resposta");
+        } else if ("mudos".equals(situacao)) {
+            q.isNull(SnmpAlvoDO::getUltimaResposta);
+        }
+        String b = busca == null ? "" : busca.trim();
+        if (!b.isEmpty()) {
+            q.like(SnmpAlvoDO::getIp, b);
+        }
+        q.last("ORDER BY ultima_resposta DESC NULLS LAST, ultima_tentativa DESC NULLS LAST, ip LIMIT " + limite);
+        List<SnmpAlvoDO> l = cmdbSnmpAlvoMapper.selectList(q);
         Set<Long> ids = l.stream().map(SnmpAlvoDO::getAtivoId).filter(Objects::nonNull).collect(Collectors.toSet());
         // ativos pela regra de escopo: quem não vê a unidade do ativo não vê o nome
         Map<Long, AtivoDO> ativos = ids.isEmpty() ? Map.of() : cmdbAtivoMapper.selectByIds(ids).stream()
@@ -632,6 +658,32 @@ public class SnmpService {
             vo.setErro(a.getErro());
             return vo;
         }).toList();
+    }
+
+    public SnmpVOs.ResumoAlvos resumoAlvos() {
+        SnmpVOs.ResumoAlvos r = new SnmpVOs.ResumoAlvos();
+        jdbcTemplate.query("SELECT count(*) AS total, count(ultima_resposta) AS respondem,"
+                + " count(*) FILTER (WHERE ultima_resposta IS NOT NULL AND ultima_tentativa > ultima_resposta) AS pararam"
+                + " FROM cmdb.snmp_alvo WHERE deleted = 0", rs -> {
+            r.setTotal(rs.getLong("total"));
+            r.setRespondem(rs.getLong("respondem"));
+            r.setPararam(rs.getLong("pararam"));
+            r.setMudos(r.getTotal() - r.getRespondem());
+        });
+        return r;
+    }
+
+    /** Planilha dos IPs consultados, com o mesmo filtro da tela, sem limite de 500 (credenciais só pelo nome). */
+    public List<cn.iocoder.yudao.framework.excel.core.util.Planilha.Aba> planilhaAlvos(String situacao, String busca) {
+        List<List<Object>> linhas = new ArrayList<>();
+        for (SnmpVOs.Alvo a : alvosConsultados(situacao, busca, 100000)) {
+            linhas.add(Arrays.asList(a.getIp(), Objects.toString(a.getAtivoNome(), ""), Objects.toString(a.getAtivoTipo(), ""),
+                    a.getOrigem() == null ? "inventário" : a.getOrigem(), Objects.toString(a.getCredencial(), ""),
+                    cn.iocoder.yudao.framework.excel.core.util.Planilha.dataHora(a.getUltimaResposta()),
+                    cn.iocoder.yudao.framework.excel.core.util.Planilha.dataHora(a.getUltimaTentativa()), Objects.toString(a.getErro(), "")));
+        }
+        return List.of(new cn.iocoder.yudao.framework.excel.core.util.Planilha.Aba("IPs consultados",
+                List.of("IP", "Ativo", "Tipo", "De onde veio", "Credencial", "Última resposta", "Última tentativa", "Erro"), linhas));
     }
 
     private static void putSe(Map<String, String> m, String k, Object v) {

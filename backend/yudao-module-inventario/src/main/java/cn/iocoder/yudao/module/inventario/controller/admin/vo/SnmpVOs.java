@@ -91,6 +91,18 @@ public final class SnmpVOs {
         private String erro;
     }
 
+    /** Quantos IPs a varredura consulta e quantos respondem: a lista mostra no máximo 500 */
+    @Data
+    public static class ResumoAlvos {
+        private long total;
+        /** Responderam ao menos uma vez */
+        private long respondem;
+        /** Responderam antes, mas não na última tentativa */
+        private long pararam;
+        /** Nunca responderam */
+        private long mudos;
+    }
+
     /** Faixas que o servidor consulta direto, uma por linha (VLAN de gerência de switches e APs) */
     @Data
     public static class FaixasExtras {

@@ -676,8 +676,22 @@ export const salvarCredencialSnmp = (data: CredencialSnmp): Promise<number> =>
   request.post({ url: '/inventario/snmp/credencial', data })
 export const excluirCredencialSnmp = (id: number) =>
   request.delete({ url: '/inventario/snmp/credencial', params: { id } })
-export const getAlvosSnmp = (): Promise<AlvoSnmp[]> =>
-  request.get({ url: '/inventario/snmp/alvos' })
+export type SituacaoAlvoSnmp = '' | 'respondem' | 'pararam' | 'mudos'
+export interface ResumoAlvosSnmp {
+  total: number
+  /** responderam ao menos uma vez */
+  respondem: number
+  /** responderam antes, mas não na última tentativa */
+  pararam: number
+  /** nunca responderam */
+  mudos: number
+}
+export const getAlvosSnmp = (params?: { situacao?: SituacaoAlvoSnmp; busca?: string }): Promise<AlvoSnmp[]> =>
+  request.get({ url: '/inventario/snmp/alvos', params })
+export const getResumoAlvosSnmp = (): Promise<ResumoAlvosSnmp> =>
+  request.get({ url: '/inventario/snmp/alvos/resumo' })
+export const exportarAlvosSnmp = (params?: { situacao?: SituacaoAlvoSnmp; busca?: string }) =>
+  request.download({ url: '/inventario/snmp/alvos/exportar', params })
 export const consultarSnmp = (ip: string): Promise<ResultadoSnmp> =>
   request.post({ url: '/inventario/snmp/consultar', params: { ip }, timeout: 120000 })
 export const varrerSnmp = (): Promise<{

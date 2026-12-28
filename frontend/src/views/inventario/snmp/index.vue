@@ -123,7 +123,36 @@
   </ContentWrap>
 
   <ContentWrap title="IPs consultados">
-    <el-table v-loading="loading" :data="alvos" size="small">
+    <div class="mb-10px flex flex-wrap items-center gap-10px">
+      <el-radio-group v-model="filtroAlvos.situacao" size="small" @change="carregarAlvos">
+        <el-radio-button value="">Todos ({{ resumo?.total ?? '…' }})</el-radio-button>
+        <el-radio-button value="respondem">Respondem ({{ resumo?.respondem ?? '…' }})</el-radio-button>
+        <el-radio-button value="pararam">Pararam de responder ({{ resumo?.pararam ?? '…' }})</el-radio-button>
+        <el-radio-button value="mudos">Nunca responderam ({{ resumo?.mudos ?? '…' }})</el-radio-button>
+      </el-radio-group>
+      <el-input
+        v-model="filtroAlvos.busca"
+        class="!w-200px"
+        clearable
+        placeholder="Parte do IP"
+        size="small"
+        @clear="carregarAlvos"
+        @keyup.enter="carregarAlvos"
+      >
+        <template #prefix><Icon icon="ep:search" /></template>
+      </el-input>
+      <el-button plain size="small" @click="exportarAlvos">
+        <Icon class="mr-4px" icon="ep:download" /> Exportar
+      </el-button>
+      <span
+        v-if="alvos.length >= LIMITE_ALVOS"
+        class="text-12px text-[var(--el-text-color-secondary)]"
+      >
+        Mostrando os {{ LIMITE_ALVOS }} primeiros, os que responderam por último antes. Use o filtro, a busca
+        ou o Exportar para ver todos.
+      </span>
+    </div>
+    <el-table v-loading="loadingAlvos" :data="alvos" size="small">
       <el-table-column label="IP" prop="ip" width="140" />
       <el-table-column label="Ativo" min-width="200">
         <template #default="{ row }">
@@ -349,6 +378,10 @@ const regras = { nome: [{ required: true, message: 'Informe o nome', trigger: 'b
 
 const credenciais = ref<Inv.CredencialSnmp[]>([])
 const alvos = ref<Inv.AlvoSnmp[]>([])
+const resumo = ref<Inv.ResumoAlvosSnmp>()
+const LIMITE_ALVOS = 500
+const filtroAlvos = reactive({ situacao: '' as Inv.SituacaoAlvoSnmp, busca: '' })
+const loadingAlvos = ref(false)
 const loading = ref(true)
 const ip = ref('')
 const consultando = ref(false)
@@ -363,12 +396,28 @@ const quando = (d?: string) =>
 const carregar = async () => {
   loading.value = true
   try {
-    alvos.value = await Inv.getAlvosSnmp()
+    await carregarAlvos()
     if (pode) credenciais.value = await Inv.getCredenciaisSnmp()
   } finally {
     loading.value = false
   }
 }
+
+const carregarAlvos = async () => {
+  loadingAlvos.value = true
+  try {
+    const filtro = { situacao: filtroAlvos.situacao, busca: filtroAlvos.busca.trim() }
+    ;[alvos.value, resumo.value] = await Promise.all([Inv.getAlvosSnmp(filtro), Inv.getResumoAlvosSnmp()])
+  } finally {
+    loadingAlvos.value = false
+  }
+}
+
+const exportarAlvos = async () =>
+  download.excel(
+    await Inv.exportarAlvosSnmp({ situacao: filtroAlvos.situacao, busca: filtroAlvos.busca.trim() }),
+    'ips-snmp.xlsx'
+  )
 
 const abrirCredencial = (c?: Inv.CredencialSnmp) => {
   form.dados = c

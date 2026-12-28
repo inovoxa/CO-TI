@@ -84,8 +84,24 @@ public class SnmpController {
     @GetMapping("/alvos")
     @Operation(summary = "IPs consultados e o resultado da última tentativa")
     @PreAuthorize("@ss.hasPermission('inventario:ativo:query')")
-    public CommonResult<List<SnmpVOs.Alvo>> alvos() {
-        return success(snmpService.alvosConsultados());
+    public CommonResult<List<SnmpVOs.Alvo>> alvos(@RequestParam(required = false) String situacao,
+                                                  @RequestParam(required = false) String busca) {
+        return success(snmpService.alvosConsultados(situacao, busca));
+    }
+
+    @GetMapping("/alvos/resumo")
+    @Operation(summary = "Quantos IPs são consultados, quantos respondem e quantos estão mudos")
+    @PreAuthorize("@ss.hasPermission('inventario:ativo:query')")
+    public CommonResult<SnmpVOs.ResumoAlvos> resumoAlvos() {
+        return success(snmpService.resumoAlvos());
+    }
+
+    @GetMapping("/alvos/exportar")
+    @Operation(summary = "Planilha dos IPs consultados, com o filtro da tela")
+    @PreAuthorize("@ss.hasPermission('inventario:ativo:query')")
+    public void exportarAlvos(@RequestParam(required = false) String situacao, @RequestParam(required = false) String busca,
+                              HttpServletResponse resposta) throws IOException {
+        Planilha.responder(resposta, "ips-snmp.xlsx", snmpService.planilhaAlvos(situacao, busca));
     }
 
     @PostMapping("/consultar")
