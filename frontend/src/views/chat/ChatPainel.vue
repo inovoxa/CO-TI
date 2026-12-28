@@ -381,8 +381,8 @@
           </el-badge>
           <div class="min-w-0 flex-1">
             <div>{{ p.nome }} <el-tag v-if="p.papel === 'admin'" size="small">admin</el-tag></div>
-            <div v-if="p.unidade" class="truncate text-12px text-[var(--el-text-color-secondary)]">
-              {{ p.unidade }}
+            <div class="truncate text-12px text-[var(--el-text-color-secondary)]">
+              {{ [p.unidade, p.id === meuId ? '' : presenca(p)].filter(Boolean).join(' · ') }}
             </div>
           </div>
           <el-button
@@ -493,7 +493,7 @@ import {
 import ChatMensagem from './ChatMensagem.vue'
 import ChatEmojis from './ChatEmojis.vue'
 import download from '@/utils/download'
-import { corDoAvatar, ehAudio, iniciais, nomeDaGravacao } from './aparencia'
+import { corDoAvatar, ehAudio, iniciais, nomeDaGravacao, textoPresenca } from './aparencia'
 
 /** O painel confia no número sequencial: a mensagem nova entra pelo WebSocket e, se faltar alguma, ela é buscada. */
 const props = defineProps<{
@@ -534,8 +534,7 @@ const podeEnviar = computed(() => !!texto.value.trim() || anexos.value.length > 
 const config = reactive<Api.ConfigChat>({ anexosLigados: true, anexoMaxMb: 5, anexosHoras: 0 })
 
 const dataBr = (d: string) => d.split('-').reverse().join('/')
-const presenca = (c: { online?: boolean; inativo?: boolean }) =>
-  c.online ? 'Online' : c.inativo ? 'Inativo (portal aberto em segundo plano)' : 'Fora do chat'
+const presenca = textoPresenca
 const digitandoAgora = computed(() => {
   const nomes = quemDigita(props.conversaId)
   if (!nomes.length) return ''

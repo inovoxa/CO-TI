@@ -1,4 +1,5 @@
 /** Aparência comum às listas do chat: cor do avatar, iniciais e quando foi a última mensagem. */
+import { ref } from 'vue'
 
 // tons médios, legíveis com letra branca nos temas claro e escuro
 const CORES = [
@@ -49,6 +50,46 @@ export const quando = (t?: number) => {
     year: d.getFullYear() === hoje.getFullYear() ? undefined : '2-digit'
   })
 }
+
+// ------------------------------------------------------------------ visto por último
+/** Relógio de meio em meio minuto: "há 5 min" muda sozinho, sem recarregar */
+export const agora = ref(Date.now())
+setInterval(() => (agora.value = Date.now()), 30000)
+
+const horaMinuto = (d: Date) => d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+
+/**
+ * "Visto por último há 5 min", "hoje às 14:32", "ontem às 09:10", "segunda às 17:45", "em 03/12 às 08:00". Vazio se
+ * não se sabe (a pessoa não aparece há mais de 90 dias).
+ */
+export const vistoPorUltimo = (t?: number) => {
+  if (!t) return ''
+  const minutos = Math.floor((agora.value - t) / 60000)
+  if (minutos < 1) return 'Visto por último agora há pouco'
+  if (minutos < 60) return `Visto por último há ${minutos} min`
+  const d = new Date(t)
+  const hoje = new Date(agora.value)
+  const dias = Math.round(
+    (new Date(hoje.toDateString()).getTime() - new Date(d.toDateString()).getTime()) / 86400000
+  )
+  if (dias <= 0) return `Visto por último hoje às ${horaMinuto(d)}`
+  if (dias === 1) return `Visto por último ontem às ${horaMinuto(d)}`
+  if (dias < 7) return `Visto por último ${DIAS[d.getDay()]} às ${horaMinuto(d)}`
+  const data = d.toLocaleDateString('pt-BR', {
+    day: '2-digit',
+    month: '2-digit',
+    year: d.getFullYear() === hoje.getFullYear() ? undefined : '2-digit'
+  })
+  return `Visto por último em ${data} às ${horaMinuto(d)}`
+}
+
+/** Online, inativo ou, fora do chat, quando foi visto por último */
+export const textoPresenca = (p: { online?: boolean; inativo?: boolean; vistoEm?: number }) =>
+  p.online
+    ? 'Online'
+    : p.inativo
+      ? 'Inativo (portal aberto em segundo plano)'
+      : vistoPorUltimo(p.vistoEm) || 'Fora do chat'
 
 // ------------------------------------------------------------------ mensagem de voz
 const AUDIOS: Record<string, string> = { webm: 'audio/webm', ogg: 'audio/ogg', m4a: 'audio/mp4' }

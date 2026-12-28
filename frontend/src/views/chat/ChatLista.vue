@@ -20,7 +20,10 @@
       @click="$emit('abrir', c.id)"
       @keydown.enter="$emit('abrir', c.id)"
     >
-      <span class="foto">
+      <span
+        class="foto"
+        :title="c.tipo === 'direta' && !c.desativado ? textoPresenca(c) : undefined"
+      >
         <el-avatar
           :size="compacto ? 40 : 44"
           :src="c.avatar"
@@ -33,7 +36,6 @@
           v-if="c.tipo === 'direta' && (c.online || c.inativo)"
           class="status"
           :class="c.online ? 'online' : 'inativo'"
-          :title="c.online ? 'No chat agora' : 'Ausente há alguns minutos'"
         ></span>
       </span>
       <div class="texto">
@@ -65,7 +67,7 @@
 
 <script lang="ts" setup>
 import type * as Api from '@/api/chat'
-import { corDoAvatar, iniciais, quando } from './aparencia'
+import { corDoAvatar, iniciais, quando, textoPresenca } from './aparencia'
 
 defineProps<{
   conversas: Api.Conversa[]

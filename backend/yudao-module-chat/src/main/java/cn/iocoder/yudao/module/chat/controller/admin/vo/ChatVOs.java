@@ -102,6 +102,8 @@ public final class ChatVOs {
         private Boolean online;
         /** Com o portal aberto, mas em segundo plano */
         private Boolean inativo;
+        /** Visto por último: quando esteve com o portal à vista (ms) */
+        private Long vistoEm;
     }
 
     @Data
@@ -113,6 +115,8 @@ public final class ChatVOs {
         private String papel;
         private Boolean online;
         private Boolean inativo;
+        /** Visto por último: quando esteve com o portal à vista (ms) */
+        private Long vistoEm;
         /** Até onde a pessoa leu: é o "visto por" das mensagens */
         private Long ultimaLidaSeq;
     }
@@ -129,6 +133,8 @@ public final class ChatVOs {
         private String unidade;
         private Boolean online;
         private Boolean inativo;
+        /** Na conversa direta: quando a outra pessoa esteve com o portal à vista pela última vez (ms) */
+        private Long vistoEm;
         /** Na conversa direta: a outra pessoa foi desativada no sistema e não lê mais o chat */
         private Boolean desativado;
         /** Sem aviso, sem janela e fora do contador; menção ainda avisa */

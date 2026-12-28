@@ -44,6 +44,9 @@ import static cn.iocoder.yudao.module.chat.enums.ErrorCodeConstants.*;
 public class ChatService {
 
     private static final int LIMITE_PAGINA = 100;
+    /** Chave do "visto por último" de cada pessoa no Redis, e por quanto tempo ele vale */
+    private static final String VISTO = "chat:visto:";
+    private static final Duration PRAZO_VISTO = Duration.ofDays(90);
     /** Anexos listados por conversa, no máximo */
     private static final int LIMITE_ANEXOS = 300;
 
@@ -86,6 +89,7 @@ public class ChatService {
                 .orderByAsc(AdminUserDO::getNickname).last("LIMIT 20"));
         Map<Long, String> unidades = unidades(l);
         Map<Long, Boolean> online = presencas(l.stream().map(AdminUserDO::getId).toList());
+        Map<Long, Long> vistos = vistos(l.stream().map(AdminUserDO::getId).toList());
         // só o necessário para reconhecer a pessoa: e-mail e celular ficam de fora
         return l.stream().map(u -> {
             ChatVOs.Pessoa p = new ChatVOs.Pessoa();
@@ -95,6 +99,7 @@ public class ChatService {
             p.setUnidade(unidades.get(u.getId()));
             p.setOnline(Boolean.TRUE.equals(online.get(u.getId())));
             p.setInativo(Boolean.FALSE.equals(online.get(u.getId())));
+            p.setVistoEm(vistos.get(u.getId()));
             return p;
         }).toList();
     }
@@ -106,8 +111,33 @@ public class ChatService {
     public void presenca(Long userId, boolean ativo) {
         try {
             redis.opsForValue().set("chat:online:" + userId, ativo ? "1" : "0", ChatRegras.prazoPresenca(ativo));
+            if (ativo) {
+                // "visto por último": o último momento com o portal à vista
+                redis.opsForValue().set(VISTO + userId, String.valueOf(System.currentTimeMillis()), PRAZO_VISTO);
+            }
         } catch (RuntimeException e) {
             log.warn("[presenca][{}: {}]", userId, e.getMessage());
+        }
+    }
+
+    /** Pessoa → quando esteve com o portal à vista pela última vez (ms); quem não aparece há 90 dias fica de fora. */
+    private Map<Long, Long> vistos(Collection<Long> ids) {
+        if (ids.isEmpty()) {
+            return Map.of();
+        }
+        try {
+            List<Long> lista = new ArrayList<>(ids);
+            List<String> v = redis.opsForValue().multiGet(lista.stream().map(i -> VISTO + i).toList());
+            Map<Long, Long> r = new HashMap<>();
+            for (int i = 0; v != null && i < lista.size(); i++) {
+                if (v.get(i) != null && v.get(i).matches("\\d{1,15}")) {
+                    r.put(lista.get(i), Long.parseLong(v.get(i)));
+                }
+            }
+            return r;
+        } catch (RuntimeException e) {
+            log.warn("[visto][{}]", e.getMessage());
+            return Map.of();
         }
     }
 
@@ -798,6 +828,7 @@ public class ChatService {
         Set<Long> pessoas = todos.stream().map(ChatParticipanteDO::getUserId).collect(Collectors.toSet());
         Map<Long, AdminUserDO> us = usuarios(pessoas);
         Map<Long, Boolean> online = presencas(pessoas);
+        Map<Long, Long> vistos = vistos(pessoas);
         Map<Long, String> unidades = unidades(us.values());
         Map<Long, ChatAusenciaDO> ausencias = chatAusenciaMapper.selectList(new LambdaQueryWrapperX<ChatAusenciaDO>()
                         .in(ChatAusenciaDO::getUserId, pessoas).eq(ChatAusenciaDO::getAtiva, true)).stream()
@@ -828,6 +859,7 @@ public class ChatService {
                     r.setAvatar(u == null ? null : u.getAvatar());
                     r.setOnline(Boolean.TRUE.equals(online.get(o.getUserId())));
                     r.setInativo(Boolean.FALSE.equals(online.get(o.getUserId())));
+                    r.setVistoEm(vistos.get(o.getUserId()));
                     r.setDesativado(u == null || !CommonStatusEnum.isEnable(u.getStatus()));
                     ChatAusenciaDO aus = ausencias.get(o.getUserId());
                     r.setAusente(aus != null);
@@ -851,6 +883,7 @@ public class ChatService {
                     m.setUnidade(unidades.get(p.getUserId()));
                     m.setOnline(Boolean.TRUE.equals(online.get(p.getUserId())));
                     m.setInativo(Boolean.FALSE.equals(online.get(p.getUserId())));
+                    m.setVistoEm(vistos.get(p.getUserId()));
                     m.setUltimaLidaSeq(Math.max(p.getUltimaLidaSeq(), p.getDesdeSeq()));
                     return m;
                 }).sorted(Comparator.comparing(ChatVOs.Membro::getNome)).toList());

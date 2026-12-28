@@ -8,6 +8,8 @@ export interface Pessoa {
   online?: boolean
   /** portal aberto, mas em segundo plano */
   inativo?: boolean
+  /** visto por último: quando esteve com o portal à vista (ms) */
+  vistoEm?: number
 }
 
 export interface Membro {
@@ -18,6 +20,8 @@ export interface Membro {
   papel: 'admin' | 'membro'
   online?: boolean
   inativo?: boolean
+  /** visto por último (ms) */
+  vistoEm?: number
   /** até onde a pessoa leu: é o "visto por" */
   ultimaLidaSeq?: number
 }
@@ -32,6 +36,8 @@ export interface Conversa {
   unidade?: string
   online?: boolean
   inativo?: boolean
+  /** conversa direta: quando a outra pessoa foi vista por último (ms) */
+  vistoEm?: number
   /** conversa direta com pessoa desativada no sistema */
   desativado?: boolean
   silenciada?: boolean
