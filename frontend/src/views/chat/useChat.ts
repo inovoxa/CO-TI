@@ -111,9 +111,14 @@ export const fecharJanela = () => {
 }
 export const alternarJanela = () => (janela.aberta ? fecharJanela() : abrirJanela())
 
-/** Abre a conversa numa janela só dela; sai da principal, que volta para a lista. */
-export const abrirSolta = (id: number) => {
-  const cabem = cabemSoltas()
+/**
+ * Abre a conversa numa janela só dela; sai da principal, que volta para a lista. Sem espaço na tela (tela estreita),
+ * abre na principal.
+ *
+ * @param folgaDireita distância da borda direita (maior com o assistente aberto)
+ */
+export const abrirSolta = (id: number, folgaDireita = 20) => {
+  const cabem = cabemSoltas(folgaDireita)
   if (!cabem) return abrirJanela(id)
   if (janela.conversaId === id) janela.conversaId = null
   janela.novas = janela.novas.filter((x) => x !== id)
@@ -134,11 +139,17 @@ export const alternarMinimizada = (id: number) => {
 /** Mensagem nova: a conversa pode abrir ao lado da que está na principal, sem tirar a pessoa de onde está. */
 export const abrirAoLado = (id: number) =>
   janela.conversaId && janela.conversaId !== id ? abrirSolta(id) : abrirJanela(id)
-/** Já está numa janela solta: traz ela de volta em vez de abrir a mesma conversa duas vezes. */
-export const mostrarConversa = (id: number) => {
+/**
+ * Clique numa conversa (lista, aviso de mensagem nova, notificação): abre numa janela própria e a lista continua na
+ * principal, para conversar com várias pessoas ao mesmo tempo. Já está numa janela solta: traz ela de volta em vez de
+ * abrir a mesma conversa duas vezes.
+ */
+export const mostrarConversa = (id: number, folgaDireita = 20) => {
   const s = soltas.find((x) => x.id === id)
-  if (s) s.minimizada = false
-  else abrirAoLado(id)
+  if (s) {
+    s.minimizada = false
+    janela.novas = janela.novas.filter((x) => x !== id)
+  } else abrirSolta(id, folgaDireita)
 }
 
 const nomeDaConversa = (id: number, m?: Api.Mensagem) =>
@@ -175,7 +186,8 @@ const aoChegar = (m: Api.Mensagem, meuId: number) => {
   // já tem janela solta (minimizada): o número de não lidas aparece nela, sem abrir outra
   if (soltas.some((s) => s.id === m.conversaId)) return
   if (!janela.aberta) {
-    abrirJanela(m.conversaId)
+    // numa janela própria, como o clique na lista (sem espaço na tela, abre na principal)
+    abrirSolta(m.conversaId)
   } else if (janela.conversaId !== m.conversaId && !janela.novas.includes(m.conversaId)) {
     // não tira a pessoa da conversa em que está: avisa no topo da janela
     janela.novas.push(m.conversaId)

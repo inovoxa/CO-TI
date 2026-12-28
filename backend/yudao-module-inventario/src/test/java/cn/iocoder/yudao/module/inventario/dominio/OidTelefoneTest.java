@@ -6,6 +6,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import static cn.iocoder.yudao.module.inventario.dominio.OidTelefone.FIRMWARE;
+import static cn.iocoder.yudao.module.inventario.dominio.OidTelefone.MODELO;
 import static cn.iocoder.yudao.module.inventario.dominio.OidTelefone.NUMERO;
 import static cn.iocoder.yudao.module.inventario.dominio.OidTelefone.SERIE;
 import static org.junit.jupiter.api.Assertions.*;
@@ -97,6 +99,32 @@ class OidTelefoneTest {
         assertTrue(OidTelefone.oidValido("1.3.6.1.4.1.6889.2.69.5.1.92.0"));
         assertFalse(OidTelefone.oidValido("1.3.6.1.4.1.x"));
         assertFalse(OidTelefone.oidValido("2.5.4"));
+    }
+
+    @Test
+    void modeloEFirmwareBatemSemEspacoNemV() {
+        assertTrue(OidTelefone.bate(MODELO, "9608G", "9608 g"));
+        assertFalse(OidTelefone.bate(MODELO, "9611G", "9608G"));
+        assertTrue(OidTelefone.bate(FIRMWARE, "6.8.5.04", "v6.8.5.04"));
+        assertFalse(OidTelefone.bate(FIRMWARE, "6.8.5.04", "6.8.5"));
+        Map<String, String> arvore = new LinkedHashMap<>();
+        arvore.put("1.3.6.1.4.1.6889.2.69.6.1.4.0", "Avaya Phone");
+        arvore.put("1.3.6.1.4.1.6889.2.69.6.1.5.0", "J139");
+        arvore.put("1.3.6.1.4.1.6889.2.69.6.1.6.0", "4.0.13.0.6");
+        assertEquals(List.of("1.3.6.1.4.1.6889.2.69.6.1.5.0"), OidTelefone.candidatos(MODELO, arvore, "j139"));
+        assertEquals(List.of("1.3.6.1.4.1.6889.2.69.6.1.6.0"), OidTelefone.candidatos(FIRMWARE, arvore, "4.0.13.0.6"));
+    }
+
+    @Test
+    void modeloMaisPrecisoQueODoAparelhoFica() {
+        // digitado antes de o aparelho responder, ou já lido pelo OID: fica o exato
+        assertEquals("9608G", OidTelefone.modeloMaisPreciso("9608G", null, "Avaya Phone"));
+        assertEquals("9608G", OidTelefone.modeloMaisPreciso("9608G", "Avaya Phone", "avaya  phone"));
+        // o mesmo que o aparelho diz, ou nada guardado: vale o do aparelho
+        assertNull(OidTelefone.modeloMaisPreciso("Avaya Phone", "Avaya Phone", "Avaya Phone"));
+        assertNull(OidTelefone.modeloMaisPreciso(null, null, "Avaya Phone"));
+        // outro aparelho no mesmo IP (o que ele informa mudou): o guardado era do anterior
+        assertNull(OidTelefone.modeloMaisPreciso("9608G", "Avaya Phone", "Yealink T31P"));
     }
 
 }

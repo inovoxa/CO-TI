@@ -15,6 +15,7 @@ import cn.iocoder.yudao.module.inventario.dal.mysql.CmdbRedeDispositivoMapper;
 import cn.iocoder.yudao.module.inventario.dal.mysql.CmdbSnmpAlvoMapper;
 import cn.iocoder.yudao.module.inventario.dal.mysql.CmdbSnmpCredencialMapper;
 import cn.iocoder.yudao.module.inventario.dominio.Normalizacao;
+import cn.iocoder.yudao.module.inventario.dominio.OidTelefone;
 import cn.iocoder.yudao.module.inventario.dominio.Faixas;
 import cn.iocoder.yudao.module.inventario.dominio.PortasSwitch;
 import cn.iocoder.yudao.module.inventario.dominio.SnmpLeitura;
@@ -572,12 +573,21 @@ public class SnmpService {
             componentes.add(new Normalizacao.Componente("rede", (i.mac() == null ? "" : i.mac()) + "|" + i.indice() + "|" + i.descricao(),
                     i.descricao() + (i.estado() == null ? "" : " · " + i.estado()), d));
         }
-        Normalizacao.Resultado n = new Normalizacao.Resultado(r.resumo(), componentes, List.of());
+        // telefone: o modelo exato (digitado ou lido pelo OID do modelo) não volta a ser o genérico da descrição ("Avaya Phone")
+        Normalizacao.Resumo resumo = r.resumo();
+        String modeloDoAparelho = resumo.modelo();
+        if (existente != null && "telefone".equals(existente.getTipo())) {
+            String preciso = OidTelefone.modeloMaisPreciso(existente.getModelo(), existente.getModeloAparelho(), modeloDoAparelho);
+            if (preciso != null) {
+                resumo = resumo.comModelo(preciso);
+            }
+        }
+        Normalizacao.Resultado n = new Normalizacao.Resultado(resumo, componentes, List.of());
         String versao = "SNMP " + Optional.ofNullable(r.sysObjectId()).orElse("");
         Long id = inventarioAgenteService.gravarResultado(n, deviceId, versao.strip(), "snmp");
         AtivoDO gravado = cmdbAtivoMapper.selectById(id);
         AtivoDO m = AtivoDO.builder().id(id).paginas(r.paginas()).localizacao(InventarioAgenteService.limpar(r.localizacao(), 255))
-                .firmware(InventarioAgenteService.limpar(r.firmware(), 100))
+                .firmware(InventarioAgenteService.limpar(r.firmware(), 100)).modeloAparelho(InventarioAgenteService.limpar(modeloDoAparelho, 255))
                 .descricaoSnmp(InventarioAgenteService.limpar(r.descricao(), 500)).build();
         if (r.paginas() != null && r.paginas() >= 0) {
             cmdbLeituraPaginasMapper.gravar(id, LocalDate.now(), r.paginas());

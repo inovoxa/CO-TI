@@ -276,9 +276,14 @@
       :closable="false"
       class="mb-12px"
       show-icon
-      title="Nome, fabricante, modelo, série, IP e MAC vêm do SNMP e são atualizados por ele."
       type="info"
-    />
+    >
+      <template #title>
+        Nome, fabricante, IP e MAC vêm do SNMP. Número, modelo, série e firmware podem ser digitados:
+        num telefone de cada modelo, ensinam ao CTI onde o aparelho guarda esse dado, e ele preenche
+        os outros na próxima varredura.
+      </template>
+    </el-alert>
     <el-form ref="formRef" :model="form.dados" :rules="regras" label-width="100px">
       <el-row :gutter="12">
         <!-- Ramal primeiro: é o que a equipe mais preenche; nome, MAC e o resto só no telefone sem SNMP -->
@@ -312,28 +317,37 @@
             ><el-input v-model="form.dados.patrimonio" maxlength="100"
           /></el-form-item>
         </el-col>
-        <template v-if="form.novo || form.manual">
-          <el-col :span="12">
-            <el-form-item label="Fabricante"
-              ><el-input v-model="form.dados.fabricante" maxlength="255"
-            /></el-form-item>
-          </el-col>
-          <el-col :span="12">
-            <el-form-item label="Modelo"
-              ><el-input v-model="form.dados.modelo" maxlength="255"
-            /></el-form-item>
-          </el-col>
-          <el-col :span="12">
-            <el-form-item label="Nº de série"
-              ><el-input v-model="form.dados.numeroSerie" maxlength="100"
-            /></el-form-item>
-          </el-col>
-          <el-col :span="12">
-            <el-form-item label="IP"
-              ><el-input v-model="form.dados.ip" maxlength="64"
-            /></el-form-item>
-          </el-col>
-        </template>
+        <el-col v-if="form.novo || form.manual" :span="12">
+          <el-form-item label="Fabricante"
+            ><el-input v-model="form.dados.fabricante" maxlength="255"
+          /></el-form-item>
+        </el-col>
+        <el-col :span="12">
+          <el-form-item label="Modelo"
+            ><el-input v-model="form.dados.modelo" maxlength="255" placeholder="Ex.: 9608G ou J139"
+          /></el-form-item>
+        </el-col>
+        <el-col :span="12">
+          <el-form-item label="Nº de série"
+            ><el-input
+              v-model="form.dados.numeroSerie"
+              maxlength="100"
+              placeholder="O da etiqueta do aparelho"
+          /></el-form-item>
+        </el-col>
+        <el-col v-if="!form.novo" :span="12">
+          <el-form-item label="Firmware"
+            ><el-input
+              v-model="form.dados.firmware"
+              maxlength="100"
+              placeholder="O da tela de informações"
+          /></el-form-item>
+        </el-col>
+        <el-col v-if="form.novo || form.manual" :span="12">
+          <el-form-item label="IP"
+            ><el-input v-model="form.dados.ip" maxlength="64"
+          /></el-form-item>
+        </el-col>
         <el-col v-if="!form.novo" :span="12">
           <el-form-item label="Situação">
             <el-select v-model="form.dados.situacao" class="w-full">
@@ -506,7 +520,8 @@ const abrirEdicao = (x: Inv.Ativo) => {
     nome: x.nome,
     fabricante: x.fabricante,
     modelo: x.modelo,
-    numeroSerie: x.numeroSerie,
+    numeroSerie: x.numeroSerie ?? '',
+    firmware: x.firmware ?? '',
     ip: x.ip,
     mac: x.mac ?? '',
     ramal: x.ramal ?? '',
@@ -528,7 +543,8 @@ const salvar = async () => {
     } else {
       const d = { ...form.dados }
       if (!form.manual) {
-        for (const k of ['nome', 'fabricante', 'modelo', 'numeroSerie', 'ip', 'mac']) delete d[k]
+        // modelo, série e firmware ficam: digitados num aparelho, ensinam o OID do modelo ao CTI
+        for (const k of ['nome', 'fabricante', 'ip', 'mac']) delete d[k]
       }
       if (d.deptId === form.original?.deptId) delete d.deptId
       await Inv.atualizarAtivo(d)

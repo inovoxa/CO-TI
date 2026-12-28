@@ -45,7 +45,7 @@
             content="Abrir em janela separada (para conversar com outra pessoa ao mesmo tempo)"
             placement="bottom"
           >
-            <el-button link @click="abrirSolta(janela.conversaId!)"
+            <el-button link @click="abrirSolta(janela.conversaId!, base)"
               ><Icon icon="ep:copy-document"
             /></el-button>
           </el-tooltip>
@@ -66,7 +66,7 @@
           :key="n.id"
           class="nova"
           type="button"
-          @click="mostrarConversa(n.id)"
+          @click="mostrarConversa(n.id, base)"
         >
           {{ n.nome }}
           <Icon
@@ -118,7 +118,7 @@
           :conversas="listaVisivel"
           :filtro="busca"
           :vazio="vazioDoFiltro"
-          @abrir="(id: number) => mostrarConversa(id)"
+          @abrir="(id: number) => mostrarConversa(id, base)"
         />
         <div v-if="busca.trim().length >= 2" class="comecar">
           <div class="rotulo">Começar conversa com</div>
@@ -166,7 +166,6 @@
 import * as Api from '@/api/chat'
 import { assistenteAberto } from '@/components/AssistenteFlutuante/estado'
 import {
-  abrirJanela,
   abrirSolta,
   cabemSoltas,
   carregarConversas,
@@ -278,7 +277,7 @@ const conversarCom = async (p: Api.Pessoa) => {
   busca.value = ''
   pessoas.value = []
   await carregarConversas(true)
-  abrirJanela(id)
+  mostrarConversa(id, base.value)
 }
 
 const telaInteira = () => {

@@ -22,6 +22,12 @@ public final class Normalizacao {
                          String soNome, String soVersao, String soArquitetura, boolean soSemSuporte, String cpu, Integer cpuNucleos,
                          Integer memoriaMb, Long discoTotalMb, Long discoLivreMb, String ip, String mac, String dominio,
                          String usuarioLogin, String antivirus, String discoTipo, String tag, String ips) {
+
+        /** O mesmo resumo com outro modelo */
+        public Resumo comModelo(String outro) {
+            return new Resumo(tipo, nome, fabricante, outro, numeroSerie, patrimonio, uuid, soNome, soVersao, soArquitetura, soSemSuporte, cpu,
+                    cpuNucleos, memoriaMb, discoTotalMb, discoLivreMb, ip, mac, dominio, usuarioLogin, antivirus, discoTipo, tag, ips);
+        }
     }
 
     public record Componente(String tipo, String chave, String descricao, Map<String, String> dados) {

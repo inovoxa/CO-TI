@@ -898,11 +898,17 @@ export interface ModeloTelefone {
   numeroConhecido: number
   numero?: CampoOid
   serie?: CampoOid
+  modeloExato?: CampoOid
+  firmware?: CampoOid
+  /** Modelos exatos já conhecidos dos aparelhos deste modelo ("9608G, J139") */
+  exatos?: string
 }
+/** Campos que o CTI lê do telefone pelo OID do modelo */
+export type CampoOidTelefone = 'numero' | 'serie' | 'modelo' | 'firmware'
 export const getOidsTelefone = (): Promise<ModeloTelefone[]> =>
   request.get({ url: '/inventario/telefone/oids' })
 /** OID vazio esquece o que havia: o modelo volta a aprender */
-export const salvarOidTelefone = (data: { modelo: string; campo: 'numero' | 'serie'; oid?: string }) =>
+export const salvarOidTelefone = (data: { modelo: string; campo: CampoOidTelefone; oid?: string }) =>
   request.put({ url: '/inventario/telefone/oids', data })
 export const exportarOidsTelefone = (): Promise<Blob> =>
   request.download({ url: '/inventario/telefone/oids/exportar' })

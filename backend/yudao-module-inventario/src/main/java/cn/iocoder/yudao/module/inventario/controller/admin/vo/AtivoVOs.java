@@ -307,6 +307,12 @@ public final class AtivoVOs {
         private String ip;
         @Size(max = 32)
         private String mac;
+        /**
+         * Só telefone. Série, modelo e firmware de telefone podem ser digitados mesmo vindo do SNMP: é deles que o CTI
+         * aprende o OID de cada modelo
+         */
+        @Size(max = 100)
+        private String firmware;
     }
 
     @Data

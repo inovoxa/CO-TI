@@ -5,7 +5,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Como achar, na árvore SNMP de um telefone, o OID que guarda o número (ramal) ou o nº de série. Cada fabricante põe
+ * Como achar, na árvore SNMP de um telefone, o OID que guarda o número (ramal), o nº de série, o modelo exato ou o
+ * firmware. Cada fabricante põe
  * isso num lugar da MIB própria; em vez de uma tabela fixa por fabricante, o OID é aprendido: num aparelho cujo ramal
  * já se sabe (digitado ou da planilha da central), procura-se o OID que devolve esse valor. Os outros aparelhos do
  * mesmo modelo passam a ser lidos por ele. Sem rede aqui: o serviço faz a leitura e chama estas regras.
@@ -14,6 +15,10 @@ public final class OidTelefone {
 
     public static final String NUMERO = "numero";
     public static final String SERIE = "serie";
+    /** Modelo exato (9608G, J139), quando a descrição SNMP é genérica ("Avaya Phone") */
+    public static final String MODELO = "modelo";
+    public static final String FIRMWARE = "firmware";
+    public static final List<String> CAMPOS = List.of(NUMERO, SERIE, MODELO, FIRMWARE);
 
     /** Rota padrão (RFC 1213 ipRouteNextHop do destino 0.0.0.0): o gateway do aparelho */
     public static final String GATEWAY = "1.3.6.1.2.1.4.21.1.7.0.0.0.0";
@@ -40,6 +45,24 @@ public final class OidTelefone {
             return null;
         }
         return modelo.strip().replaceAll("\\s+", " ").toLowerCase(Locale.ROOT);
+    }
+
+    /**
+     * O modelo guardado no telefone, se é mais preciso que o que o aparelho informa (digitado pela equipe ou lido pelo
+     * OID do modelo exato): é ele que fica, e não o genérico da descrição SNMP. Nulo se é o mesmo que o aparelho diz.
+     *
+     * @param guardado         o campo modelo do telefone
+     * @param guardadoAparelho o que o aparelho informava quando o modelo foi guardado (nulo se nunca foi lido)
+     * @param doAparelho       o que o aparelho informa agora
+     */
+    public static String modeloMaisPreciso(String guardado, String guardadoAparelho, String doAparelho) {
+        String g = chaveModelo(guardado), d = chaveModelo(doAparelho);
+        if (g == null || d == null || g.equals(d)) {
+            return null;
+        }
+        // outro aparelho no lugar (o que ele informa mudou): o guardado era do anterior
+        String ga = chaveModelo(guardadoAparelho);
+        return ga == null || ga.equals(d) ? guardado.strip() : null;
     }
 
     public static boolean oidValido(String oid) {
@@ -90,7 +113,15 @@ public final class OidTelefone {
             return !b.isEmpty() && (d.equals(b)
                     || b.length() >= 3 && d.length() >= DIGITOS_NUMERO_COMPLETO && d.length() > b.length() && d.endsWith(b));
         }
+        if (MODELO.equals(campo) || FIRMWARE.equals(campo)) {
+            // "9608 G" = "9608G"; "v6.8.5" = "6.8.5"
+            return texto(a).equals(texto(conhecido));
+        }
         return a.equalsIgnoreCase(conhecido.strip());
+    }
+
+    private static String texto(String s) {
+        return s.strip().toLowerCase(Locale.ROOT).replaceAll("\\s+", "").replaceFirst("^v(?=\\d)", "");
     }
 
     /**

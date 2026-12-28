@@ -8,13 +8,13 @@ import lombok.Data;
 import java.time.LocalDateTime;
 import java.util.List;
 
-/** OIDs do número e do nº de série por modelo de telefone. */
+/** OIDs do número, do nº de série, do modelo exato e do firmware por modelo de telefone. */
 public final class TelefoneOidVOs {
 
     private TelefoneOidVOs() {
     }
 
-    /** Um modelo de telefone do inventário, com os OIDs que o CTI usa para ler o número e a série. */
+    /** Um modelo de telefone (como o aparelho informa), com os OIDs que o CTI usa para ler cada campo. */
     @Data
     public static class Modelo {
         private String modelo;
@@ -27,6 +27,10 @@ public final class TelefoneOidVOs {
         private long numeroConhecido;
         private Campo numero;
         private Campo serie;
+        private Campo modeloExato;
+        private Campo firmware;
+        /** Modelos exatos já conhecidos dos aparelhos deste modelo ("9608G, J139") */
+        private String exatos;
     }
 
     @Data
@@ -49,7 +53,7 @@ public final class TelefoneOidVOs {
         @Size(max = 255)
         private String modelo;
         @NotBlank
-        @Pattern(regexp = "numero|serie")
+        @Pattern(regexp = "numero|serie|modelo|firmware")
         private String campo;
         /** Vazio = esquece o OID e volta a aprender */
         @Size(max = 200)

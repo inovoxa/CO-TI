@@ -275,6 +275,9 @@ public class AtivoService {
      */
     static final List<String> TIPOS_COM_TELA_PROPRIA = List.of("telefone", "impressora");
 
+    /** Campos que a equipe digita num telefone vindo do SNMP para o CTI aprender o OID do modelo */
+    static final Set<String> TELEFONE_ENSINA = Set.of("numero_serie", "modelo", "firmware");
+
     /** @param semTelefones os totais da tela Ativos, que não lista telefones nem impressoras (têm tela própria) */
     public Map<String, Long> contagens(boolean semTelefones) {
         java.util.function.Supplier<LambdaQueryWrapperX<AtivoDO>> base = () -> {
@@ -546,12 +549,18 @@ public class AtivoService {
         String[][] doAgente = {
                 {"nome", req.getNome(), a.getNome()}, {"tipo", req.getTipo(), a.getTipo()},
                 {"numero_serie", req.getNumeroSerie(), a.getNumeroSerie()}, {"fabricante", req.getFabricante(), a.getFabricante()},
-                {"modelo", req.getModelo(), a.getModelo()}, {"ip", req.getIp(), a.getIp()}};
+                {"modelo", req.getModelo(), a.getModelo()}, {"ip", req.getIp(), a.getIp()},
+                {"firmware", req.getFirmware(), a.getFirmware()}};
+        // telefone: série, modelo e firmware digitados ensinam o OID do modelo ao CTI, mesmo no que veio do SNMP
+        boolean telefone = "telefone".equals(a.getTipo());
         for (String[] c : doAgente) {
-            if (c[1] == null || c[1].trim().equals(c[2])) {
+            if (c[1] == null || c[1].trim().equals(Objects.toString(c[2], ""))) {
                 continue;
             }
-            if (!manual) {
+            if ("firmware".equals(c[0]) && !telefone) {
+                continue;
+            }
+            if (!manual && !(telefone && TELEFONE_ENSINA.contains(c[0]))) {
                 throw exception(ATIVO_DO_AGENTE);
             }
             String v = c[1].trim();
@@ -571,6 +580,7 @@ public class AtivoService {
                 case "numero_serie" -> m.setNumeroSerie(v);
                 case "fabricante" -> m.setFabricante(v);
                 case "modelo" -> m.setModelo(v);
+                case "firmware" -> m.setFirmware(v);
                 default -> m.setIp(v);
             }
             historico(a.getId(), userId, "manual", c[0], c[2], v);

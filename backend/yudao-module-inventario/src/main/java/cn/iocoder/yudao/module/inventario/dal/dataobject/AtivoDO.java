@@ -63,8 +63,10 @@ public class AtivoDO extends BaseDO {
     private Long paginas;
     /** sysLocation do SNMP */
     private String localizacao;
-    /** Versão do firmware (SNMP) */
+    /** Versão do firmware (SNMP, ou digitada num telefone para o CTI aprender o OID) */
     private String firmware;
+    /** Modelo como o aparelho informa por SNMP: a chave dos OIDs por modelo de telefone (o campo modelo pode ser o exato) */
+    private String modeloAparelho;
     /** sysDescr do SNMP: o que o aparelho diz que é */
     private String descricaoSnmp;
     /** TAG do agente (OCS /TAG=, GLPI Agent tag) */

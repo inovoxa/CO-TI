@@ -1,13 +1,15 @@
-<!-- OIDs do número e do nº de série por modelo de telefone: o CTI aprende sozinho num aparelho com o ramal já
-     conhecido; aqui a equipe vê o que foi aprendido, informa um OID à mão ou esquece para aprender de novo. -->
+<!-- OIDs do número, da série, do modelo exato e do firmware por modelo de telefone: o CTI aprende sozinho num
+     aparelho com o valor já conhecido; aqui a equipe vê o que foi aprendido, informa um OID à mão ou esquece para
+     aprender de novo. -->
 <template>
-  <Dialog v-model="visivel" title="OIDs por modelo de telefone" width="960px">
+  <Dialog v-model="visivel" title="OIDs por modelo de telefone" width="1280px">
     <el-alert :closable="false" class="mb-12px" show-icon type="info">
       <template #title>
         Cada fabricante guarda o número do telefone num OID diferente. O CTI aprende sozinho: na
         varredura SNMP, num aparelho cujo ramal já se sabe (digitado ou da planilha da central),
         procura o OID que devolve esse número, e passa a ler todos os aparelhos do mesmo modelo por
-        ele. Basta preencher o ramal de um telefone de cada modelo.
+        ele. Basta preencher o ramal de um telefone de cada modelo. Com a série, o modelo exato e o
+        firmware é igual: digite o de um aparelho e o CTI preenche os outros.
       </template>
     </el-alert>
     <div class="mb-8px flex flex-wrap items-center gap-8px">
@@ -28,10 +30,13 @@
           <div v-if="row.fabricante" class="text-12px text-[var(--el-text-color-secondary)]">
             {{ row.fabricante }}
           </div>
+          <div v-if="row.exatos" class="text-12px text-[var(--el-text-color-secondary)]">
+            Exatos: {{ row.exatos }}
+          </div>
         </template>
       </el-table-column>
       <el-table-column align="right" label="Telefones" prop="telefones" sortable width="105" />
-      <el-table-column label="Número (ramal)" min-width="300">
+      <el-table-column label="Número (ramal)" min-width="260">
         <template #default="{ row }">
           <CampoOidCelula
             :campo="row.numero"
@@ -41,7 +46,7 @@
           />
         </template>
       </el-table-column>
-      <el-table-column label="Nº de série" min-width="240">
+      <el-table-column label="Nº de série" min-width="220">
         <template #default="{ row }">
           <CampoOidCelula
             :campo="row.serie"
@@ -51,13 +56,33 @@
           />
         </template>
       </el-table-column>
+      <el-table-column label="Modelo exato" min-width="220">
+        <template #default="{ row }">
+          <CampoOidCelula
+            :campo="row.modeloExato"
+            :pode="podeEditar"
+            rotulo="Digite o modelo exato (ex.: 9608G) num telefone deste modelo para o CTI aprender o OID"
+            @editar="editar(row, 'modelo')"
+          />
+        </template>
+      </el-table-column>
+      <el-table-column label="Firmware" min-width="220">
+        <template #default="{ row }">
+          <CampoOidCelula
+            :campo="row.firmware"
+            :pode="podeEditar"
+            rotulo="Só quando a MIB padrão não traz o firmware: digite o de um telefone deste modelo"
+            @editar="editar(row, 'firmware')"
+          />
+        </template>
+      </el-table-column>
     </el-table>
     <div class="mt-6px text-12px text-[var(--el-text-color-secondary)]">
       O aprendizado acontece na varredura SNMP (automática ou pelo "Varrer agora" da tela SNMP).
     </div>
   </Dialog>
 
-  <Dialog v-model="form.visivel" :title="`OID do ${form.campo === 'numero' ? 'número' : 'nº de série'}`" width="560px">
+  <Dialog v-model="form.visivel" :title="`OID do ${NOMES[form.campo]}`" width="560px">
     <p class="mt-0 text-13px">
       Modelo <b>{{ form.modelo }}</b>. Deixe vazio para esquecer o OID e o CTI aprender de novo.
     </p>
@@ -141,16 +166,22 @@ const aoImportar = () => {
   emit('alterado')
 }
 
+const NOMES: Record<Inv.CampoOidTelefone, string> = {
+  numero: 'número',
+  serie: 'nº de série',
+  modelo: 'modelo exato',
+  firmware: 'firmware'
+}
 const salvando = ref(false)
 const form = reactive({
   visivel: false,
   modelo: '',
-  campo: 'numero' as 'numero' | 'serie',
+  campo: 'numero' as Inv.CampoOidTelefone,
   oid: '',
   candidatos: [] as string[]
 })
-const editar = (m: Inv.ModeloTelefone, campo: 'numero' | 'serie') => {
-  const c = campo === 'numero' ? m.numero : m.serie
+const editar = (m: Inv.ModeloTelefone, campo: Inv.CampoOidTelefone) => {
+  const c = { numero: m.numero, serie: m.serie, modelo: m.modeloExato, firmware: m.firmware }[campo]
   Object.assign(form, {
     visivel: true,
     modelo: m.modelo,

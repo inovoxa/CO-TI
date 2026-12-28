@@ -24,15 +24,18 @@ import java.util.*;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.invalidParamException;
+import static cn.iocoder.yudao.module.inventario.dominio.OidTelefone.FIRMWARE;
+import static cn.iocoder.yudao.module.inventario.dominio.OidTelefone.MODELO;
 import static cn.iocoder.yudao.module.inventario.dominio.OidTelefone.NUMERO;
 import static cn.iocoder.yudao.module.inventario.dominio.OidTelefone.SERIE;
 import static cn.iocoder.yudao.module.inventario.enums.ErrorCodeConstants.TELEFONES_PLANILHA_INVALIDA;
 
 /**
- * Número (ramal), nº de série e gateway que o próprio telefone informa por SNMP. O gateway vem da rota padrão (MIB
- * padrão). O número e a série ficam em OIDs que mudam de fabricante para fabricante: o OID de cada modelo é aprendido
- * num aparelho cujo valor já se sabe (ramal digitado ou da planilha da central) e serve para todos os outros do mesmo
- * modelo. A equipe pode também informar o OID à mão.
+ * Número (ramal), nº de série, modelo exato, firmware e gateway que o próprio telefone informa por SNMP. O gateway vem
+ * da rota padrão (MIB padrão). Os outros ficam em OIDs que mudam de fabricante para fabricante: o OID de cada modelo é
+ * aprendido num aparelho cujo valor já se sabe (ramal, série, modelo ou firmware digitado, ou da planilha) e serve para
+ * todos os outros do mesmo modelo. A chave do modelo é o que o aparelho informa ("Avaya Phone"), que não muda quando o
+ * campo Modelo recebe o modelo exato. A equipe pode também informar o OID à mão.
  */
 @Service
 @Slf4j
@@ -44,7 +47,7 @@ public class TelefoneOidService {
 
     static final List<String> COLUNAS = List.of("Modelo", "Campo", "OID", "Origem");
     static final Map<String, String> TITULOS = Map.of("modelo", "modelo", "campo", "campo", "oid", "oid", "origem", "origem");
-    private static final Map<String, String> CAMPOS = Map.of(NUMERO, "Número", SERIE, "Nº de série");
+    private static final Map<String, String> CAMPOS = Map.of(NUMERO, "Número", SERIE, "Nº de série", MODELO, "Modelo exato", FIRMWARE, "Firmware");
 
     @Resource
     private CmdbTelefoneOidMapper cmdbTelefoneOidMapper;
@@ -110,8 +113,8 @@ public class TelefoneOidService {
     }
 
     /**
-     * Depois de gravar um ativo pelo SNMP: se é telefone, lê o gateway, o número e (quando a MIB padrão não trouxe) a
-     * série. Falhar aqui não atrapalha a varredura.
+     * Depois de gravar um ativo pelo SNMP: se é telefone, lê o gateway, o número, o modelo exato e (quando a MIB padrão
+     * não trouxe) a série e o firmware. Falhar aqui não atrapalha a varredura.
      */
     void aplicar(SnmpCliente cliente, String ip, SnmpCliente.Credencial credencial, Long ativoId, SnmpLeitura.Resultado r,
                  SnmpLeitura.Dados dados) {
@@ -126,7 +129,9 @@ public class TelefoneOidService {
             if (gw != null && !gw.equals(a.getGateway())) {
                 cmdbAtivoMapper.updateById(AtivoDO.builder().id(a.getId()).gateway(gw).build());
             }
-            String chave = OidTelefone.chaveModelo(a.getModelo());
+            // a chave é o modelo como o aparelho informa: o campo Modelo pode já ser o exato
+            String doAparelho = r.resumo().modelo();
+            String chave = OidTelefone.chaveModelo(doAparelho);
             if (chave == null) {
                 return;
             }
@@ -145,6 +150,19 @@ public class TelefoneOidService {
                 if (serie != null && !serie.equalsIgnoreCase(Objects.toString(a.getNumeroSerie(), ""))) {
                     cmdbAtivoMapper.updateById(AtivoDO.builder().id(a.getId()).numeroSerie(InventarioAgenteService.limpar(serie, 100)).build());
                     inventarioAgenteService.registrar(a.getId(), agora, "campo", "numero_serie", vazio(a.getNumeroSerie()), serie);
+                }
+            }
+            // modelo exato: o conhecido é o do campo, quando é mais preciso que o que o aparelho diz (digitado ou já lido)
+            String modelo = ler(MODELO, chave, a, OidTelefone.modeloMaisPreciso(a.getModelo(), a.getModeloAparelho(), doAparelho), arvore, agora);
+            if (modelo != null && !chave.equals(OidTelefone.chaveModelo(modelo)) && !modelo.equalsIgnoreCase(Objects.toString(a.getModelo(), "").strip())) {
+                cmdbAtivoMapper.updateById(AtivoDO.builder().id(a.getId()).modelo(InventarioAgenteService.limpar(modelo, 255)).build());
+                inventarioAgenteService.registrar(a.getId(), agora, "campo", "modelo", vazio(a.getModelo()), modelo + " (lido do aparelho)");
+            }
+            if (r.firmware() == null) {
+                String firmware = ler(FIRMWARE, chave, a, vazio(a.getFirmware()), arvore, agora);
+                if (firmware != null && !firmware.equals(a.getFirmware())) {
+                    cmdbAtivoMapper.updateById(AtivoDO.builder().id(a.getId()).firmware(InventarioAgenteService.limpar(firmware, 100)).build());
+                    inventarioAgenteService.registrar(a.getId(), agora, "campo", "firmware", vazio(a.getFirmware()), firmware + " (lido do aparelho)");
                 }
             }
         } catch (RuntimeException e) {
@@ -221,14 +239,19 @@ public class TelefoneOidService {
 
     // ======================================================================================= tela
 
-    /** Os modelos de telefone do inventário (e os que só têm OID guardado), com os OIDs de número e série. */
+    /**
+     * Os modelos de telefone do inventário (e os que só têm OID guardado), com os OIDs. O modelo é o que o aparelho
+     * informa; os exatos que já se sabem dele vêm à parte.
+     */
     public List<TelefoneOidVOs.Modelo> modelos() {
         Map<String, TelefoneOidVOs.Modelo> porChave = new TreeMap<>();
-        jdbcTemplate.query("SELECT lower(regexp_replace(trim(modelo), '\\s+', ' ', 'g')) AS chave, mode() WITHIN GROUP (ORDER BY modelo) AS modelo,"
+        jdbcTemplate.query("SELECT lower(regexp_replace(trim(m), '\\s+', ' ', 'g')) AS chave, mode() WITHIN GROUP (ORDER BY m) AS modelo,"
                 + " mode() WITHIN GROUP (ORDER BY fabricante) AS fabricante, count(*) AS total,"
+                + " string_agg(DISTINCT trim(modelo), ', ') FILTER (WHERE lower(trim(modelo)) <> lower(trim(m))) AS exatos,"
                 + " count(*) FILTER (WHERE ramal_origem = 'snmp' AND coalesce(ramal, '') <> '') AS do_aparelho,"
                 + " count(*) FILTER (WHERE coalesce(ramal_origem, 'manual') = 'manual' AND coalesce(trim(ramal), '') <> '') AS conhecido"
-                + " FROM cmdb.ativo WHERE tipo = 'telefone' AND deleted = 0 AND situacao <> 'baixado' AND coalesce(trim(modelo), '') <> ''"
+                + " FROM (SELECT *, coalesce(nullif(trim(modelo_aparelho), ''), modelo) AS m FROM cmdb.ativo"
+                + "  WHERE tipo = 'telefone' AND deleted = 0 AND situacao <> 'baixado') t WHERE coalesce(trim(m), '') <> ''"
                 + " GROUP BY 1", rs -> {
             TelefoneOidVOs.Modelo m = new TelefoneOidVOs.Modelo();
             m.setModelo(rs.getString("modelo"));
@@ -236,6 +259,7 @@ public class TelefoneOidService {
             m.setTelefones(rs.getLong("total"));
             m.setNumeroDoAparelho(rs.getLong("do_aparelho"));
             m.setNumeroConhecido(rs.getLong("conhecido"));
+            m.setExatos(rs.getString("exatos"));
             porChave.put(rs.getString("chave"), m);
         });
         List<TelefoneOidDO> entradas = cmdbTelefoneOidMapper.selectList();
@@ -259,10 +283,11 @@ public class TelefoneOidService {
             c.setCandidatos(OidTelefone.lerCandidatos(e.getCandidatos()));
             c.setAprendidoDe(e.getAprendidoDe() == null ? null : nomes.get(e.getAprendidoDe()));
             c.setAprendidoEm(e.getAprendidoEm());
-            if (NUMERO.equals(e.getCampo())) {
-                m.setNumero(c);
-            } else {
-                m.setSerie(c);
+            switch (e.getCampo()) {
+                case NUMERO -> m.setNumero(c);
+                case SERIE -> m.setSerie(c);
+                case MODELO -> m.setModeloExato(c);
+                default -> m.setFirmware(c);
             }
         }
         return new ArrayList<>(porChave.values());
@@ -322,6 +347,8 @@ public class TelefoneOidService {
         Map<String, TelefoneOidVOs.Campo> l = new LinkedHashMap<>();
         l.put(NUMERO, m.getNumero());
         l.put(SERIE, m.getSerie());
+        l.put(MODELO, m.getModeloExato());
+        l.put(FIRMWARE, m.getFirmware());
         return l;
     }
 
@@ -382,7 +409,7 @@ public class TelefoneOidService {
             if (chave == null || campo == null || !OidTelefone.oidValido(oid)) {
                 previa.setRecusados(previa.getRecusados() + 1);
                 previa.getErros().add("Linha " + l.numero() + ": " + (chave == null ? "sem modelo" : campo == null
-                        ? "campo deve ser Número ou Nº de série" : "OID inválido"));
+                        ? "campo deve ser Número, Nº de série, Modelo exato ou Firmware" : "OID inválido"));
                 continue;
             }
             if (!vistos.add(chave + "|" + campo)) {
@@ -419,7 +446,7 @@ public class TelefoneOidService {
         return new Plano(gravar, previa);
     }
 
-    /** "Número", "numero", "ramal" → numero; "Nº de série", "serie" → serie */
+    /** "Número", "numero", "ramal" → numero; "Nº de série", "serie" → serie; "Modelo exato" → modelo; "Firmware", "Versão" → firmware */
     static String campoDoTitulo(String s) {
         String t = Planilha.titulo(Objects.toString(s, ""));
         if (t.isEmpty()) {
@@ -427,6 +454,12 @@ public class TelefoneOidService {
         }
         if (t.startsWith("num") && !t.contains("serie") || t.equals("ramal") || t.equals("telefone")) {
             return NUMERO;
+        }
+        if (t.startsWith("modelo")) {
+            return MODELO;
+        }
+        if (t.contains("firmware") || t.startsWith("versao")) {
+            return FIRMWARE;
         }
         return t.contains("serie") || t.equals("ns") ? SERIE : null;
     }
