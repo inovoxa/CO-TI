@@ -45,6 +45,12 @@ public final class TelefoneOidVOs {
         private List<String> candidatos;
         private String aprendidoDe;
         private LocalDateTime aprendidoEm;
+        /**
+         * Quem gravou: no informado, quem salvou o OID (à mão ou pela planilha); no aprendido, quem digitou o valor no
+         * aparelho de onde o CTI aprendeu
+         */
+        private String gravadoPor;
+        private LocalDateTime gravadoEm;
     }
 
     @Data

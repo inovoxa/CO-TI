@@ -10,6 +10,8 @@ import cn.iocoder.yudao.module.inventario.dal.mysql.CmdbAtivoMapper;
 import cn.iocoder.yudao.module.inventario.dal.mysql.CmdbTelefoneOidMapper;
 import cn.iocoder.yudao.module.inventario.dominio.OidTelefone;
 import cn.iocoder.yudao.module.inventario.dominio.SnmpLeitura;
+import cn.iocoder.yudao.module.system.dal.dataobject.user.AdminUserDO;
+import cn.iocoder.yudao.module.system.dal.mysql.user.AdminUserMapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
@@ -45,8 +47,11 @@ public class TelefoneOidService {
     static final int LIMITE_ARVORE = 5000;
     static final int LIMITE_PLANILHA = 2000;
 
-    static final List<String> COLUNAS = List.of("Modelo", "Campo", "OID", "Origem");
+    static final List<String> COLUNAS = List.of("Modelo", "Campo", "OID", "Origem", "Gravado por");
     static final Map<String, String> TITULOS = Map.of("modelo", "modelo", "campo", "campo", "oid", "oid", "origem", "origem");
+    /** Campo do histórico do aparelho em que a equipe digita o valor de onde cada OID é aprendido */
+    private static final Map<String, String> CAMPO_HISTORICO = Map.of(NUMERO, "ramal", SERIE, "numero_serie", MODELO, "modelo",
+            FIRMWARE, "firmware");
     private static final Map<String, String> CAMPOS = Map.of(NUMERO, "Número", SERIE, "Nº de série", MODELO, "Modelo exato", FIRMWARE, "Firmware");
 
     @Resource
@@ -57,6 +62,8 @@ public class TelefoneOidService {
     private InventarioAgenteService inventarioAgenteService;
     @Resource
     private JdbcTemplate jdbcTemplate;
+    @Resource
+    private AdminUserMapper adminUserMapper;
 
     // ======================================================================================= leitura do aparelho
 
@@ -269,6 +276,7 @@ public class TelefoneOidService {
         if (!ativos.isEmpty()) {
             cmdbAtivoMapper.selectByIds(ativos).forEach(a -> nomes.put(a.getId(), a.getNome() + (a.getIp() == null ? "" : " (" + a.getIp() + ")")));
         }
+        Map<Long, Gravacao> gravacoes = gravacoes(entradas);
         for (TelefoneOidDO e : entradas) {
             TelefoneOidVOs.Modelo m = porChave.computeIfAbsent(e.getModelo(), k -> {
                 TelefoneOidVOs.Modelo x = new TelefoneOidVOs.Modelo();
@@ -283,6 +291,10 @@ public class TelefoneOidService {
             c.setCandidatos(OidTelefone.lerCandidatos(e.getCandidatos()));
             c.setAprendidoDe(e.getAprendidoDe() == null ? null : nomes.get(e.getAprendidoDe()));
             c.setAprendidoEm(e.getAprendidoEm());
+            Optional.ofNullable(gravacoes.get(e.getId())).ifPresent(g -> {
+                c.setGravadoPor(g.quem());
+                c.setGravadoEm(g.quando());
+            });
             switch (e.getCampo()) {
                 case NUMERO -> m.setNumero(c);
                 case SERIE -> m.setSerie(c);
@@ -291,6 +303,55 @@ public class TelefoneOidService {
             }
         }
         return new ArrayList<>(porChave.values());
+    }
+
+    private record Gravacao(String quem, LocalDateTime quando) {
+    }
+
+    /**
+     * Quem gravou cada OID. Informado: quem salvou por último (o updater da linha). Aprendido: quem digitou o valor no
+     * aparelho de onde o CTI aprendeu, lido do histórico dele (a última alteração feita por uma pessoa até o aprendizado).
+     */
+    private Map<Long, Gravacao> gravacoes(List<TelefoneOidDO> entradas) {
+        Map<Long, Long> usuarioDe = new HashMap<>();
+        Map<Long, LocalDateTime> quandoDe = new HashMap<>();
+        for (TelefoneOidDO e : entradas) {
+            if ("manual".equals(e.getOrigem())) {
+                Long u = numero(e.getUpdater());
+                if (u == null) {
+                    u = numero(e.getCreator());
+                }
+                if (u != null) {
+                    usuarioDe.put(e.getId(), u);
+                    quandoDe.put(e.getId(), e.getUpdateTime());
+                }
+            } else if (e.getAprendidoDe() != null && CAMPO_HISTORICO.containsKey(e.getCampo())) {
+                jdbcTemplate.query("SELECT user_id, quando FROM cmdb.historico WHERE ativo_id = ? AND campo = ? AND user_id IS NOT NULL"
+                                + " AND quando <= coalesce(?, now()) ORDER BY quando DESC, id DESC LIMIT 1",
+                        rs -> {
+                            usuarioDe.put(e.getId(), rs.getLong("user_id"));
+                            quandoDe.put(e.getId(), rs.getTimestamp("quando").toLocalDateTime());
+                        },
+                        e.getAprendidoDe(), CAMPO_HISTORICO.get(e.getCampo()),
+                        e.getAprendidoEm() == null ? null : java.sql.Timestamp.valueOf(e.getAprendidoEm()));
+            }
+        }
+        if (usuarioDe.isEmpty()) {
+            return Map.of();
+        }
+        Map<Long, String> nomes = new HashMap<>();
+        adminUserMapper.selectByIds(new HashSet<>(usuarioDe.values())).forEach(u -> nomes.put(u.getId(), nomeDe(u)));
+        Map<Long, Gravacao> r = new HashMap<>();
+        usuarioDe.forEach((id, u) -> r.put(id, new Gravacao(nomes.getOrDefault(u, "#" + u), quandoDe.get(id))));
+        return r;
+    }
+
+    private static String nomeDe(AdminUserDO u) {
+        return u.getNickname() == null || u.getNickname().isBlank() ? u.getUsername() : u.getNickname();
+    }
+
+    private static Long numero(String s) {
+        return s != null && s.matches("\\d{1,18}") ? Long.valueOf(s) : null;
     }
 
     /** OID informado pela equipe; vazio esquece o que havia e o modelo volta a aprender. */
@@ -336,7 +397,8 @@ public class TelefoneOidService {
             for (Map.Entry<String, TelefoneOidVOs.Campo> c : campos(m).entrySet()) {
                 if (c.getValue() != null && c.getValue().getOid() != null) {
                     linhas.add(Arrays.asList(m.getModelo(), CAMPOS.get(c.getKey()), c.getValue().getOid(),
-                            "manual".equals(c.getValue().getOrigem()) ? "Informado" : "Aprendido"));
+                            "manual".equals(c.getValue().getOrigem()) ? "Informado" : "Aprendido",
+                            Objects.toString(c.getValue().getGravadoPor(), "")));
                 }
             }
         }

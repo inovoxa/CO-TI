@@ -14,6 +14,13 @@
             >
           </template>
         </div>
+        <div
+          v-if="campo.gravadoPor"
+          class="truncate text-12px text-[var(--el-text-color-secondary)]"
+          :title="gravado"
+        >
+          <Icon icon="ep:user" :size="11" class="mr-2px align-[-1px]" />{{ gravado }}
+        </div>
       </template>
       <el-tooltip v-else :content="rotulo" placement="top">
         <span class="text-12px text-[var(--el-text-color-placeholder)]">aguardando aprender</span>
@@ -28,6 +35,16 @@
 <script lang="ts" setup>
 import type { CampoOid } from '@/api/inventario'
 
-defineProps<{ campo?: CampoOid; pode: boolean; rotulo: string }>()
+const props = defineProps<{ campo?: CampoOid; pode: boolean; rotulo: string }>()
 defineEmits<{ editar: [] }>()
+
+/** "Gravado por Maria em 28/12 15:40": no aprendido, quem digitou o valor no aparelho */
+const gravado = computed(() => {
+  const c = props.campo
+  if (!c?.gravadoPor) return ''
+  const quem = c.origem === 'manual' ? `Gravado por ${c.gravadoPor}` : `Valor digitado por ${c.gravadoPor}`
+  if (!c.gravadoEm) return quem
+  const d = new Date(c.gravadoEm)
+  return `${quem} em ${d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit' })} ${d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`
+})
 </script>

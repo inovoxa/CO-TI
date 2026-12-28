@@ -887,6 +887,9 @@ export interface CampoOid {
   candidatos?: string[]
   aprendidoDe?: string
   aprendidoEm?: string
+  /** Informado: quem salvou o OID. Aprendido: quem digitou o valor no aparelho de onde ele foi aprendido */
+  gravadoPor?: string
+  gravadoEm?: string
 }
 export interface ModeloTelefone {
   modelo: string
