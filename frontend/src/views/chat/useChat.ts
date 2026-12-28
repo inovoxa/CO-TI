@@ -25,7 +25,7 @@ const janela = reactive<{ aberta: boolean; conversaId: number | null; novas: num
  * Janelas soltas: uma por conversa, lado a lado à esquerda da principal, para falar com várias pessoas ao mesmo
  * tempo. A última da lista é a mais nova (fica junto da principal). Sobrevivem a um F5 na mesma aba.
  */
-type Solta = { id: number; minimizada: boolean }
+type Solta = { id: number; minimizada: boolean; /** ir até esta mensagem ao abrir (busca) */ seq?: number }
 const CHAVE_SOLTAS = 'coti.chat.soltas'
 const lerSoltas = (): Solta[] => {
   try {
@@ -56,6 +56,41 @@ export const cabemSoltas = (folgaDireita = 20) =>
 const PREF_AUTO = 'coti.chat.janela-ao-receber'
 const abrirAoReceber = ref(localStorage.getItem(PREF_AUTO) !== '0')
 watch(abrirAoReceber, (v) => localStorage.setItem(PREF_AUTO, v ? '1' : '0'))
+
+// ------------------------------------------------------------------ som de mensagem nova
+const PREF_SOM = 'coti.chat.som'
+const somLigado = ref(localStorage.getItem(PREF_SOM) !== '0')
+watch(somLigado, (v) => localStorage.setItem(PREF_SOM, v ? '1' : '0'))
+let audio: AudioContext | null = null
+let ultimoSom = 0
+/** O navegador só deixa tocar som depois de um clique ou tecla na página: o primeiro libera. */
+const destravarSom = () => {
+  if (!audio && typeof AudioContext !== 'undefined') audio = new AudioContext()
+  audio?.resume().catch(() => {})
+}
+/** Duas notas curtas e baixas, geradas na hora (sem arquivo de som). Rajada de mensagens: um som só. */
+const tocarSom = () => {
+  if (!somLigado.value || !audio || audio.state !== 'running') return
+  if (Date.now() - ultimoSom < 1500) return
+  ultimoSom = Date.now()
+  const ctx = audio
+  const t = ctx.currentTime
+  for (const [freq, atraso] of [
+    [880, 0],
+    [1320, 0.11]
+  ]) {
+    const osc = ctx.createOscillator()
+    const vol = ctx.createGain()
+    osc.type = 'sine'
+    osc.frequency.value = freq
+    vol.gain.setValueAtTime(0.0001, t + atraso)
+    vol.gain.exponentialRampToValueAtTime(0.12, t + atraso + 0.02)
+    vol.gain.exponentialRampToValueAtTime(0.0001, t + atraso + 0.25)
+    osc.connect(vol).connect(ctx.destination)
+    osc.start(t + atraso)
+    osc.stop(t + atraso + 0.3)
+  }
+}
 /** Quem está digitando em cada conversa, até quando */
 const digitando = reactive(new Map<number, Map<number, { nome: string; ate: number }>>())
 
@@ -117,14 +152,14 @@ export const alternarJanela = () => (janela.aberta ? fecharJanela() : abrirJanel
  *
  * @param folgaDireita distância da borda direita (maior com o assistente aberto)
  */
-export const abrirSolta = (id: number, folgaDireita = 20) => {
+export const abrirSolta = (id: number, folgaDireita = 20, seq?: number) => {
   const cabem = cabemSoltas(folgaDireita)
   if (!cabem) return abrirJanela(id)
   if (janela.conversaId === id) janela.conversaId = null
   janela.novas = janela.novas.filter((x) => x !== id)
   const i = soltas.findIndex((s) => s.id === id)
   if (i >= 0) soltas.splice(i, 1)
-  soltas.push({ id, minimizada: false })
+  soltas.push({ id, minimizada: false, seq })
   // passou do que cabe: sai a mais antiga
   if (soltas.length > cabem) soltas.splice(0, soltas.length - cabem)
 }
@@ -144,12 +179,17 @@ export const abrirAoLado = (id: number) =>
  * principal, para conversar com várias pessoas ao mesmo tempo. Já está numa janela solta: traz ela de volta em vez de
  * abrir a mesma conversa duas vezes.
  */
-export const mostrarConversa = (id: number, folgaDireita = 20) => {
+export const mostrarConversa = (id: number, folgaDireita = 20, seq?: number) => {
   const s = soltas.find((x) => x.id === id)
   if (s) {
     s.minimizada = false
     janela.novas = janela.novas.filter((x) => x !== id)
-  } else abrirSolta(id, folgaDireita)
+    if (seq) {
+      // a mesma mensagem de novo: zera e põe de volta, para o painel ir até ela outra vez
+      s.seq = undefined
+      Promise.resolve().then(() => (s.seq = seq))
+    }
+  } else abrirSolta(id, folgaDireita, seq)
 }
 
 const nomeDaConversa = (id: number, m?: Api.Mensagem) =>
@@ -181,7 +221,10 @@ const aoChegar = (m: Api.Mensagem, meuId: number) => {
   // conversa nova ainda não está na lista: não está silenciada
   const silenciada = !!conversas.value.find((c) => c.id === m.conversaId)?.silenciada
   if (silenciada && !mencionado) return
-  if (m.tipo !== 'auto') avisarNavegador(m, mencionado)
+  if (m.tipo !== 'auto') {
+    avisarNavegador(m, mencionado)
+    tocarSom()
+  }
   if (!abrirAoReceber.value || telaChatVisivel.value) return
   // já tem janela solta (minimizada): o número de não lidas aparece nela, sem abrir outra
   if (soltas.some((s) => s.id === m.conversaId)) return
@@ -258,6 +301,10 @@ export const iniciarChat = () => {
     clearInterval(relogio)
     document.removeEventListener('visibilitychange', avisarPresenca)
   })
+  for (const ev of ['pointerdown', 'keydown']) document.addEventListener(ev, destravarSom)
+  encerrar.push(() => {
+    for (const ev of ['pointerdown', 'keydown']) document.removeEventListener(ev, destravarSom)
+  })
   carregarConversas(true)
   atualizarNaoLidas()
 }
@@ -289,6 +336,7 @@ export const useChat = () => ({
   janela,
   soltas,
   abrirAoReceber,
+  somLigado,
   telaChatVisivel,
   nomeDaConversa,
   ouvir: (fn: (tipo: string, conteudo: any) => void) => {

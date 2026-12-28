@@ -168,6 +168,21 @@ public class ChatController {
         return success(chatService.enviar(req, getLoginUserId()));
     }
 
+    @PostMapping("/encaminhar")
+    @Operation(summary = "Encaminha uma mensagem (texto e anexos) para outras conversas minhas")
+    @PreAuthorize(USAR)
+    @RateLimiter(time = 60, count = 30, keyResolver = PessoaRateLimiterKeyResolver.class, message = "Muitas mensagens em pouco tempo. Aguarde um instante.")
+    public CommonResult<Integer> encaminhar(@Valid @RequestBody ChatVOs.EncaminharReq req) throws IOException {
+        return success(chatService.encaminhar(req, getLoginUserId()));
+    }
+
+    @GetMapping("/anexos")
+    @Operation(summary = "Anexos já trocados numa conversa")
+    @PreAuthorize(USAR)
+    public CommonResult<List<ChatVOs.AnexoDaConversa>> anexos(@RequestParam("conversaId") Long conversaId) {
+        return success(chatService.anexosDaConversa(conversaId, getLoginUserId()));
+    }
+
     @PostMapping("/editar")
     @Operation(summary = "Edita a própria mensagem")
     @PreAuthorize(USAR)

@@ -9,6 +9,9 @@
       <div v-else-if="!minha && grupo" class="autor">
         {{ m.remetente }}<span v-if="m.unidade" class="autor-unidade"> · {{ m.unidade }}</span>
       </div>
+      <div v-if="m.encaminhada" class="automatica"
+        ><Icon class="mr-2px" icon="ep:share" />Encaminhada</div
+      >
       <div v-if="m.resposta" class="citacao">
         <b>{{ m.resposta.remetente }}</b>
         <div>{{ m.resposta.trecho }}</div>
@@ -109,6 +112,7 @@
         <template #dropdown>
           <el-dropdown-menu>
             <el-dropdown-item command="responder">Responder</el-dropdown-item>
+            <el-dropdown-item command="encaminhar">Encaminhar</el-dropdown-item>
             <el-dropdown-item v-if="minha && m.conteudo" command="editar">Editar</el-dropdown-item>
             <el-dropdown-item v-if="podeChamado" command="chamado">Abrir chamado</el-dropdown-item>
             <el-dropdown-item v-if="minha || admin" command="apagar" divided
@@ -139,7 +143,7 @@ const props = defineProps<{
   /** A pessoa pode abrir chamado no Service Desk */
   podeChamado?: boolean
 }>()
-defineEmits(['responder', 'editar', 'apagar', 'reenviar', 'reagir', 'chamado'])
+defineEmits(['responder', 'encaminhar', 'editar', 'apagar', 'reenviar', 'reagir', 'chamado'])
 const router = useRouter()
 const REACOES = Api.REACOES
 

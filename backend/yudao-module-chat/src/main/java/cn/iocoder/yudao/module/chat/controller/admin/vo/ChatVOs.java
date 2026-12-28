@@ -194,6 +194,28 @@ public final class ChatVOs {
         private List<AnexoResp> anexos;
         private LocalDateTime criadaEm;
         private List<Reacao> reacoes;
+        /** Encaminhada de outra conversa */
+        private Boolean encaminhada;
+    }
+
+    /** Encaminha uma mensagem (texto e anexos) para outras conversas minhas */
+    @Data
+    public static class EncaminharReq {
+        @NotNull
+        private Long mensagemId;
+        @jakarta.validation.constraints.NotEmpty
+        @Size(max = 10)
+        private List<Long> conversaIds = new ArrayList<>();
+    }
+
+    /** Um anexo já trocado na conversa, com quem mandou e quando */
+    @Data
+    public static class AnexoDaConversa {
+        private AnexoResp anexo;
+        /** Número da mensagem, para ir até ela */
+        private Long seq;
+        private String remetente;
+        private LocalDateTime enviadoEm;
     }
 
     /** Uma reação e quem reagiu com ela */

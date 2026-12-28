@@ -7,6 +7,7 @@
     :conversa-id="s.id"
     :direita="s.direita"
     :minimizada="s.minimizada"
+    :seq="s.seq"
   />
   <transition name="chat-janela">
     <div
@@ -38,6 +39,18 @@
           >
             <el-button link @click="abrirAoReceber = !abrirAoReceber">
               <Icon :icon="abrirAoReceber ? 'fa:bell-o' : 'fa:bell-slash-o'" />
+            </el-button>
+          </el-tooltip>
+          <el-tooltip
+            :content="
+              somLigado
+                ? 'Som de mensagem nova ligado: clique para desligar'
+                : 'Sem som de mensagem nova: clique para ligar'
+            "
+            placement="bottom"
+          >
+            <el-button link @click="somLigado = !somLigado">
+              <Icon :icon="somLigado ? 'fa:volume-up' : 'fa:volume-off'" />
             </el-button>
           </el-tooltip>
           <el-tooltip
@@ -157,6 +170,31 @@
             </div>
           </div>
         </div>
+        <!-- o texto procurado também nas mensagens: abre a conversa já na mensagem -->
+        <div
+          v-if="busca.trim().length >= 3 && (achados.length || procurandoMensagens)"
+          class="comecar"
+        >
+          <div class="rotulo">Mensagens</div>
+          <div v-if="procurandoMensagens && !achados.length" class="dica">Procurando…</div>
+          <div
+            v-for="a in achados"
+            :key="a.mensagem.id"
+            class="achado"
+            role="button"
+            tabindex="0"
+            @click="abrirAchado(a)"
+            @keydown.enter="abrirAchado(a)"
+          >
+            <div class="achado-topo">
+              <b class="truncate">{{ a.conversa }}</b>
+              <span>{{ quando(a.mensagem.criadaEm) }}</span>
+            </div>
+            <div class="achado-texto">
+              <span class="quem">{{ a.mensagem.remetente }}:</span> {{ a.mensagem.conteudo }}
+            </div>
+          </div>
+        </div>
       </template>
     </div>
   </transition>
@@ -180,11 +218,19 @@ import {
 import ChatJanelaSolta from './ChatJanelaSolta.vue'
 import ChatLista from './ChatLista.vue'
 import ChatPainel from './ChatPainel.vue'
-import { corDoAvatar, iniciais } from './aparencia'
+import { corDoAvatar, iniciais, quando } from './aparencia'
 
 const router = useRouter()
-const { janela, soltas, conversas, conversasCarregadas, abrirAoReceber, naoLidas, nomeDaConversa } =
-  useChat()
+const {
+  janela,
+  soltas,
+  conversas,
+  conversasCarregadas,
+  abrirAoReceber,
+  somLigado,
+  naoLidas,
+  nomeDaConversa
+} = useChat()
 
 const largura = ref(window.innerWidth)
 const aoRedimensionar = () => (largura.value = window.innerWidth)
@@ -246,10 +292,22 @@ const vazioDoFiltro = computed(() => {
   return undefined
 })
 
+/** Mensagens com o texto procurado (a partir de 3 letras), as mais recentes */
+const achados = ref<Api.Achado[]>([])
+const procurandoMensagens = ref(false)
+const abrirAchado = (a: Api.Achado) =>
+  mostrarConversa(a.mensagem.conversaId, base.value, a.mensagem.seq)
+
 let atraso: ReturnType<typeof setTimeout> | undefined
 const procurar = () => {
   clearTimeout(atraso)
   const t = busca.value.trim()
+  if (t.length < 3) {
+    achados.value = []
+    procurandoMensagens.value = false
+  } else {
+    procurandoMensagens.value = true
+  }
   if (t.length < 2) {
     pessoas.value = []
     procurando.value = false
@@ -265,6 +323,12 @@ const procurar = () => {
     )
     pessoas.value = achadas.filter((p) => !comConversa.has(p.id)).slice(0, 8)
     procurando.value = false
+    if (t.length >= 3) {
+      const msgs = await Api.buscar(t).catch(() => [])
+      if (busca.value.trim() !== t) return
+      achados.value = msgs.slice(0, 8)
+      procurandoMensagens.value = false
+    }
   }, 250)
 }
 /** Nova conversa começa pela procura: põe o cursor no campo. */
@@ -489,6 +553,43 @@ onBeforeUnmount(() => window.removeEventListener('resize', aoRedimensionar))
 .dica {
   padding: 4px 12px 10px;
   font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+
+.achado {
+  padding: 7px 12px;
+  cursor: pointer;
+  border-radius: 8px;
+}
+
+.achado:hover,
+.achado:focus-visible {
+  background: var(--el-fill-color-light);
+  outline: none;
+}
+
+.achado-topo {
+  display: flex;
+  font-size: 12px;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.achado-topo span {
+  color: var(--el-text-color-secondary);
+  flex-shrink: 0;
+}
+
+.achado-texto {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 13px;
+  color: var(--el-text-color-regular);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.achado-texto .quem {
   color: var(--el-text-color-secondary);
 }
 

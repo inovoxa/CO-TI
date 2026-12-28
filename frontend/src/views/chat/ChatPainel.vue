@@ -23,6 +23,26 @@
           >
             <Icon icon="ep:arrow-left" />
           </el-button>
+          <span class="foto-topo">
+            <el-avatar
+              :size="compacto ? 30 : 36"
+              :src="atual.tipo === 'direta' ? atual.avatar : undefined"
+              :style="
+                atual.tipo === 'direta' && atual.avatar
+                  ? undefined
+                  : { background: corDoAvatar(atual.nome) }
+              "
+            >
+              <Icon v-if="atual.tipo === 'grupo'" icon="ep:user-filled" :size="16" />
+              <template v-else>{{ iniciais(atual.nome) }}</template>
+            </el-avatar>
+            <i
+              v-if="atual.tipo === 'direta' && !atual.desativado && (atual.online || atual.inativo)"
+              class="presenca"
+              :class="atual.online ? 'online' : 'inativo'"
+              :title="presenca(atual)"
+            ></i>
+          </span>
           <div class="min-w-0">
             <div class="nome-conversa">
               <Icon v-if="atual.fixada" class="mr-2px" icon="fa:thumb-tack" :size="12" />
@@ -53,29 +73,65 @@
           </div>
         </div>
         <div class="flex shrink-0 items-center">
-          <el-tooltip
-            :content="atual.fixada ? 'Desafixar' : 'Fixar no topo da lista'"
-            placement="bottom"
-          >
-            <el-button link @click="alternar('fixada')">
-              <Icon icon="fa:thumb-tack" :class="{ 'opacity-40': !atual.fixada }" />
+          <el-tooltip content="Procurar nesta conversa" placement="bottom">
+            <el-button link @click="alternarProcura">
+              <Icon icon="ep:search" />
             </el-button>
           </el-tooltip>
-          <el-tooltip
-            :content="
-              atual.silenciada
-                ? 'Voltar a avisar'
-                : 'Silenciar: sem aviso e sem janela (menção ainda avisa)'
-            "
-            placement="bottom"
-          >
-            <el-button link @click="alternar('silenciada')">
-              <Icon :icon="atual.silenciada ? 'fa:bell-slash-o' : 'fa:bell-o'" />
+          <template v-if="!compacto">
+            <el-tooltip content="Arquivos trocados nesta conversa" placement="bottom">
+              <el-button link @click="abrirArquivos">
+                <Icon icon="ep:folder-opened" />
+              </el-button>
+            </el-tooltip>
+            <el-tooltip
+              :content="atual.fixada ? 'Desafixar' : 'Fixar no topo da lista'"
+              placement="bottom"
+            >
+              <el-button link @click="alternar('fixada')">
+                <Icon icon="fa:thumb-tack" :class="{ 'opacity-40': !atual.fixada }" />
+              </el-button>
+            </el-tooltip>
+            <el-tooltip
+              :content="
+                atual.silenciada
+                  ? 'Voltar a avisar'
+                  : 'Silenciar: sem aviso e sem janela (menção ainda avisa)'
+              "
+              placement="bottom"
+            >
+              <el-button link @click="alternar('silenciada')">
+                <Icon :icon="atual.silenciada ? 'fa:bell-slash-o' : 'fa:bell-o'" />
+              </el-button>
+            </el-tooltip>
+            <el-button v-if="atual.tipo === 'grupo'" link title="Grupo" @click="abrirGrupo">
+              <Icon icon="ep:setting" /><span class="ml-4px">Grupo</span>
             </el-button>
-          </el-tooltip>
-          <el-button v-if="atual.tipo === 'grupo'" link title="Grupo" @click="abrirGrupo">
-            <Icon icon="ep:setting" /><span v-if="!compacto" class="ml-4px">Grupo</span>
-          </el-button>
+          </template>
+          <!-- janela pequena: o resto num menu, para o nome da pessoa caber -->
+          <el-dropdown v-else trigger="click" @command="aoComando">
+            <el-button link title="Mais opções"><Icon icon="ep:more-filled" /></el-button>
+            <template #dropdown>
+              <el-dropdown-menu>
+                <el-dropdown-item command="arquivos">
+                  <Icon class="mr-6px" icon="ep:folder-opened" />Arquivos da conversa
+                </el-dropdown-item>
+                <el-dropdown-item command="fixada">
+                  <Icon class="mr-6px" icon="fa:thumb-tack" />{{
+                    atual.fixada ? 'Desafixar' : 'Fixar no topo da lista'
+                  }}
+                </el-dropdown-item>
+                <el-dropdown-item command="silenciada">
+                  <Icon class="mr-6px" :icon="atual.silenciada ? 'fa:bell-o' : 'fa:bell-slash-o'" />{{
+                    atual.silenciada ? 'Voltar a avisar' : 'Silenciar'
+                  }}
+                </el-dropdown-item>
+                <el-dropdown-item v-if="atual.tipo === 'grupo'" command="grupo">
+                  <Icon class="mr-6px" icon="ep:setting" />Grupo
+                </el-dropdown-item>
+              </el-dropdown-menu>
+            </template>
+          </el-dropdown>
           <!-- janela solta: minimizar e fechar -->
           <slot name="acoes"></slot>
         </div>
@@ -83,29 +139,89 @@
 
       <div v-if="desconectado" class="aviso">Sem conexão em tempo real. Tentando reconectar…</div>
 
-      <div ref="rolagem" class="mensagens" @scroll.passive="aoRolar">
-        <div v-if="temMais" class="text-center">
-          <el-button link :loading="carregandoMais" @click="carregarAntigas"
-            >Mensagens anteriores</el-button
+      <div v-if="procura.aberta" class="procura-conversa">
+        <el-input
+          ref="campoProcura"
+          v-model="procura.texto"
+          clearable
+          placeholder="Procurar nesta conversa"
+          size="small"
+          @input="procurarNaConversa"
+          @keydown.esc="fecharProcura"
+        >
+          <template #prefix><Icon icon="ep:search" /></template>
+        </el-input>
+        <el-button link title="Fechar a procura" @click="fecharProcura">
+          <Icon icon="ep:close" />
+        </el-button>
+      </div>
+
+      <div class="area-mensagens">
+        <div v-if="procura.aberta && procura.texto.trim().length >= 2" class="achados">
+          <div v-if="procura.buscando" class="dica">Procurando…</div>
+          <div v-else-if="!procura.achados.length" class="dica">Nada encontrado nesta conversa</div>
+          <div
+            v-for="a in procura.achados"
+            :key="a.mensagem.id"
+            class="achado"
+            role="button"
+            tabindex="0"
+            @click="irAoAchado(a)"
+            @keydown.enter="irAoAchado(a)"
           >
+            <div class="achado-topo">
+              <b>{{ a.mensagem.remetente }}</b><span>{{ dataHora(a.mensagem.criadaEm) }}</span>
+            </div>
+            <div class="achado-texto">{{ a.mensagem.conteudo }}</div>
+          </div>
         </div>
-        <ChatMensagem
-          v-for="m in mensagens"
-          :key="m.clienteId || m.id"
-          :admin="atual.papel === 'admin'"
-          :grupo="atual.tipo === 'grupo'"
-          :leitura="leitura(m)"
-          :m="m"
-          :meu-id="meuId"
-          :minha="m.remetenteId === meuId"
-          :pode-chamado="podeChamado"
-          @apagar="apagar"
-          @chamado="abrirChamado"
-          @editar="iniciarEdicao"
-          @reagir="reagir"
-          @reenviar="reenviar"
-          @responder="(x: any) => responder(x)"
-        />
+        <div ref="rolagem" class="mensagens" @scroll.passive="aoRolar">
+          <div v-if="temMais" class="text-center">
+            <el-button link :loading="carregandoMais" @click="carregarAntigas"
+              >Mensagens anteriores</el-button
+            >
+          </div>
+          <template v-for="m in mensagens" :key="m.clienteId || m.id">
+            <div v-if="seqNovas && m.seq === seqNovas" class="divisor-novas">
+              <span>Novas mensagens</span>
+            </div>
+            <ChatMensagem
+              :admin="atual.papel === 'admin'"
+              :grupo="atual.tipo === 'grupo'"
+              :leitura="leitura(m)"
+              :m="m"
+              :meu-id="meuId"
+              :minha="m.remetenteId === meuId"
+              :pode-chamado="podeChamado"
+              @apagar="apagar"
+              @chamado="abrirChamado"
+              @editar="iniciarEdicao"
+              @encaminhar="abrirEncaminhar"
+              @reagir="reagir"
+              @reenviar="reenviar"
+              @responder="(x: any) => responder(x)"
+            />
+          </template>
+        </div>
+        <transition name="ir-fim">
+          <button
+            v-if="longeDoFim"
+            class="ir-fim"
+            :class="{ com: novasAbaixo > 0 }"
+            :title="
+              novasAbaixo
+                ? `${novasAbaixo} mensage${novasAbaixo > 1 ? 'ns novas' : 'm nova'}`
+                : 'Ir para a última mensagem'
+            "
+            type="button"
+            @click="irAoFim"
+          >
+            <span v-if="novasAbaixo" class="ir-fim-num">{{
+              novasAbaixo > 99 ? '99+' : novasAbaixo
+            }}</span>
+            <Icon icon="ep:arrow-down" :size="18" />
+          </button>
+        </transition>
       </div>
 
       <footer class="compor">
@@ -174,6 +290,7 @@
                 type="textarea"
                 @input="aoDigitar"
                 @keydown.enter="aoEnter"
+                @keydown.up="aoSetaCima"
                 @paste="aoColar"
               />
               <el-upload
@@ -282,6 +399,78 @@
       </template>
     </Dialog>
 
+    <Dialog v-model="enc.visivel" title="Encaminhar mensagem" width="440px">
+      <div v-if="enc.mensagem" class="contexto mb-10px">
+        <span class="truncate"
+          ><b>{{ enc.mensagem.remetente }}</b
+          >: {{ resumoDe(enc.mensagem).slice(0, 120) }}</span
+        >
+      </div>
+      <el-input v-model="enc.busca" class="mb-8px" clearable placeholder="Procurar conversa">
+        <template #prefix><Icon icon="ep:search" /></template>
+      </el-input>
+      <el-scrollbar max-height="300px">
+        <el-checkbox-group v-model="enc.ids" class="destinos">
+          <el-checkbox
+            v-for="c in destinos"
+            :key="c.id"
+            :disabled="!enc.ids.includes(c.id) && enc.ids.length >= 10"
+            :value="c.id"
+          >
+            {{ c.nome }}
+            <span v-if="c.tipo === 'grupo'" class="text-[var(--el-text-color-secondary)]">
+              · grupo</span
+            >
+          </el-checkbox>
+        </el-checkbox-group>
+        <div v-if="!destinos.length" class="py-10px text-center text-12px">
+          Nenhuma conversa com esse nome
+        </div>
+      </el-scrollbar>
+      <div class="mt-6px text-12px text-[var(--el-text-color-secondary)]">
+        Até 10 conversas. O texto e os anexos vão como uma mensagem nova, marcada como encaminhada.
+      </div>
+      <template #footer>
+        <el-button
+          :disabled="!enc.ids.length"
+          :loading="enc.enviando"
+          type="primary"
+          @click="confirmarEncaminhar"
+          >Encaminhar{{ enc.ids.length > 1 ? ` para ${enc.ids.length}` : '' }}</el-button
+        >
+        <el-button @click="enc.visivel = false">Cancelar</el-button>
+      </template>
+    </Dialog>
+
+    <Dialog v-model="arquivos.visivel" title="Arquivos da conversa" width="520px">
+      <div v-if="arquivos.carregando" class="py-20px text-center">
+        <Icon class="is-loading mr-4px" icon="ep:loading" />Carregando…
+      </div>
+      <el-empty
+        v-else-if="!arquivos.lista.length"
+        description="Nenhum arquivo trocado nesta conversa"
+        :image-size="60"
+      />
+      <el-scrollbar v-else max-height="420px">
+        <div v-for="x in arquivos.lista" :key="x.anexo.id" class="arquivo">
+          <Icon class="shrink-0" :icon="iconeDoArquivo(x.anexo)" :size="20" />
+          <div class="min-w-0 flex-1">
+            <div class="truncate font-medium">{{ x.anexo.nome }}</div>
+            <div class="text-12px text-[var(--el-text-color-secondary)]">
+              {{ x.remetente }} · {{ dataHora(x.enviadoEm) }} · {{ tamanho(x.anexo.tamanho) }}
+            </div>
+          </div>
+          <el-button link title="Ver na conversa" @click="irAoArquivo(x)">
+            <Icon icon="ep:position" />
+          </el-button>
+          <el-tag v-if="x.anexo.expirado" size="small" type="info">expirado</el-tag>
+          <el-button v-else link title="Baixar" @click="baixarArquivo(x.anexo)">
+            <Icon icon="ep:download" />
+          </el-button>
+        </div>
+      </el-scrollbar>
+    </Dialog>
+
     <ChamadoForm v-if="podeChamado" ref="chamadoRef" @success="chamadoAberto" />
   </div>
 </template>
@@ -303,7 +492,8 @@ import {
 } from './useChat'
 import ChatMensagem from './ChatMensagem.vue'
 import ChatEmojis from './ChatEmojis.vue'
-import { ehAudio, nomeDaGravacao } from './aparencia'
+import download from '@/utils/download'
+import { corDoAvatar, ehAudio, iniciais, nomeDaGravacao } from './aparencia'
 
 /** O painel confia no número sequencial: a mensagem nova entra pelo WebSocket e, se faltar alguma, ela é buscada. */
 const props = defineProps<{
@@ -388,12 +578,26 @@ const marcarLida = () => {
     .catch(() => {})
 }
 
+/** Primeira mensagem não lida ao abrir: a linha "Novas mensagens" fica antes dela */
+const seqNovas = ref<number>()
+/** Lendo mensagens antigas: o botão de ir ao fim aparece, com as que chegaram desde então */
+const longeDoFim = ref(false)
+const novasAbaixo = ref(0)
+const irAoFim = async () => {
+  novasAbaixo.value = 0
+  await rolarFim()
+  marcarLida()
+}
+
 const carregar = async () => {
   const id = props.conversaId
   carregandoConversa.value = true
   respondendo.value = null
   cancelarEdicao()
   anexos.value = []
+  fecharProcura()
+  novasAbaixo.value = 0
+  seqNovas.value = undefined
   try {
     const [c, lista] = await Promise.all([
       Api.getConversa(id),
@@ -403,8 +607,17 @@ const carregar = async () => {
     atual.value = c
     mensagens.value = lista
     temMais.value = lista.length === 50
+    const lidaAte = c.ultimaLidaSeq || 0
+    seqNovas.value = lista.find(
+      (m) => m.seq > lidaAte && m.remetenteId !== meuId && m.tipo !== 'sistema'
+    )?.seq
     await rolarFim()
     if (props.irParaSeq) await irParaMensagem(props.irParaSeq)
+    else if (seqNovas.value) {
+      // muitas não lidas: começa pela primeira delas, e não pela última
+      await nextTick()
+      rolagem.value?.querySelector('.divisor-novas')?.scrollIntoView({ block: 'start' })
+    }
     marcarLida()
     if (props.ativo && !props.compacto) campo.value?.focus()
   } catch {
@@ -418,7 +631,14 @@ const irParaMensagem = async (seq: number) => {
   // busca para trás até a mensagem estar na tela, sem limite por ser conversa que a pessoa já lê
   while (temMais.value && !mensagens.value.some((m) => m.seq === seq)) await carregarAntigas()
   await nextTick()
-  rolagem.value?.querySelector(`[data-seq="${seq}"]`)?.scrollIntoView({ block: 'center' })
+  const el = rolagem.value?.querySelector(`[data-seq="${seq}"]`)
+  if (!el) return
+  el.scrollIntoView({ block: 'center' })
+  // destaca por um instante, para o olho achar a mensagem
+  el.classList.remove('destaque')
+  void (el as HTMLElement).offsetWidth
+  el.classList.add('destaque')
+  setTimeout(() => el.classList.remove('destaque'), 2200)
 }
 
 const carregarAntigas = async () => {
@@ -444,7 +664,11 @@ const carregarAntigas = async () => {
 }
 const aoRolar = () => {
   if (rolagem.value && rolagem.value.scrollTop < 60 && temMais.value) carregarAntigas()
-  if (noFim()) marcarLida()
+  longeDoFim.value = !noFim()
+  if (!longeDoFim.value) {
+    novasAbaixo.value = 0
+    marcarLida()
+  }
 }
 
 /** Une sem duplicar: a mesma mensagem pode chegar pelo envio e pelo WebSocket. */
@@ -543,6 +767,18 @@ const aoEnter = (e: KeyboardEvent) => {
 const responder = (m: any) => {
   respondendo.value = m
   campo.value?.focus()
+}
+/** Seta para cima com a caixa vazia: edita a última mensagem que eu mandei (como no Teams e no Slack) */
+const aoSetaCima = (e: KeyboardEvent) => {
+  if (texto.value || editando.value || gravando.value) return
+  const m = [...mensagens.value]
+    .reverse()
+    .find(
+      (x) => x.remetenteId === meuId && x.id && x.tipo === 'texto' && !x.apagada && x.conteudo
+    )
+  if (!m) return
+  e.preventDefault()
+  iniciarEdicao(m)
 }
 
 const iniciarEdicao = (m: any) => {
@@ -761,6 +997,113 @@ const escolherMencao = (p: Api.Membro) => {
   campo.value?.focus()
 }
 
+// ------------------------------------------------------------------ procurar nesta conversa
+const campoProcura = ref()
+const procura = reactive<{
+  aberta: boolean
+  texto: string
+  achados: Api.Achado[]
+  buscando: boolean
+}>({ aberta: false, texto: '', achados: [], buscando: false })
+let atrasoProcura: ReturnType<typeof setTimeout> | undefined
+const alternarProcura = () => {
+  if (procura.aberta) return fecharProcura()
+  procura.aberta = true
+  nextTick(() => campoProcura.value?.focus())
+}
+const fecharProcura = () => {
+  clearTimeout(atrasoProcura)
+  Object.assign(procura, { aberta: false, texto: '', achados: [], buscando: false })
+}
+const procurarNaConversa = () => {
+  clearTimeout(atrasoProcura)
+  const t = procura.texto.trim()
+  if (t.length < 2) {
+    procura.achados = []
+    procura.buscando = false
+    return
+  }
+  procura.buscando = true
+  atrasoProcura = setTimeout(async () => {
+    const achados = await Api.buscar(t, props.conversaId).catch(() => [])
+    if (procura.texto.trim() !== t) return
+    procura.achados = achados
+    procura.buscando = false
+  }, 300)
+}
+const irAoAchado = async (a: Api.Achado) => {
+  const seq = a.mensagem.seq
+  fecharProcura()
+  await irParaMensagem(seq)
+}
+const dataHora = (t: number | string) =>
+  new Date(t).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
+
+// ------------------------------------------------------------------ encaminhar
+const enc = reactive<{
+  visivel: boolean
+  mensagem: any
+  busca: string
+  ids: number[]
+  enviando: boolean
+}>({ visivel: false, mensagem: null, busca: '', ids: [], enviando: false })
+const destinos = computed(() => {
+  const t = enc.busca.trim().toLowerCase()
+  return conversas.value.filter(
+    (c) => !c.desativado && (!t || (c.nome || '').toLowerCase().includes(t))
+  )
+})
+const abrirEncaminhar = (m: any) => {
+  Object.assign(enc, { visivel: true, mensagem: m, busca: '', ids: [], enviando: false })
+  carregarConversas()
+}
+const confirmarEncaminhar = async () => {
+  if (!enc.mensagem || !enc.ids.length) return
+  enc.enviando = true
+  try {
+    const n = await Api.encaminhar(enc.mensagem.id, enc.ids)
+    message.success(n > 1 ? `Encaminhada para ${n} conversas` : 'Mensagem encaminhada')
+    enc.visivel = false
+    carregarConversas()
+  } finally {
+    enc.enviando = false
+  }
+}
+
+// ------------------------------------------------------------------ arquivos da conversa
+const arquivos = reactive<{ visivel: boolean; carregando: boolean; lista: Api.AnexoDaConversa[] }>(
+  { visivel: false, carregando: false, lista: [] }
+)
+const abrirArquivos = async () => {
+  if (!atual.value) return
+  arquivos.visivel = true
+  arquivos.carregando = true
+  try {
+    arquivos.lista = await Api.getAnexosDaConversa(atual.value.id)
+  } finally {
+    arquivos.carregando = false
+  }
+}
+const irAoArquivo = async (x: Api.AnexoDaConversa) => {
+  arquivos.visivel = false
+  await irParaMensagem(x.seq)
+}
+const baixarArquivo = async (a: Api.Anexo) => {
+  const b: any = await Api.baixarAnexo(a.id)
+  download.excel(b instanceof Blob ? b : b?.data, a.nome)
+}
+const iconeDoArquivo = (a: Api.Anexo) =>
+  ehAudio(a.nome) ? 'ep:microphone' : a.imagem ? 'ep:picture' : 'ep:document'
+const tamanho = (b: number) =>
+  b < 1024 * 1024 ? `${Math.max(1, Math.round(b / 1024))} KB` : `${(b / 1024 / 1024).toFixed(1)} MB`
+
+/** Menu "mais opções" da janela pequena */
+const aoComando = (c: string) => {
+  if (c === 'arquivos') abrirArquivos()
+  else if (c === 'grupo') abrirGrupo()
+  else alternar(c as 'silenciada' | 'fixada')
+}
+
 // ------------------------------------------------------------------ silenciar e fixar
 const alternar = async (campoPref: 'silenciada' | 'fixada') => {
   if (!atual.value) return
@@ -856,6 +1199,7 @@ const desligar = [
       const fim = noFim() || c.remetenteId === meuId
       receber(c)
       if (fim) await rolarFim()
+      else if (c.tipo !== 'sistema') novasAbaixo.value++
       marcarLida()
     } else if (tipo === 'chat-atualizada') {
       const i = mensagens.value.findIndex((m) => m.id === c.id)
@@ -887,6 +1231,11 @@ watch(
     registrar()
     carregar()
   }
+)
+// busca na lista ou nos arquivos com a conversa já aberta: vai até a mensagem
+watch(
+  () => props.irParaSeq,
+  (seq) => seq && atual.value && irParaMensagem(seq)
 )
 watch(
   () => props.ativo,
@@ -978,11 +1327,225 @@ defineExpose({ irParaMensagem })
   background: var(--el-color-warning-light-9);
 }
 
+.area-mensagens {
+  position: relative;
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+}
+
 .mensagens {
   min-height: 0;
   padding: 10px 14px;
   overflow-y: auto;
   flex: 1;
+}
+
+/* foto no topo, com a bolinha de presença */
+.foto-topo {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+.foto-topo :deep(.el-avatar) {
+  font-size: 13px;
+  font-weight: 600;
+  color: #fff;
+}
+
+.presenca {
+  position: absolute;
+  right: -1px;
+  bottom: -1px;
+  width: 11px;
+  height: 11px;
+  border: 2px solid var(--el-bg-color-overlay);
+  border-radius: 50%;
+}
+
+.presenca.online {
+  background: var(--el-color-success);
+}
+
+.presenca.inativo {
+  background: var(--el-color-warning);
+}
+
+/* procurar nesta conversa */
+.procura-conversa {
+  display: flex;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--el-border-color-lighter);
+  align-items: center;
+  gap: 6px;
+}
+
+.achados {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 6;
+  max-height: 60%;
+  overflow-y: auto;
+  background: var(--el-bg-color-overlay);
+  border-bottom: 1px solid var(--el-border-color);
+  box-shadow: var(--el-box-shadow-light);
+}
+
+.achados .dica {
+  padding: 10px 14px;
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+
+.achado {
+  padding: 7px 14px;
+  cursor: pointer;
+  border-bottom: 1px solid var(--el-border-color-extra-light);
+}
+
+.achado:hover,
+.achado:focus-visible {
+  background: var(--el-fill-color-light);
+  outline: none;
+}
+
+.achado-topo {
+  display: flex;
+  font-size: 12px;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.achado-topo span {
+  color: var(--el-text-color-secondary);
+  flex-shrink: 0;
+}
+
+.achado-texto {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 13px;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+/* linha das novas mensagens */
+.divisor-novas {
+  display: flex;
+  margin: 10px 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--el-color-primary);
+  align-items: center;
+  gap: 8px;
+}
+
+.divisor-novas::before,
+.divisor-novas::after {
+  height: 1px;
+  background: var(--el-color-primary-light-5);
+  content: '';
+  flex: 1;
+}
+
+.divisor-novas span {
+  padding: 2px 10px;
+  background: var(--el-color-primary-light-9);
+  border-radius: 10px;
+}
+
+/* mensagem achada pela busca: pisca por um instante */
+.mensagens :deep(.linha.destaque .balao) {
+  animation: destaque 2.2s ease-out;
+}
+
+@keyframes destaque {
+  0%,
+  40% {
+    box-shadow: 0 0 0 3px var(--el-color-warning-light-5);
+  }
+
+  100% {
+    box-shadow: 0 0 0 0 transparent;
+  }
+}
+
+/* ir para a última mensagem */
+.ir-fim {
+  position: absolute;
+  right: 14px;
+  bottom: 12px;
+  z-index: 4;
+  display: flex;
+  width: 38px;
+  height: 38px;
+  color: var(--el-text-color-regular);
+  cursor: pointer;
+  background: var(--el-bg-color-overlay);
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 50%;
+  box-shadow: var(--el-box-shadow-light);
+  align-items: center;
+  justify-content: center;
+}
+
+.ir-fim:hover {
+  color: var(--el-color-primary);
+}
+
+.ir-fim.com {
+  color: #fff;
+  background: var(--el-color-primary);
+  border-color: var(--el-color-primary);
+}
+
+.ir-fim-num {
+  position: absolute;
+  top: -6px;
+  right: -4px;
+  min-width: 18px;
+  padding: 0 5px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 18px;
+  color: #fff;
+  text-align: center;
+  background: var(--el-color-danger);
+  border-radius: 9px;
+}
+
+.ir-fim-enter-active,
+.ir-fim-leave-active {
+  transition:
+    opacity 0.15s,
+    transform 0.15s;
+}
+
+.ir-fim-enter-from,
+.ir-fim-leave-to {
+  opacity: 0;
+  transform: translateY(6px);
+}
+
+/* encaminhar: uma conversa por linha */
+.destinos {
+  display: flex;
+  flex-direction: column;
+}
+
+.destinos :deep(.el-checkbox) {
+  height: 32px;
+  margin-right: 0;
+}
+
+.arquivo {
+  display: flex;
+  padding: 8px 4px;
+  border-bottom: 1px solid var(--el-border-color-extra-light);
+  align-items: center;
+  gap: 10px;
 }
 
 .compacto .mensagens {

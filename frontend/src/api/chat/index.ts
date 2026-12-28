@@ -85,6 +85,17 @@ export interface Mensagem {
   anexos: Anexo[]
   criadaEm: number
   reacoes?: Reacao[]
+  /** Encaminhada de outra conversa */
+  encaminhada?: boolean
+}
+
+/** Um anexo já trocado na conversa */
+export interface AnexoDaConversa {
+  anexo: Anexo
+  /** Número da mensagem, para ir até ela */
+  seq: number
+  remetente: string
+  enviadoEm: number
 }
 
 export interface Reacao {
@@ -149,6 +160,11 @@ export const enviar = (data: {
   mencoes: number[]
   anexoIds: number[]
 }): Promise<Mensagem> => request.post({ url: '/chat/enviar', data })
+/** Encaminha a mensagem (texto e anexos) para outras conversas; devolve em quantas entrou */
+export const encaminhar = (mensagemId: number, conversaIds: number[]): Promise<number> =>
+  request.post({ url: '/chat/encaminhar', data: { mensagemId, conversaIds } })
+export const getAnexosDaConversa = (conversaId: number): Promise<AnexoDaConversa[]> =>
+  request.get({ url: '/chat/anexos', params: { conversaId } })
 export const editar = (data: { mensagemId: number; conteudo: string; mencoes: number[] }) =>
   request.post({ url: '/chat/editar', data })
 export const apagar = (mensagemId: number) =>

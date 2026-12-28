@@ -34,5 +34,7 @@ public class ChatMensagemDO extends BaseDO {
     private String clienteId;
     private LocalDateTime editadaEm;
     private LocalDateTime apagadaEm;
+    /** Encaminhada de outra conversa (texto e anexos copiados) */
+    private Boolean encaminhada;
 
 }

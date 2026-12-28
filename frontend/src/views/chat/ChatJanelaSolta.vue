@@ -3,7 +3,7 @@
 <template>
   <div
     class="solta"
-    :class="{ minimizada }"
+    :class="{ minimizada, 'com-novas': minimizada && naoLidas > 0 }"
     :style="{ right: `${direita}px` }"
     role="dialog"
     :aria-label="`Conversa com ${nome}`"
@@ -17,6 +17,7 @@
       @click="alternarMinimizada(conversaId)"
       @keydown.enter="alternarMinimizada(conversaId)"
     >
+      <Icon v-if="naoLidas" class="sino" icon="ep:bell-filled" :size="14" />
       <span class="nome">{{ nome }}</span>
       <span v-if="naoLidas" class="num">{{ naoLidas > 99 ? '99+' : naoLidas }}</span>
       <el-button link title="Fechar" @click.stop="fecharSolta(conversaId)">
@@ -28,6 +29,7 @@
       :ativo="!minimizada"
       compacto
       :conversa-id="conversaId"
+      :ir-para-seq="seq"
       solta
       @saiu="fecharSolta(conversaId)"
     >
@@ -47,7 +49,13 @@
 import { alternarMinimizada, fecharSolta, useChat } from './useChat'
 import ChatPainel from './ChatPainel.vue'
 
-const props = defineProps<{ conversaId: number; minimizada: boolean; direita: number }>()
+const props = defineProps<{
+  conversaId: number
+  minimizada: boolean
+  direita: number
+  /** Ir até esta mensagem (busca) */
+  seq?: number
+}>()
 
 const { conversas, nomeDaConversa } = useChat()
 const nome = computed(() => nomeDaConversa(props.conversaId))
@@ -114,5 +122,56 @@ const naoLidas = computed(
 
 .barra :deep(.el-button) {
   color: var(--el-text-color-secondary);
+}
+
+/* minimizada com mensagem nova: chama a atenção até a pessoa abrir */
+.solta.com-novas {
+  border-color: var(--el-color-primary);
+  animation: chamar 1.6s ease-in-out 3;
+}
+
+.solta.com-novas .barra {
+  background: var(--el-color-primary-light-9);
+}
+
+.sino {
+  color: var(--el-color-primary);
+  flex-shrink: 0;
+  animation: balancar 1.6s ease-in-out infinite;
+}
+
+@keyframes chamar {
+  50% {
+    box-shadow:
+      var(--el-box-shadow-dark),
+      0 0 0 4px var(--el-color-primary-light-7);
+  }
+}
+
+@keyframes balancar {
+  0%,
+  60%,
+  100% {
+    transform: rotate(0);
+  }
+
+  70% {
+    transform: rotate(14deg);
+  }
+
+  80% {
+    transform: rotate(-12deg);
+  }
+
+  90% {
+    transform: rotate(6deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .solta.com-novas,
+  .sino {
+    animation: none;
+  }
 }
 </style>

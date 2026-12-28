@@ -44,6 +44,8 @@ import static cn.iocoder.yudao.module.chat.enums.ErrorCodeConstants.*;
 public class ChatService {
 
     private static final int LIMITE_PAGINA = 100;
+    /** Anexos listados por conversa, no máximo */
+    private static final int LIMITE_ANEXOS = 300;
 
     @Resource
     private ChatMappers.Conversa chatConversaMapper;
@@ -376,14 +378,7 @@ public class ChatService {
             return converterMensagens(List.of(repetida)).get(0);
         }
         Set<Long> membros = membrosIds(c.getId());
-        if (ChatConversaDO.DIRETA.equals(c.getTipo())) {
-            // a outra pessoa foi desativada: a mensagem ficaria sem ninguém para ler
-            for (Long outro : membros) {
-                if (!outro.equals(userId) && !ativa(outro)) {
-                    throw exception(MENSAGEM_INVALIDA, "Esta pessoa foi desativada no sistema e não recebe mais mensagens");
-                }
-            }
-        }
+        exigirDestinatarioAtivo(c, membros, userId);
         Long resposta = req.getRespostaId();
         if (resposta != null) {
             ChatMensagemDO r = chatMensagemMapper.selectById(resposta);
@@ -398,6 +393,95 @@ public class ChatService {
         eventos.publishEvent(new ChatTempoReal.Evento("chat-mensagem", resp, membros));
         responderAusente(c, userId);
         return resp;
+    }
+
+    /** Conversa direta com pessoa desativada: a mensagem ficaria sem ninguém para ler. */
+    private void exigirDestinatarioAtivo(ChatConversaDO c, Set<Long> membros, Long userId) {
+        if (ChatConversaDO.DIRETA.equals(c.getTipo())) {
+            for (Long outro : membros) {
+                if (!outro.equals(userId) && !ativa(outro)) {
+                    throw exception(MENSAGEM_INVALIDA, "Esta pessoa foi desativada no sistema e não recebe mais mensagens");
+                }
+            }
+        }
+    }
+
+    /**
+     * Encaminha uma mensagem que a pessoa pode ver para outras conversas dela: o texto e os anexos (ainda não
+     * expirados) são copiados, e a nova mensagem sai marcada como encaminhada. O arquivo é copiado também, para a
+     * limpeza de anexos de uma conversa não apagar o da outra.
+     *
+     * @return em quantas conversas entrou
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public int encaminhar(ChatVOs.EncaminharReq req, Long userId) throws IOException {
+        ChatMensagemDO o = chatMensagemMapper.selectById(req.getMensagemId());
+        if (o == null || o.getApagadaEm() != null || !ChatMensagemDO.TEXTO.equals(o.getTipo())) {
+            throw exception(MENSAGEM_NAO_EXISTE);
+        }
+        ChatParticipanteDO eu = participacao(o.getConversaId(), userId);
+        if (o.getSeq() <= eu.getDesdeSeq()) {
+            throw exception(MENSAGEM_NAO_EXISTE);
+        }
+        Path pasta = Path.of(pastaArquivos);
+        List<ChatAnexoDO> anexos = chatAnexoMapper.selectList(new LambdaQueryWrapperX<ChatAnexoDO>().eq(ChatAnexoDO::getMensagemId, o.getId())
+                .orderByAsc(ChatAnexoDO::getId)).stream().filter(a -> a.getExpiradoEm() == null && Files.exists(pasta.resolve(a.getCaminho()))).toList();
+        String texto = Objects.toString(o.getConteudo(), "");
+        if (texto.isBlank() && anexos.isEmpty()) {
+            throw exception(MENSAGEM_INVALIDA, "Os anexos desta mensagem expiraram: não há o que encaminhar");
+        }
+        int n = 0;
+        for (Long destino : new LinkedHashSet<>(req.getConversaIds())) {
+            participacao(destino, userId);
+            ChatConversaDO c = chatConversaMapper.selectByIdParaAtualizar(destino);
+            Set<Long> membros = membrosIds(destino);
+            exigirDestinatarioAtivo(c, membros, userId);
+            ChatMensagemDO m = gravar(c, userId, ChatMensagemDO.TEXTO, texto, null, List.of(), null);
+            chatMensagemMapper.updateById(ChatMensagemDO.builder().id(m.getId()).encaminhada(true).build());
+            m.setEncaminhada(true);
+            LocalDate hoje = LocalDate.now();
+            for (ChatAnexoDO a : anexos) {
+                String caminho = hoje.getYear() + "/" + String.format("%02d", hoje.getMonthValue()) + "/" + UUID.randomUUID();
+                Path copia = pasta.resolve(caminho);
+                Files.createDirectories(copia.getParent());
+                Files.copy(pasta.resolve(a.getCaminho()), copia);
+                chatAnexoMapper.insert(ChatAnexoDO.builder().conversaId(destino).mensagemId(m.getId()).nome(a.getNome()).tipoMime(a.getTipoMime())
+                        .tamanho(a.getTamanho()).caminho(caminho).imagem(a.getImagem()).enviadoPor(userId).build());
+            }
+            chatParticipanteMapper.marcarLida(destino, userId, m.getSeq());
+            eventos.publishEvent(new ChatTempoReal.Evento("chat-mensagem", converterMensagens(List.of(m)).get(0), membros));
+            responderAusente(c, userId);
+            n++;
+        }
+        return n;
+    }
+
+    /** Anexos já trocados na conversa (os que a pessoa pode ver), do mais novo para o mais antigo. */
+    public List<ChatVOs.AnexoDaConversa> anexosDaConversa(Long conversaId, Long userId) {
+        ChatParticipanteDO p = participacao(conversaId, userId);
+        List<ChatAnexoDO> l = chatAnexoMapper.selectList(new LambdaQueryWrapperX<ChatAnexoDO>().eq(ChatAnexoDO::getConversaId, conversaId)
+                .isNotNull(ChatAnexoDO::getMensagemId).orderByDesc(ChatAnexoDO::getId).last("LIMIT " + LIMITE_ANEXOS));
+        if (l.isEmpty()) {
+            return List.of();
+        }
+        Map<Long, ChatMensagemDO> ms = chatMensagemMapper.selectByIds(l.stream().map(ChatAnexoDO::getMensagemId).collect(Collectors.toSet()))
+                .stream().collect(Collectors.toMap(ChatMensagemDO::getId, Function.identity()));
+        Map<Long, AdminUserDO> us = usuarios(ms.values().stream().map(ChatMensagemDO::getRemetenteId).collect(Collectors.toSet()));
+        List<ChatVOs.AnexoDaConversa> r = new ArrayList<>();
+        for (ChatAnexoDO a : l) {
+            ChatMensagemDO m = ms.get(a.getMensagemId());
+            if (m == null || m.getApagadaEm() != null || m.getSeq() <= p.getDesdeSeq()) {
+                continue;
+            }
+            ChatVOs.AnexoDaConversa x = new ChatVOs.AnexoDaConversa();
+            x.setAnexo(anexoResp(a));
+            x.setSeq(m.getSeq());
+            AdminUserDO u = us.get(m.getRemetenteId());
+            x.setRemetente(u == null ? "Pessoa removida" : u.getNickname());
+            x.setEnviadoEm(m.getCreateTime());
+            r.add(x);
+        }
+        return r;
     }
 
     @Transactional(rollbackFor = Exception.class)
@@ -811,6 +895,7 @@ public class ChatService {
             r.setApagada(apagada);
             r.setEditada(m.getEditadaEm() != null);
             r.setClienteId(m.getClienteId());
+            r.setEncaminhada(!apagada && Boolean.TRUE.equals(m.getEncaminhada()));
             r.setCriadaEm(m.getCreateTime() != null ? m.getCreateTime() : LocalDateTime.now());
             // o texto apagado nunca sai do servidor
             r.setConteudo(apagada ? null : m.getConteudo());
