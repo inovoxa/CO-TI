@@ -620,7 +620,7 @@ const outrosIps = (r: Inv.Ativo) => (r.ips || '').split(',').filter((x) => x && 
 const carregar = async () => {
   loading.value = true
   try {
-    // os telefones têm tela própria (Inventário → Telefones); o PDF por unidade continua com eles
+    // telefones e impressoras têm tela própria (Inventário → Telefones / Impressoras); o PDF por unidade continua com eles
     const params: any = { ...q, semTelefones: true }
     for (const k of Object.keys(params)) {
       if (params[k] === '' || params[k] === null || params[k] === undefined) delete params[k]
@@ -769,9 +769,13 @@ const salvar = async () => {
 
 /** Filtros vindos de outras telas (softwares, agentes); a página fica em cache, então vale também ao voltar */
 const aplicarQuery = async () => {
-  if (route.query.tipo === 'telefone' && !route.query.id) {
-    // telefone não aparece aqui: o clique no painel vai para a tela deles
-    router.replace({ path: '/inventario/telefones' })
+  const telaPropria: Record<string, string> = {
+    telefone: '/inventario/telefones',
+    impressora: '/inventario/impressoras'
+  }
+  if (telaPropria[String(route.query.tipo)] && !route.query.id) {
+    // telefone e impressora não aparecem aqui: o clique no painel vai para a tela deles
+    router.replace({ path: telaPropria[String(route.query.tipo)] })
     return
   }
   q.softwareId = route.query.softwareId ? Number(route.query.softwareId) : undefined

@@ -5,7 +5,7 @@
         >Todos ({{ contagens.todos ?? 0 }})</el-check-tag
       >
       <el-check-tag :checked="q.alerta === 'sem_ramal'" @change="alertar('sem_ramal')">
-        Sem ramal ({{ contagens.sem_ramal ?? 0 }})
+        Sem número ({{ contagens.sem_ramal ?? 0 }})
       </el-check-tag>
       <el-tooltip
         :content="`Nem a descoberta de rede nem o SNMP viram o telefone nos últimos ${contagens.dias ?? 30} dias: desligado, trocado ou com o MAC errado`"
@@ -39,7 +39,7 @@
           v-model="q.busca"
           class="!w-300px"
           clearable
-          placeholder="Nome, ramal, IP, MAC, série ou patrimônio"
+          placeholder="Nome, número, IP, MAC, série ou patrimônio"
           @keyup.enter="buscar"
         >
           <template #prefix><Icon icon="ep:search" /></template>
@@ -78,6 +78,14 @@
         <el-button :loading="loading" @click="carregar">
           <Icon class="mr-5px" icon="ep:refresh" /> Atualizar
         </el-button>
+        <el-tooltip
+          content="De onde o CTI lê o número (ramal) e o nº de série de cada modelo de telefone"
+          placement="top"
+        >
+          <el-button @click="oidsRef?.abrir()">
+            <Icon class="mr-5px" icon="ep:cpu" /> OIDs por modelo
+          </el-button>
+        </el-tooltip>
         <el-button @click="inconsistenciasRef?.abrir()">
           <Icon class="mr-5px" icon="ep:warning" /> Inconsistências
         </el-button>
@@ -90,7 +98,7 @@
           <Icon class="mr-5px" icon="ep:download" /> Excel
         </el-button>
         <el-tooltip
-          content="A planilha exportada daqui (dica: exporte só os Sem ramal) ou a da central, com as colunas MAC e Ramal: atualiza pelo ID ou pelo MAC e cadastra os MACs novos"
+          content="A planilha exportada daqui (dica: exporte só os Sem número) ou a da central, com as colunas MAC e Número (ou Ramal): atualiza pelo ID ou pelo MAC e cadastra os MACs novos"
           placement="top"
         >
           <el-button v-if="pode" v-hasRole="['super_admin']" plain @click="importador?.abrir()">
@@ -122,10 +130,29 @@
           </div>
         </template>
       </el-table-column>
-      <el-table-column label="Ramal" min-width="130" prop="ramal" sortable="custom">
+      <el-table-column label="Número (ramal)" min-width="170" prop="ramal" sortable="custom">
         <template #default="{ row }">
           <template v-if="row.ramal">
             <b>{{ row.ramal }}</b>
+            <el-tooltip
+              :content="
+                row.ramalOrigem === 'snmp'
+                  ? 'Lido do próprio aparelho, pelo OID do modelo'
+                  : 'Digitado ou da planilha: o CTI usa para aprender o OID do modelo'
+              "
+              placement="top"
+            >
+              <Icon
+                class="ml-4px align-middle"
+                :class="
+                  row.ramalOrigem === 'snmp'
+                    ? 'text-[var(--el-color-success)]'
+                    : 'text-[var(--el-text-color-placeholder)]'
+                "
+                :icon="row.ramalOrigem === 'snmp' ? 'ep:connection' : 'ep:edit-pen'"
+                :size="12"
+              />
+            </el-tooltip>
             <el-tooltip
               v-if="row.ramalNome"
               content="Na lista Ramais e telefones"
@@ -221,7 +248,7 @@
       </el-table-column>
       <el-table-column v-if="pode" align="center" fixed="right" width="60">
         <template #default="{ row }">
-          <el-tooltip content="Editar ramal, patrimônio, unidade..." placement="top">
+          <el-tooltip content="Editar número, patrimônio, unidade..." placement="top">
             <el-button link type="primary" @click.stop="abrirEdicao(row)">
               <Icon icon="ep:edit" />
             </el-button>
@@ -237,8 +264,9 @@
     />
     <div class="mt-6px text-12px text-[var(--el-text-color-secondary)]">
       Os telefones entram sozinhos pela descoberta de rede (pelo fabricante do MAC) e pelo SNMP. O
-      ramal o telefone não informa: preencha aqui ou importe a planilha da central. Clique na linha
-      para ver a ficha completa.
+      número completo vem do próprio aparelho quando o CTI conhece o OID do modelo: para ele
+      aprender, basta preencher (ou importar) o ramal ou o número de um telefone de cada modelo. Clique na linha para ver a
+      ficha completa, com o gateway de rede.
     </div>
   </ContentWrap>
 
@@ -260,9 +288,19 @@
           /></el-form-item>
         </el-col>
         <el-col :span="12">
-          <el-form-item label="Ramal"
-            ><el-input v-model="form.dados.ramal" maxlength="20" placeholder="Ex.: 2031"
-          /></el-form-item>
+          <el-form-item label="Número"
+            ><el-input
+              v-model="form.dados.ramal"
+              maxlength="20"
+              placeholder="Ex.: (16) 3301-2031 ou 2031"
+            />
+            <div
+              v-if="form.original?.ramalOrigem === 'snmp'"
+              class="text-12px leading-16px text-[var(--el-text-color-secondary)]"
+            >
+              Lido do aparelho: a próxima varredura troca pelo que o telefone informar.
+            </div></el-form-item
+          >
         </el-col>
         <el-col v-if="form.novo || form.manual" :span="12">
           <el-form-item label="MAC" prop="mac"
@@ -336,6 +374,8 @@
 
   <FichaAtivo ref="fichaRef" @editar="abrirEdicao" />
 
+  <OidsModelo ref="oidsRef" @alterado="carregar" />
+
   <InconsistenciasInventario ref="inconsistenciasRef" tipo="telefone" @corrigido="carregar" />
 
   <ImportarPlanilha
@@ -355,6 +395,7 @@ import { SITUACOES_ATIVO, cor, rotulo } from '@/api/inventario'
 import ImportarPlanilha from '@/components/ImportarPlanilha/index.vue'
 import FichaAtivo from '../ativo/FichaAtivo.vue'
 import InconsistenciasInventario from '../ativo/InconsistenciasInventario.vue'
+import OidsModelo from './OidsModelo.vue'
 import download from '@/utils/download'
 import { formatDate } from '@/utils/formatTime'
 import { checkPermi } from '@/utils/permission'
@@ -437,6 +478,7 @@ const exportar = async () => {
 /** A ficha abre aqui mesmo, por cima da lista (é a mesma da tela Ativos) */
 const fichaRef = ref<InstanceType<typeof FichaAtivo>>()
 const inconsistenciasRef = ref<InstanceType<typeof InconsistenciasInventario>>()
+const oidsRef = ref<InstanceType<typeof OidsModelo>>()
 
 // cadastro e edição
 const formRef = ref()

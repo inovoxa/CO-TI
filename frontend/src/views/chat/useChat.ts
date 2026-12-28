@@ -21,6 +21,38 @@ const janela = reactive<{ aberta: boolean; conversaId: number | null; novas: num
   conversaId: null,
   novas: []
 })
+/**
+ * Janelas soltas: uma por conversa, lado a lado à esquerda da principal, para falar com várias pessoas ao mesmo
+ * tempo. A última da lista é a mais nova (fica junto da principal). Sobrevivem a um F5 na mesma aba.
+ */
+type Solta = { id: number; minimizada: boolean }
+const CHAVE_SOLTAS = 'coti.chat.soltas'
+const lerSoltas = (): Solta[] => {
+  try {
+    const v = JSON.parse(sessionStorage.getItem(CHAVE_SOLTAS) || '[]')
+    return Array.isArray(v) ? v.filter((s) => typeof s?.id === 'number') : []
+  } catch {
+    return []
+  }
+}
+const soltas = reactive<Solta[]>(lerSoltas())
+watch(soltas, (v) => sessionStorage.setItem(CHAVE_SOLTAS, JSON.stringify(v)), { deep: true })
+/** Largura da janela principal e de cada solta, com o vão entre elas */
+export const LARGURA_PRINCIPAL = 380
+export const LARGURA_SOLTA = 320
+export const VAO = 12
+const MAX_SOLTAS = 4
+/** Quantas soltas cabem na tela ao lado da principal (0 em tela estreita: aí a conversa abre na principal) */
+export const cabemSoltas = (folgaDireita = 20) =>
+  Math.max(
+    0,
+    Math.min(
+      MAX_SOLTAS,
+      Math.floor(
+        (window.innerWidth - folgaDireita - LARGURA_PRINCIPAL - VAO - 20) / (LARGURA_SOLTA + VAO)
+      )
+    )
+  )
 const PREF_AUTO = 'coti.chat.janela-ao-receber'
 const abrirAoReceber = ref(localStorage.getItem(PREF_AUTO) !== '0')
 watch(abrirAoReceber, (v) => localStorage.setItem(PREF_AUTO, v ? '1' : '0'))
@@ -79,6 +111,36 @@ export const fecharJanela = () => {
 }
 export const alternarJanela = () => (janela.aberta ? fecharJanela() : abrirJanela())
 
+/** Abre a conversa numa janela só dela; sai da principal, que volta para a lista. */
+export const abrirSolta = (id: number) => {
+  const cabem = cabemSoltas()
+  if (!cabem) return abrirJanela(id)
+  if (janela.conversaId === id) janela.conversaId = null
+  janela.novas = janela.novas.filter((x) => x !== id)
+  const i = soltas.findIndex((s) => s.id === id)
+  if (i >= 0) soltas.splice(i, 1)
+  soltas.push({ id, minimizada: false })
+  // passou do que cabe: sai a mais antiga
+  if (soltas.length > cabem) soltas.splice(0, soltas.length - cabem)
+}
+export const fecharSolta = (id: number) => {
+  const i = soltas.findIndex((s) => s.id === id)
+  if (i >= 0) soltas.splice(i, 1)
+}
+export const alternarMinimizada = (id: number) => {
+  const s = soltas.find((x) => x.id === id)
+  if (s) s.minimizada = !s.minimizada
+}
+/** Mensagem nova: a conversa pode abrir ao lado da que está na principal, sem tirar a pessoa de onde está. */
+export const abrirAoLado = (id: number) =>
+  janela.conversaId && janela.conversaId !== id ? abrirSolta(id) : abrirJanela(id)
+/** Já está numa janela solta: traz ela de volta em vez de abrir a mesma conversa duas vezes. */
+export const mostrarConversa = (id: number) => {
+  const s = soltas.find((x) => x.id === id)
+  if (s) s.minimizada = false
+  else abrirAoLado(id)
+}
+
 const nomeDaConversa = (id: number, m?: Api.Mensagem) =>
   conversas.value.find((c) => c.id === id)?.nome || m?.remetente || 'Chat'
 
@@ -96,7 +158,7 @@ const avisarNavegador = (m: Api.Mensagem, mencionado: boolean) => {
   })
   n.onclick = () => {
     window.focus()
-    abrirJanela(m.conversaId)
+    mostrarConversa(m.conversaId)
     n.close()
   }
 }
@@ -110,6 +172,8 @@ const aoChegar = (m: Api.Mensagem, meuId: number) => {
   if (silenciada && !mencionado) return
   if (m.tipo !== 'auto') avisarNavegador(m, mencionado)
   if (!abrirAoReceber.value || telaChatVisivel.value) return
+  // já tem janela solta (minimizada): o número de não lidas aparece nela, sem abrir outra
+  if (soltas.some((s) => s.id === m.conversaId)) return
   if (!janela.aberta) {
     abrirJanela(m.conversaId)
   } else if (janela.conversaId !== m.conversaId && !janela.novas.includes(m.conversaId)) {
@@ -196,6 +260,8 @@ export const encerrarChat = () => {
   conversas.value = []
   conversasCarregadas.value = false
   Object.assign(janela, { aberta: false, conversaId: null, novas: [] })
+  soltas.splice(0)
+  sessionStorage.removeItem(CHAVE_SOLTAS)
   naoLidas.value = 0
   atualizarTitulo()
 }
@@ -209,6 +275,7 @@ export const useChat = () => ({
   conversas,
   conversasCarregadas,
   janela,
+  soltas,
   abrirAoReceber,
   telaChatVisivel,
   nomeDaConversa,

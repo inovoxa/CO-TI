@@ -5,7 +5,9 @@ import com.fasterxml.jackson.annotation.JsonFormat;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import lombok.AllArgsConstructor;
 import lombok.Data;
+import lombok.NoArgsConstructor;
 import lombok.EqualsAndHashCode;
 
 import java.time.LocalDate;
@@ -48,6 +50,7 @@ public final class AtivoVOs {
         private Integer memoriaMaxGb;
         private String tag;
         /** Tela Ativos: os telefones têm tela própria e ficam fora (só sem filtro de tipo; o PDF por unidade não manda) */
+        /** Tela Ativos: sem telefones e impressoras, que têm tela própria */
         private Boolean semTelefones;
         /**
          * Coluna clicada no cabeçalho: nome, tag, sistema, usuario, unidade, ip, contato, situacao, antivirus, memoria, disco,
@@ -114,6 +117,12 @@ public final class AtivoVOs {
         private String firmware;
         private String descricaoSnmp;
         private String ramal;
+        /** snmp = lido do aparelho; manual ou vazio = digitado ou da planilha */
+        private String ramalOrigem;
+        /** Gateway de rede: o que o aparelho informa; senão o das máquinas com agente na mesma sub-rede */
+        private String gateway;
+        /** aparelho | sub-rede (de onde veio o gateway) */
+        private String gatewayOrigem;
         // só na lista de telefones
         /** Última vez que a descoberta de rede viu o MAC */
         private LocalDateTime vistoNaRede;
@@ -124,6 +133,21 @@ public final class AtivoVOs {
         private Boolean semSinal;
         /** Quem é o ramal na lista "Ramais e telefones" (nome e setor) */
         private String ramalNome;
+        // só na lista de impressoras
+        /** Toner, cilindro e kits, com o nível em % quando a impressora informa */
+        private List<Suprimento> suprimentos;
+        /** Menor nível (%) entre os suprimentos */
+        private Integer menorSuprimento;
+        /** Páginas impressas desde o começo do mês (contador de agora menos a última leitura do mês passado) */
+        private Long paginasMes;
+    }
+
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class Suprimento {
+        private String descricao;
+        private Integer percentual;
     }
 
     @Data

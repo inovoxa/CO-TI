@@ -64,6 +64,8 @@ public class SnmpService {
     private SwitchPortaService switchPortaService;
     @Resource
     private ImpactoService impactoService;
+    @Resource
+    private TelefoneOidService telefoneOidService;
     /** Switches que outro módulo conhece (monitores SNMP do Uptime Kuma) */
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private List<AlvosSnmpExternos> fontesExternas = List.of();
@@ -377,6 +379,10 @@ public class SnmpService {
             }
             if (ativoId != null && ("rede".equals(r.resumo().tipo()) || doKuma)) {
                 portas(cliente, ip, decifrar(usada), dados, ativoId);
+            }
+            if (ativoId != null) {
+                // telefone: número, série e gateway que o próprio aparelho informa
+                telefoneOidService.aplicar(cliente, ip, decifrar(usada), ativoId, r, dados);
             }
         } else {
             // em SNMP, comunidade errada, versão errada e bloqueio de rede dão o mesmo silêncio: diz o que foi tentado

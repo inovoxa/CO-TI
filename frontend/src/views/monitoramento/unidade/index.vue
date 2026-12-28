@@ -70,7 +70,13 @@
           <div class="text-12px text-[var(--el-text-color-secondary)]">{{ row.deptNome }}</div>
         </template>
       </el-table-column>
-      <el-table-column v-if="veFaixas" label="Faixas de IP" min-width="170">
+      <el-table-column
+        v-if="veFaixas"
+        label="Faixas de IP"
+        min-width="170"
+        prop="faixas"
+        sortable="custom"
+      >
         <template #default="{ row }">
           <el-tag
             v-for="f in faixasDa(row.deptId)"
@@ -509,6 +515,13 @@ const filtradas = computed(() => {
       if (g) return g
       if (!prop || !order) return 0
     }
+    if (prop === 'faixas') {
+      // pelo menor IP da unidade, como número; sem faixa fica sempre no fim
+      const fa = menorIp(a.deptId)
+      const fb = menorIp(b.deptId)
+      if (fa === null || fb === null) return fa === fb ? 0 : fa === null ? 1 : -1
+      return (fa - fb) * sinal
+    }
     const va = (a as any)[prop]
     const vb = (b as any)[prop]
     const r =
@@ -567,6 +580,18 @@ const editaFaixas = checkPermi(['inventario:ativo:update'])
 const faixas = ref<Inv.FaixaUnidade[]>([])
 const novaFaixa = ref('')
 const faixasDa = (deptId?: number) => faixas.value.filter((f) => f.deptId === deptId)
+/** "172.21.9.0/24" → 2887059712; null se não parecer um IPv4. */
+const ipNumero = (cidr: string) => {
+  const p = cidr.split('/')[0].trim().split('.').map(Number)
+  if (p.length !== 4 || p.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) return null
+  return ((p[0] * 256 + p[1]) * 256 + p[2]) * 256 + p[3]
+}
+const menorIp = (deptId?: number) => {
+  const ns = faixasDa(deptId)
+    .map((f) => ipNumero(f.cidr))
+    .filter((n): n is number => n !== null)
+  return ns.length ? Math.min(...ns) : null
+}
 const recarregarFaixas = async () => (faixas.value = await Inv.getFaixas())
 const adicionarFaixa = async () => {
   if (!novaFaixa.value.trim() || !form.dados.deptId) return

@@ -5,7 +5,9 @@ import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.excel.core.util.Planilha;
 import cn.iocoder.yudao.module.inventario.controller.admin.vo.AtivoVOs;
 import cn.iocoder.yudao.module.inventario.controller.admin.vo.ImportacaoVOs;
+import cn.iocoder.yudao.module.inventario.controller.admin.vo.TelefoneOidVOs;
 import cn.iocoder.yudao.module.inventario.service.TelefoneInventarioService;
+import cn.iocoder.yudao.module.inventario.service.TelefoneOidService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
@@ -32,6 +34,8 @@ public class TelefoneInventarioController {
 
     @Resource
     private TelefoneInventarioService telefoneInventarioService;
+    @Resource
+    private TelefoneOidService telefoneOidService;
 
     @GetMapping("/page")
     @Operation(summary = "Telefones (ativos do tipo telefone), com onde cada um foi visto na rede e a porta do switch")
@@ -70,6 +74,51 @@ public class TelefoneInventarioController {
                                                          @RequestParam(value = "removerIds", required = false) List<Long> removerIds) throws IOException {
         try (InputStream entrada = arquivo.getInputStream()) {
             return success(telefoneInventarioService.importar(entrada, removerIds, getLoginUserId()));
+        }
+    }
+
+
+    // ======================================================================================= OIDs por modelo
+
+    @GetMapping("/oids")
+    @Operation(summary = "Modelos de telefone com o OID do número e da série (aprendido ou informado)")
+    @PreAuthorize("@ss.hasPermission('inventario:ativo:query')")
+    public CommonResult<List<TelefoneOidVOs.Modelo>> oids() {
+        return success(telefoneOidService.modelos());
+    }
+
+    @PutMapping("/oids")
+    @Operation(summary = "Informar o OID de um modelo; vazio esquece e volta a aprender")
+    @PreAuthorize("@ss.hasPermission('inventario:snmp:update')")
+    public CommonResult<Boolean> salvarOid(@Valid @RequestBody TelefoneOidVOs.SalvarReq req) {
+        telefoneOidService.salvar(req);
+        return success(true);
+    }
+
+    @GetMapping("/oids/exportar")
+    @Operation(summary = "OIDs por modelo em planilha (é o mesmo formato da importação)")
+    @PreAuthorize("@ss.hasPermission('inventario:ativo:query')")
+    public void exportarOids(HttpServletResponse resposta) throws IOException {
+        Planilha.responder(resposta, "telefones-oids.xlsx", telefoneOidService.exportar());
+    }
+
+    @PostMapping("/oids/importar/analisar")
+    @Operation(summary = "Prévia da planilha de OIDs, sem gravar nada")
+    @PreAuthorize("@ss.hasPermission('inventario:snmp:update')")
+    public CommonResult<ImportacaoVOs.Previa> analisarOids(@RequestParam("arquivo") MultipartFile arquivo) throws IOException {
+        try (InputStream entrada = arquivo.getInputStream()) {
+            return success(telefoneOidService.analisar(entrada));
+        }
+    }
+
+    @PostMapping("/oids/importar")
+    @Operation(summary = "Aplicar a planilha de OIDs; os ausentes indicados em removerIds voltam a ser aprendidos")
+    @PreAuthorize("@ss.hasPermission('inventario:snmp:update')")
+    public CommonResult<ImportacaoVOs.Resultado> importarOids(@RequestParam("arquivo") MultipartFile arquivo,
+                                                             @RequestParam(value = "removerIds", required = false) List<Long> removerIds)
+            throws IOException {
+        try (InputStream entrada = arquivo.getInputStream()) {
+            return success(telefoneOidService.importar(entrada, removerIds));
         }
     }
 

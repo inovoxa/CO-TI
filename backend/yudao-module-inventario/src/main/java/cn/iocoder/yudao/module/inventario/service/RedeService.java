@@ -44,8 +44,11 @@ import static cn.iocoder.yudao.module.inventario.enums.ErrorCodeConstants.DISPOS
 @Slf4j
 public class RedeService {
 
-    /** Varredor sem contato há mais que isto perde a vaga para outro agente da mesma sub-rede */
-    static final int DIAS_VARREDOR = 7;
+    /**
+     * Varredor sem contato há mais que isto perde a vaga para outro agente da mesma sub-rede. Três dias: passa um fim de
+     * semana com a máquina desligada sem trocar, mas não deixa a sub-rede uma semana sem varredura.
+     */
+    static final int DIAS_VARREDOR = 3;
     private static final Pattern IPV4 = Pattern.compile("^(\\d{1,3})\\.(\\d{1,3})\\.(\\d{1,3})\\.(\\d{1,3})$");
     private static final Pattern MAC = Pattern.compile("^[0-9A-F]{2}(:[0-9A-F]{2}){5}$");
 

@@ -13,6 +13,7 @@ import cn.iocoder.yudao.module.inventario.dal.dataobject.RedeDispositivoDO;
 import cn.iocoder.yudao.module.inventario.dal.mysql.CmdbAtivoMapper;
 import cn.iocoder.yudao.module.inventario.dal.mysql.CmdbRedeDispositivoMapper;
 import cn.iocoder.yudao.module.inventario.dominio.FabricanteMac;
+import cn.iocoder.yudao.module.inventario.dominio.OidTelefone;
 import jakarta.annotation.Resource;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowCallbackHandler;
@@ -41,7 +42,7 @@ public class TelefoneInventarioService {
     private static final int LOTE = 500;
     private static final DateTimeFormatter DATA_HORA = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
 
-    static final List<String> COLUNAS = List.of("ID", "Nome", "Ramal", "MAC", "Fabricante", "Modelo", "Número de série",
+    static final List<String> COLUNAS = List.of("ID", "Nome", "Número (ramal)", "MAC", "Fabricante", "Modelo", "Número de série",
             "IP", "Unidade", "Patrimônio", "Situação", "Observação", "Na lista de ramais", "Firmware", "Visto na rede",
             "Switch / porta");
 
@@ -51,7 +52,8 @@ public class TelefoneInventarioService {
      */
     static final Map<String, String> TITULOS = Map.ofEntries(
             Map.entry("id", "id"), Map.entry("nome", "nome"),
-            Map.entry("ramal", "ramal"), Map.entry("extensao", "ramal"), Map.entry("extension", "ramal"), Map.entry("ext", "ramal"),
+            Map.entry("ramal", "ramal"), Map.entry("numeroramal", "ramal"), Map.entry("numero", "ramal"),
+            Map.entry("telefone", "ramal"), Map.entry("phonenumber", "ramal"), Map.entry("extensao", "ramal"), Map.entry("extension", "ramal"), Map.entry("ext", "ramal"),
             Map.entry("mac", "mac"), Map.entry("enderecomac", "mac"), Map.entry("macaddress", "mac"), Map.entry("enderecofisico", "mac"),
             Map.entry("fabricante", "fabricante"), Map.entry("marca", "fabricante"), Map.entry("modelo", "modelo"), Map.entry("model", "modelo"),
             Map.entry("numerodeserie", "serie"), Map.entry("serie", "serie"), Map.entry("ns", "serie"), Map.entry("serialnumber", "serie"),
@@ -102,7 +104,7 @@ public class TelefoneInventarioService {
     }
 
     /**
-     * Última vez visto pela descoberta de rede, se está sem sinal, quem é o ramal na lista de ramais e a porta de switch
+     * Última vez visto pela descoberta de rede, se está sem sinal, quem é o ramal na lista de ramais, a porta de switch
      * (a de menos MACs: a de acesso, não a de subida).
      */
     void completar(List<AtivoVOs.Resp> lista) {
@@ -128,7 +130,12 @@ public class TelefoneInventarioService {
                 });
         // a lista de ramais do Service Desk: o contato da mesma unidade primeiro (só nome e setor, nada de celular)
         jdbcTemplate.query("SELECT DISTINCT ON (a.id) a.id, t.nome, t.setor FROM cmdb.ativo a"
-                        + " JOIN itsm.telefone t ON t.deleted = 0 AND trim(t.ramal) = trim(a.ramal)"
+                        + " JOIN itsm.telefone t ON t.deleted = 0 AND (trim(t.ramal) = trim(a.ramal)"
+                        + " OR (length(regexp_replace(t.ramal, '[^0-9]', '', 'g')) >= 3"
+                        + " AND length(regexp_replace(a.ramal, '[^0-9]', '', 'g')) >= " + OidTelefone.DIGITOS_NUMERO_COMPLETO
+                        + " AND regexp_replace(a.ramal, '[^0-9]', '', 'g') LIKE '%' || regexp_replace(t.ramal, '[^0-9]', '', 'g'))"
+                        + " OR (length(regexp_replace(t.telefone, '[^0-9]', '', 'g')) >= " + OidTelefone.DIGITOS_NUMERO_COMPLETO
+                        + " AND right(regexp_replace(a.ramal, '[^0-9]', '', 'g'), 10) = right(regexp_replace(t.telefone, '[^0-9]', '', 'g'), 10)))"
                         + " LEFT JOIN monitor_unit u ON u.id = t.unidade_id AND u.deleted = 0"
                         + " WHERE a.id = ANY (?) AND coalesce(trim(a.ramal), '') <> ''"
                         + " ORDER BY a.id, (u.dept_id IS NOT DISTINCT FROM a.dept_id) DESC, t.id",
@@ -140,6 +147,11 @@ public class TelefoneInventarioService {
                         r.setRamalNome(rs.getString("nome") + (setor == null || setor.isBlank() ? "" : " · " + setor));
                     }
                 });
+        switchPorta(porId, ids);
+    }
+
+    /** Switch e porta de cada ativo pelo MAC (a porta de menos MACs: a de acesso, não a de subida) */
+    void switchPorta(Map<Long, AtivoVOs.Resp> porId, Long[] ids) {
         jdbcTemplate.query("SELECT DISTINCT ON (a.id) a.id, s.nome, p.porta FROM cmdb.ativo a"
                         + " JOIN cmdb.switch_porta p ON p.tipo = 'mac' AND p.mac = upper(a.mac) AND p.switch_id <> a.id"
                         + " AND p.macs_na_porta <= " + SwitchPortaService.MAXIMO_MACS_PORTA_DE_ACESSO

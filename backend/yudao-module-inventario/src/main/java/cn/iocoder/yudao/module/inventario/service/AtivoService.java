@@ -107,7 +107,7 @@ public class AtivoService {
             q.ne(AtivoDO::getSituacao, "baixado");
         }
         if (Boolean.TRUE.equals(req.getSemTelefones()) && req.getTipo() == null) {
-            q.ne(AtivoDO::getTipo, "telefone");
+            q.notIn(AtivoDO::getTipo, TIPOS_COM_TELA_PROPRIA);
         }
         if (req.getDeptId() != null) {
             Set<Long> depts = new HashSet<>(List.of(req.getDeptId()));
@@ -135,6 +135,7 @@ public class AtivoService {
                 case "sem_contato" -> q.ne(AtivoDO::getOrigem, "manual").lt(AtivoDO::getUltimoContato, limiteContato());
                 case "sem_ramal" -> q.ne(AtivoDO::getSituacao, "baixado").and(w -> w.isNull(AtivoDO::getRamal).or().eq(AtivoDO::getRamal, ""));
                 case "sem_sinal" -> q.ne(AtivoDO::getSituacao, "baixado").apply(ULTIMO_SINAL + " < {0}", limiteContato());
+                case "suprimento_baixo" -> q.ne(AtivoDO::getSituacao, "baixado").apply(MENOR_SUPRIMENTO + " < {0}", limiteSuprimento());
                 default -> {
                 }
             }
@@ -160,6 +161,18 @@ public class AtivoService {
      * Último sinal de vida do equipamento sem agente: a descoberta de rede viu o MAC ou o SNMP respondeu. Quem nunca foi
      * visto conta a partir do cadastro, para o recém-cadastrado não aparecer como sumido.
      */
+    /** Menor nível (%) entre os suprimentos da impressora (toner, cilindro...) que informam o nível */
+    static final String MENOR_SUPRIMENTO = "(SELECT min((c.dados::jsonb ->> 'percentual')::int) FROM cmdb.ativo_componente c"
+            + " WHERE c.ativo_id = ativo.id AND c.tipo = 'suprimento' AND c.deleted = 0"
+            + " AND (c.dados::jsonb ->> 'percentual') ~ '^[0-9]{1,3}$')";
+
+    /** Abaixo de quantos % o suprimento está acabando: o mesmo limite do alerta "Toner ou suprimento acabando" */
+    public int limiteSuprimento() {
+        List<Integer> l = jdbcTemplate.queryForList("SELECT limite FROM cmdb.alerta_regra WHERE codigo = 'suprimento_baixo' AND deleted = 0",
+                Integer.class);
+        return l.isEmpty() || l.get(0) == null ? 10 : l.get(0);
+    }
+
     static final String ULTIMO_SINAL = "coalesce(greatest((SELECT max(r.ultima_vez) FROM cmdb.rede_dispositivo r"
             + " WHERE r.ativo_id = ativo.id AND r.deleted = 0), ultimo_contato), create_time)";
 
@@ -175,6 +188,23 @@ public class AtivoService {
                 + " ORDER BY acima.n, u.status, u.name LIMIT 1)";
     }
 
+    /** Texto que parece IPv4 vira inet; o resto, nulo (o CASE garante que o cast só roda no que passou na expressão) */
+    static String inet(String expr) {
+        return "(CASE WHEN " + expr + " ~ '^[0-9]{1,3}(\\.[0-9]{1,3}){3}$' THEN " + expr + "::inet END)";
+    }
+
+    /**
+     * Gateway mais comum entre as placas de rede das máquinas com agente (OCS) que estão na mesma sub-rede do IP: serve
+     * para o telefone que não informa o próprio gateway. Calculado na hora, nada copiado.
+     */
+    static String gatewayDaSubrede(String ip) {
+        String gw = inet("(c.dados::jsonb ->> 'IPGATEWAY')"), sub = inet("(c.dados::jsonb ->> 'IPSUBNET')"),
+                mascara = inet("(c.dados::jsonb ->> 'IPMASK')");
+        return "(SELECT mode() WITHIN GROUP (ORDER BY " + gw + ") FROM cmdb.ativo_componente c WHERE c.tipo = 'rede' AND c.deleted = 0"
+                + " AND c.dados LIKE '%IPGATEWAY%' AND " + gw + " IS NOT NULL AND " + gw + " <> '0.0.0.0'::inet"
+                + " AND (" + inet(ip) + " & " + mascara + ") = " + sub + ")";
+    }
+
     /** Colunas que a tela pode ordenar (só expressões daqui vão para o SQL, nunca o texto do usuário). */
     static final Map<String, String> ORDENS = Map.ofEntries(
             Map.entry("nome", "lower(nome)"), Map.entry("tag", "lower(tag)"), Map.entry("sistema", "lower(so_nome)"),
@@ -183,7 +213,8 @@ public class AtivoService {
             Map.entry("ip", "(CASE WHEN ip ~ '^[0-9]{1,3}(\\.[0-9]{1,3}){3}$' THEN ip::inet END)"),
             Map.entry("contato", "ultimo_contato"), Map.entry("situacao", "situacao"), Map.entry("antivirus", "antivirus"),
             Map.entry("memoria", "memoria_mb"), Map.entry("tipo", "tipo"), Map.entry("patrimonio", "lower(patrimonio)"),
-            Map.entry("disco", "disco_total_mb"), Map.entry("ramal", "nullif(ramal, '')"), Map.entry("mac", "upper(mac)"),
+            Map.entry("disco", "disco_total_mb"), Map.entry("ramal", "nullif(ramal, '')"), Map.entry("paginas", "paginas"),
+            Map.entry("suprimento", MENOR_SUPRIMENTO), Map.entry("mac", "upper(mac)"),
             Map.entry("fabricante", "lower(fabricante)"), Map.entry("modelo", "lower(modelo)"), Map.entry("serie", "lower(numero_serie)"),
             Map.entry("visto", "(SELECT max(r.ultima_vez) FROM cmdb.rede_dispositivo r WHERE r.ativo_id = ativo.id AND r.deleted = 0)"));
 
@@ -238,12 +269,18 @@ public class AtivoService {
         return contagens(false);
     }
 
-    /** @param semTelefones os totais da tela Ativos, que não lista os telefones (eles têm tela própria) */
+    /**
+     * Tipos que têm tela própria no inventário (Telefones, Impressoras): a tela Ativos não os lista, para nada aparecer
+     * em dois lugares.
+     */
+    static final List<String> TIPOS_COM_TELA_PROPRIA = List.of("telefone", "impressora");
+
+    /** @param semTelefones os totais da tela Ativos, que não lista telefones nem impressoras (têm tela própria) */
     public Map<String, Long> contagens(boolean semTelefones) {
         java.util.function.Supplier<LambdaQueryWrapperX<AtivoDO>> base = () -> {
             LambdaQueryWrapperX<AtivoDO> w = new LambdaQueryWrapperX<>();
             if (semTelefones) {
-                w.ne(AtivoDO::getTipo, "telefone");
+                w.notIn(AtivoDO::getTipo, TIPOS_COM_TELA_PROPRIA);
             }
             return w;
         };
@@ -287,6 +324,15 @@ public class AtivoService {
         AtivoDO a = existente(id);
         AtivoVOs.Detalhe d = new AtivoVOs.Detalhe();
         d.setAtivo(converter(List.of(a)).get(0));
+        if (d.getAtivo().getGateway() == null && a.getIp() != null && "telefone".equals(a.getTipo())) {
+            // o telefone não informou o gateway: o das máquinas com agente na mesma sub-rede
+            List<String> gw = jdbcTemplate.queryForList("SELECT " + gatewayDaSubrede("a.ip") + " FROM cmdb.ativo a WHERE a.id = ?",
+                    String.class, id);
+            if (!gw.isEmpty() && gw.get(0) != null) {
+                d.getAtivo().setGateway(gw.get(0).replaceFirst("/32$", ""));
+                d.getAtivo().setGatewayOrigem("sub-rede");
+            }
+        }
         for (ComponenteDO c : cmdbComponenteMapper.selectList(new LambdaQueryWrapperX<ComponenteDO>()
                 .eq(ComponenteDO::getAtivoId, id).orderByAsc(ComponenteDO::getTipo).orderByAsc(ComponenteDO::getId))) {
             AtivoVOs.Componente vo = new AtivoVOs.Componente();
@@ -458,6 +504,8 @@ public class AtivoService {
             String ramal = InventarioAgenteService.limpar(req.getRamal(), 20);
             if (!Objects.equals(ramal, vazio(a.getRamal()))) {
                 m.setRamal(ramal == null ? "" : ramal);   // vazio apaga (o updateById não grava null)
+                // digitado ou da planilha: vale até o aparelho informar outro pelo OID do modelo
+                m.setRamalOrigem("manual");
                 historico(a.getId(), userId, "manual", "ramal", vazio(a.getRamal()), ramal);
             }
         }
@@ -762,6 +810,9 @@ public class AtivoService {
             r.setFirmware(a.getFirmware());
             r.setDescricaoSnmp(a.getDescricaoSnmp());
             r.setRamal(vazio(a.getRamal()));
+            r.setRamalOrigem(a.getRamalOrigem());
+            r.setGateway(a.getGateway());
+            r.setGatewayOrigem(a.getGateway() == null ? null : "aparelho");
             res.add(r);
         }
         return res;

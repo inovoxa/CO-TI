@@ -46,8 +46,20 @@ export interface Ativo {
   /** O que o aparelho diz que é (sysDescr do SNMP) */
   descricaoSnmp?: string
   tag?: string
-  /** Ramal do telefone (preenchido pela equipe ou pela planilha) */
+  /** Ramal do telefone: lido do aparelho (pelo OID do modelo), digitado ou da planilha */
   ramal?: string
+  /** snmp = lido do próprio aparelho; manual ou vazio = digitado ou da planilha */
+  ramalOrigem?: 'snmp' | 'manual'
+  /** Gateway de rede do telefone */
+  gateway?: string
+  /** aparelho = o telefone informou; sub-rede = o das máquinas com agente na mesma sub-rede */
+  gatewayOrigem?: 'aparelho' | 'sub-rede'
+  /** Só na lista de impressoras: toner, cilindro e kits, com o nível em % quando informado */
+  suprimentos?: { descricao: string; percentual?: number }[]
+  /** Só na lista de impressoras: menor nível (%) entre os suprimentos */
+  menorSuprimento?: number
+  /** Só na lista de impressoras: páginas impressas desde o dia 1 */
+  paginasMes?: number
   /** Só na lista de telefones: última vez que a descoberta de rede viu o MAC */
   vistoNaRede?: string
   /** Só na lista de telefones: switch e porta em que o MAC aparece */
@@ -838,6 +850,66 @@ export const analisarImportacaoTelefones = (arquivo: File) =>
   enviarPlanilha<ImportacaoPrevia>('/inventario/telefone/importar/analisar', { arquivo })
 export const importarTelefones = (arquivo: File, removerIds: number[]) =>
   enviarPlanilha<ImportacaoResultado>('/inventario/telefone/importar', {
+    arquivo,
+    removerIds: removerIds.join(',')
+  })
+
+// ---------- impressoras ----------
+export const getImpressoras = (params: any) => request.get({ url: '/inventario/impressora/page', params })
+export interface ContagensImpressoras {
+  todas: number
+  suprimento_baixo: number
+  sem_contato: number
+  /** Abaixo de quantos % o suprimento está acabando (o limite do alerta) */
+  limite: number
+  dias: number
+}
+export const getContagensImpressoras = (): Promise<ContagensImpressoras> =>
+  request.get({ url: '/inventario/impressora/contagens' })
+export const exportarImpressoras = (params: any): Promise<Blob> =>
+  request.download({ url: '/inventario/impressora/exportar', params })
+export const analisarImportacaoImpressoras = (arquivo: File) =>
+  enviarPlanilha<ImportacaoPrevia>('/inventario/impressora/importar/analisar', { arquivo })
+export const importarImpressoras = (arquivo: File, removerIds: number[]) =>
+  enviarPlanilha<ImportacaoResultado>('/inventario/impressora/importar', {
+    arquivo,
+    removerIds: removerIds.join(',')
+  })
+
+// ---------- OIDs do número e da série por modelo de telefone ----------
+export interface CampoOid {
+  id?: number
+  oid?: string
+  origem?: 'aprendido' | 'manual'
+  /** Vezes que outro aparelho do modelo confirmou o OID */
+  confirmacoes: number
+  /** OIDs que deram o valor certo (o primeiro é o usado) */
+  candidatos?: string[]
+  aprendidoDe?: string
+  aprendidoEm?: string
+}
+export interface ModeloTelefone {
+  modelo: string
+  fabricante?: string
+  telefones: number
+  /** Quantos já têm o ramal lido do aparelho */
+  numeroDoAparelho: number
+  /** Quantos têm ramal digitado ou da planilha (é deles que o OID é aprendido) */
+  numeroConhecido: number
+  numero?: CampoOid
+  serie?: CampoOid
+}
+export const getOidsTelefone = (): Promise<ModeloTelefone[]> =>
+  request.get({ url: '/inventario/telefone/oids' })
+/** OID vazio esquece o que havia: o modelo volta a aprender */
+export const salvarOidTelefone = (data: { modelo: string; campo: 'numero' | 'serie'; oid?: string }) =>
+  request.put({ url: '/inventario/telefone/oids', data })
+export const exportarOidsTelefone = (): Promise<Blob> =>
+  request.download({ url: '/inventario/telefone/oids/exportar' })
+export const analisarImportacaoOidsTelefone = (arquivo: File) =>
+  enviarPlanilha<ImportacaoPrevia>('/inventario/telefone/oids/importar/analisar', { arquivo })
+export const importarOidsTelefone = (arquivo: File, removerIds: number[]) =>
+  enviarPlanilha<ImportacaoResultado>('/inventario/telefone/oids/importar', {
     arquivo,
     removerIds: removerIds.join(',')
   })

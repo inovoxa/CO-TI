@@ -15,7 +15,12 @@
     <template v-else>
       <header class="topo">
         <div class="flex min-w-0 items-center gap-6px">
-          <el-button v-if="compacto" link title="Voltar para a lista" @click="$emit('voltar')">
+          <el-button
+            v-if="compacto && !solta"
+            link
+            title="Voltar para a lista"
+            @click="$emit('voltar')"
+          >
             <Icon icon="ep:arrow-left" />
           </el-button>
           <div class="min-w-0">
@@ -71,6 +76,8 @@
           <el-button v-if="atual.tipo === 'grupo'" link title="Grupo" @click="abrirGrupo">
             <Icon icon="ep:setting" /><span v-if="!compacto" class="ml-4px">Grupo</span>
           </el-button>
+          <!-- janela solta: minimizar e fechar -->
+          <slot name="acoes"></slot>
         </div>
       </header>
 
@@ -303,6 +310,8 @@ const props = defineProps<{
   conversaId: number
   /** Janela flutuante: topo com "voltar" e menos texto */
   compacto?: boolean
+  /** Janela solta, uma por conversa, ao lado da principal: sem "voltar para a lista" */
+  solta?: boolean
   /** O painel está à vista: conta como conversa aberta (sem aviso, marca como lida) */
   ativo?: boolean
   /** Ir direto para esta mensagem ao abrir (busca) */

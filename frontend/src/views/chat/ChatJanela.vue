@@ -1,11 +1,18 @@
 <!-- Chat interno em janela flutuante (canto inferior direito), como a do assistente. Abre pelo ícone do cabeçalho ou
      sozinha quando chega mensagem; não tira a pessoa da conversa em que está: a nova aparece como aviso no topo. -->
 <template>
+  <ChatJanelaSolta
+    v-for="s in soltasVisiveis"
+    :key="s.id"
+    :conversa-id="s.id"
+    :direita="s.direita"
+    :minimizada="s.minimizada"
+  />
   <transition name="chat-janela">
     <div
       v-show="janela.aberta"
       class="chat-janela"
-      :style="{ right: assistenteAberto && !estreita ? '440px' : '20px' }"
+      :style="{ right: `${base}px` }"
       role="dialog"
       aria-label="Chat interno"
     >
@@ -33,6 +40,15 @@
               <Icon :icon="abrirAoReceber ? 'fa:bell-o' : 'fa:bell-slash-o'" />
             </el-button>
           </el-tooltip>
+          <el-tooltip
+            v-if="janela.conversaId && cabem"
+            content="Abrir em janela separada (para conversar com outra pessoa ao mesmo tempo)"
+            placement="bottom"
+          >
+            <el-button link @click="abrirSolta(janela.conversaId!)"
+              ><Icon icon="ep:copy-document"
+            /></el-button>
+          </el-tooltip>
           <el-tooltip content="Abrir na tela inteira" placement="bottom">
             <el-button link @click="telaInteira"><Icon icon="ep:full-screen" /></el-button>
           </el-tooltip>
@@ -50,7 +66,7 @@
           :key="n.id"
           class="nova"
           type="button"
-          @click="abrirJanela(n.id)"
+          @click="mostrarConversa(n.id)"
         >
           {{ n.nome }}
           <Icon
@@ -102,7 +118,7 @@
           :conversas="listaVisivel"
           :filtro="busca"
           :vazio="vazioDoFiltro"
-          @abrir="(id: number) => abrirJanela(id)"
+          @abrir="(id: number) => mostrarConversa(id)"
         />
         <div v-if="busca.trim().length >= 2" class="comecar">
           <div class="rotulo">Começar conversa com</div>
@@ -149,17 +165,51 @@
 <script lang="ts" setup>
 import * as Api from '@/api/chat'
 import { assistenteAberto } from '@/components/AssistenteFlutuante/estado'
-import { abrirJanela, carregarConversas, fecharJanela, iniciarChat, useChat } from './useChat'
+import {
+  abrirJanela,
+  abrirSolta,
+  cabemSoltas,
+  carregarConversas,
+  fecharJanela,
+  iniciarChat,
+  LARGURA_PRINCIPAL,
+  LARGURA_SOLTA,
+  mostrarConversa,
+  useChat,
+  VAO
+} from './useChat'
+import ChatJanelaSolta from './ChatJanelaSolta.vue'
 import ChatLista from './ChatLista.vue'
 import ChatPainel from './ChatPainel.vue'
 import { corDoAvatar, iniciais } from './aparencia'
 
 const router = useRouter()
-const { janela, conversas, conversasCarregadas, abrirAoReceber, naoLidas, nomeDaConversa } =
+const { janela, soltas, conversas, conversasCarregadas, abrirAoReceber, naoLidas, nomeDaConversa } =
   useChat()
 
-const estreita = ref(window.innerWidth <= 900)
-const aoRedimensionar = () => (estreita.value = window.innerWidth <= 900)
+const largura = ref(window.innerWidth)
+const aoRedimensionar = () => (largura.value = window.innerWidth)
+const estreita = computed(() => largura.value <= 900)
+/** Distância da borda direita: abre espaço para o assistente quando ele está aberto */
+const base = computed(() => (assistenteAberto.value && !estreita.value ? 440 : 20))
+
+// ------------------------------------------------------------------ janelas soltas
+const LARGURA_MINIMIZADA = 240
+const cabem = computed(() => {
+  void largura.value // recalcula ao redimensionar
+  return cabemSoltas(base.value)
+})
+/** As mais novas que cabem, da principal para a esquerda; minimizadas ocupam menos */
+const soltasVisiveis = computed(() => {
+  let direita = base.value + (janela.aberta ? LARGURA_PRINCIPAL + VAO : 0)
+  return (cabem.value ? soltas.slice(-cabem.value) : [])
+    .reverse()
+    .map((s) => {
+      const r = { ...s, direita }
+      direita += (s.minimizada ? LARGURA_MINIMIZADA : LARGURA_SOLTA) + VAO
+      return r
+    })
+})
 
 const subtitulo = computed(() =>
   naoLidas.value

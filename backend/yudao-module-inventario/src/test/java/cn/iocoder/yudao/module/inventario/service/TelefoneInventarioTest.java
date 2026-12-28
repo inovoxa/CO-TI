@@ -64,7 +64,7 @@ class TelefoneInventarioTest {
         List<Object> l = TelefoneInventarioService.linha(a);
         assertEquals(TelefoneInventarioService.COLUNAS.size(), l.size());
         assertEquals(7L, l.get(TelefoneInventarioService.COLUNAS.indexOf("ID")));
-        assertEquals("2031", l.get(TelefoneInventarioService.COLUNAS.indexOf("Ramal")));
+        assertEquals("2031", l.get(TelefoneInventarioService.COLUNAS.indexOf("Número (ramal)")));
         assertEquals("Manutenção", l.get(TelefoneInventarioService.COLUNAS.indexOf("Situação")));
         assertEquals("01/12/2026 09:05", l.get(TelefoneInventarioService.COLUNAS.indexOf("Visto na rede")));
         assertEquals("SW-UBS · Gi1/0/7", l.get(TelefoneInventarioService.COLUNAS.indexOf("Switch / porta")));

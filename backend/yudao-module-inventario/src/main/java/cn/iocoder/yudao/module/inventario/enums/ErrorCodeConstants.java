@@ -14,6 +14,7 @@ public interface ErrorCodeConstants {
     ErrorCode ATIVO_MAC_INVALIDO = new ErrorCode(1_103_000_025, "MAC inválido: use 00:1B:4F:12:34:56");
     ErrorCode ATIVO_MAC_EM_USO = new ErrorCode(1_103_000_026, "O MAC {} já está no ativo \"{}\"");
     ErrorCode TELEFONES_PLANILHA_INVALIDA = new ErrorCode(1_103_000_027, "Planilha de telefones: {}");
+    ErrorCode IMPRESSORAS_PLANILHA_INVALIDA = new ErrorCode(1_103_000_033, "Planilha de impressoras: {}");
     ErrorCode SOFTWARE_NAO_EXISTE = new ErrorCode(1_103_000_004, "Software não encontrado");
     ErrorCode ALERTA_REGRA_NAO_EXISTE = new ErrorCode(1_103_000_005, "Regra de alerta não encontrada");
     ErrorCode DISPOSITIVO_NAO_EXISTE = new ErrorCode(1_103_000_007, "Equipamento da rede não encontrado");

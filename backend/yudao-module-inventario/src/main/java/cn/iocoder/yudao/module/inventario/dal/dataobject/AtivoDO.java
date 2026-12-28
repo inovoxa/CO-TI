@@ -71,6 +71,10 @@ public class AtivoDO extends BaseDO {
     private String tag;
     /** Ramal do telefone (preenchido pela equipe ou pela planilha) */
     private String ramal;
+    /** De onde veio o ramal: snmp (lido do aparelho pelo OID do modelo) | manual (digitado ou da planilha) */
+    private String ramalOrigem;
+    /** Gateway que o aparelho informa por SNMP (rota padrão) */
+    private String gateway;
     /** Juntado em outro ativo pela limpeza (o registro fica removido) */
     private Long mescladoEm;
 

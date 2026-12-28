@@ -46,8 +46,11 @@ public class InventarioProperties {
 
     /** Descoberta de rede: um agente OCS por sub-rede varre a rede (ARP/ICMP) e manda o que achou. */
     private boolean ipdiscover = true;
-    /** Quantos agentes varrem cada sub-rede */
-    private int ipdiscoverPorRede = 1;
+    /**
+     * Quantos agentes varrem cada sub-rede. Dois por padrão: a descoberta não depende de uma máquina só (desligada,
+     * trocada ou fora da rede, a outra continua varrendo até alguém assumir a vaga).
+     */
+    private int ipdiscoverPorRede = 2;
     /** Pausa entre os pacotes da varredura (ms), como no OCS */
     private int ipdiscoverLatencia = 100;
     /** Sub-redes que podem ser varridas (CIDR); vazio = todas as que os agentes informarem, menos link-local */

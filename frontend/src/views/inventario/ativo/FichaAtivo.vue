@@ -123,9 +123,22 @@
         <el-descriptions-item label="IP / MAC"
           >{{ a.ip || '—' }}<span v-if="a.mac"> · {{ a.mac }}</span></el-descriptions-item
         >
-        <el-descriptions-item v-if="a.tipo === 'telefone' || a.ramal" label="Ramal">{{
-          a.ramal || '—'
-        }}</el-descriptions-item>
+        <el-descriptions-item v-if="a.tipo === 'telefone' || a.ramal" label="Número">
+          {{ a.ramal || '—' }}
+          <span v-if="a.ramal" class="text-12px text-[var(--el-text-color-secondary)]">
+            {{ a.ramalOrigem === 'snmp' ? '(lido do aparelho)' : '(digitado ou da planilha)' }}</span
+          >
+        </el-descriptions-item>
+        <el-descriptions-item v-if="a.tipo === 'telefone'" label="Gateway">
+          {{ a.gateway || '—' }}
+          <span v-if="a.gateway" class="text-12px text-[var(--el-text-color-secondary)]">
+            {{
+              a.gatewayOrigem === 'aparelho'
+                ? '(informado pelo telefone)'
+                : '(o das máquinas da mesma sub-rede: o telefone não informa)'
+            }}</span
+          >
+        </el-descriptions-item>
         <el-descriptions-item v-if="conexao?.conectadoEm" :span="2" label="Conectado em">
           <el-link
             type="primary"
