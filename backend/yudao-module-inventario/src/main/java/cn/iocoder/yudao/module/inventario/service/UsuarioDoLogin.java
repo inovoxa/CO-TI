@@ -47,7 +47,7 @@ public class UsuarioDoLogin {
             return null;
         }
         String u = login.strip();
-        int barra = u.lastIndexOf('\\');
+        int barra = Math.max(u.lastIndexOf('\\'), u.lastIndexOf('/'));
         if (barra >= 0) {
             u = u.substring(barra + 1);
         }

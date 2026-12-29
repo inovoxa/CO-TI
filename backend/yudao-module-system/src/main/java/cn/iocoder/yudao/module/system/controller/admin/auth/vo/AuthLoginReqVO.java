@@ -40,7 +40,7 @@ public class AuthLoginReqVO extends CaptchaVerificationReqVO {
             return null;
         }
         String s = login.strip();
-        int barra = s.lastIndexOf('\\');
+        int barra = Math.max(s.lastIndexOf('\\'), s.lastIndexOf('/'));
         if (barra >= 0) {
             s = s.substring(barra + 1);
         }

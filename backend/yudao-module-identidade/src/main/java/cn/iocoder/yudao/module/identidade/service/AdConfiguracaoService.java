@@ -434,7 +434,7 @@ public class AdConfiguracaoService {
     /** "PMA\joao" e "joao@pma.local" viram "joao". */
     static String loginSemDominio(String login) {
         String l = login.trim();
-        int barra = l.lastIndexOf('\\');
+        int barra = Math.max(l.lastIndexOf('\\'), l.lastIndexOf('/'));
         if (barra >= 0) {
             l = l.substring(barra + 1);
         }

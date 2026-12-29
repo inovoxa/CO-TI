@@ -20,6 +20,8 @@
 
   /* logo start */
   --logo-height: 50px;
+  /* caixa "Pesquisar no menu" abaixo do logo */
+  --menu-busca-height: 44px;
 
   --logo-title-text-color: #fff;
   /* logo end */

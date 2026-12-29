@@ -283,7 +283,7 @@ public final class Normalizacao {
         if (u == null) {
             return null;
         }
-        int barra = u.lastIndexOf('\\');
+        int barra = Math.max(u.lastIndexOf('\\'), u.lastIndexOf('/'));
         if (barra >= 0) {
             u = u.substring(barra + 1);
         }

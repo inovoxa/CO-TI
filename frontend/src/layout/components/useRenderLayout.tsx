@@ -1,7 +1,7 @@
 import { computed } from 'vue'
 import { useAppStore } from '@/store/modules/app'
 import { usePermissionStore } from '@/store/modules/permission'
-import { Menu } from '@/layout/components/Menu'
+import { Menu, MenuBusca } from '@/layout/components/Menu'
 import { TabMenu } from '@/layout/components/TabMenu'
 import { TagsView } from '@/layout/components/TagsView'
 import { Logo } from '@/layout/components/Logo'
@@ -64,7 +64,17 @@ export const useRenderLayout = () => {
               style="transition: all var(--transition-time-02);"
             ></Logo>
           ) : undefined}
-          <Menu class={[{ '!h-[calc(100%-var(--logo-height))]': logo.value }]}></Menu>
+          {collapse.value ? undefined : <MenuBusca />}
+          <Menu
+            class={[
+              {
+                '!h-[calc(100%-var(--logo-height))]': logo.value && collapse.value,
+                '!h-[calc(100%-var(--logo-height)-var(--menu-busca-height))]':
+                  logo.value && !collapse.value,
+                '!h-[calc(100%-var(--menu-busca-height))]': !logo.value && !collapse.value
+              }
+            ]}
+          ></Menu>
         </div>
         <div
           class={[
