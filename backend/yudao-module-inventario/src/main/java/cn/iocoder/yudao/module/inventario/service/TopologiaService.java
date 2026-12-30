@@ -5,6 +5,7 @@ import cn.iocoder.yudao.module.identidade.service.AuditoriaService;
 import cn.iocoder.yudao.module.inventario.config.InventarioProperties;
 import cn.iocoder.yudao.module.inventario.controller.admin.vo.TopologiaVOs;
 import cn.iocoder.yudao.module.inventario.dominio.FabricanteMac;
+import cn.iocoder.yudao.module.inventario.dominio.Faixas;
 import cn.iocoder.yudao.module.inventario.dominio.Topologia;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
@@ -56,6 +57,8 @@ public class TopologiaService {
         if (t.getUnidade() == null) {
             t.setUnidade(jdbcTemplate.query("SELECT name FROM system_dept WHERE id = ?", rs -> rs.next() ? rs.getString(1) : null, deptId));
         }
+        t.setMonitores(monitores(unidadeId));
+        t.setSituacao(situacao(deptId));
 
         // ---- equipamentos: os da unidade (e subsetores) que estão no mapa, e todos acima deles
         Set<Long> dentro = new HashSet<>();
@@ -210,6 +213,116 @@ public class TopologiaService {
     }
 
     /** Onde a corrente parou quando não há nenhuma ligação: credencial, Kuma, resposta do SNMP, portas lidas */
+    /** Setores da unidade: ela e os subsetores */
+    private static final String DEPS = """
+            WITH RECURSIVE deps AS (
+                SELECT id FROM system_dept WHERE id = ?
+                UNION
+                SELECT d.id FROM system_dept d JOIN deps ON d.parent_id = deps.id WHERE d.deleted = 0)
+            """;
+
+    /** Monitores ativos da unidade: o principal primeiro, depois os fora do ar, depois pelo nome */
+    List<TopologiaVOs.Monitor> monitores(Long unidadeId) {
+        if (unidadeId == null) {
+            return new ArrayList<>();
+        }
+        return jdbcTemplate.query("SELECT nome, alvo, papel, estado FROM monitor.monitor WHERE deleted = 0 AND ativo AND unidade_id = ?"
+                + " ORDER BY papel = 'principal' DESC, estado = 0 DESC, lower(nome) LIMIT 30", (rs, i) -> {
+            TopologiaVOs.Monitor m = new TopologiaVOs.Monitor();
+            m.setNome(rs.getString(1));
+            m.setAlvo(rs.getString(2));
+            m.setPapel(rs.getString(3));
+            m.setEstado(rs.getObject(4) == null ? null : rs.getInt(4));
+            return m;
+        }, unidadeId);
+    }
+
+    /**
+     * O que a unidade tem e até onde cada switch dela chegou. Switch da unidade = equipamento de rede do inventário
+     * cadastrado nela, ou switch do Kuma cujo IP cai numa faixa da unidade.
+     */
+    TopologiaVOs.Situacao situacao(Long deptId) {
+        TopologiaVOs.Situacao s = new TopologiaVOs.Situacao();
+        int[] total = {0};
+        jdbcTemplate.query(DEPS + "SELECT tipo, count(*) FROM cmdb.ativo WHERE deleted = 0 AND situacao <> 'baixado'"
+                + " AND dept_id IN (SELECT id FROM deps) GROUP BY tipo ORDER BY count(*) DESC", rs -> {
+            s.getPorTipo().put(rs.getString(1), rs.getInt(2));
+            total[0] += rs.getInt(2);
+        }, deptId);
+        s.setAtivos(total[0]);
+        List<Faixas.Faixa> faixas = new ArrayList<>();
+        jdbcTemplate.query("SELECT id, cidr FROM cmdb.unidade_rede WHERE dept_id = ? ORDER BY cidr", rs -> {
+            s.getFaixas().add(rs.getString(2));
+            try {
+                faixas.add(Faixas.Faixa.de(rs.getLong(1), rs.getString(2), deptId));
+            } catch (IllegalArgumentException e) {
+                log.debug("[topologia] faixa ignorada: {}", e.getMessage());
+            }
+        }, deptId);
+
+        Map<String, TopologiaVOs.SwitchUnidade> porIp = new LinkedHashMap<>();
+        jdbcTemplate.query(DEPS + "SELECT nome, ip FROM cmdb.ativo WHERE deleted = 0 AND situacao <> 'baixado' AND tipo = 'rede'"
+                + " AND ip IS NOT NULL AND dept_id IN (SELECT id FROM deps) ORDER BY lower(nome)", rs -> {
+            TopologiaVOs.SwitchUnidade w = new TopologiaVOs.SwitchUnidade();
+            w.setIp(rs.getString(2));
+            w.setNome(rs.getString(1));
+            w.setOrigem("Inventário");
+            porIp.putIfAbsent(w.getIp(), w);
+        }, deptId);
+        if (!faixas.isEmpty()) {
+            for (AlvosSnmpExternos f : fontesExternas) {
+                try {
+                    for (AlvosSnmpExternos.Alvo a : f.guardados()) {
+                        if (a.ip() == null || Faixas.doIp(a.ip(), faixas).isEmpty()) {
+                            continue;
+                        }
+                        TopologiaVOs.SwitchUnidade w = porIp.computeIfAbsent(a.ip(), k -> {
+                            TopologiaVOs.SwitchUnidade n = new TopologiaVOs.SwitchUnidade();
+                            n.setIp(k);
+                            n.setNome(a.nome());
+                            return n;
+                        });
+                        w.setOrigem(a.origem());
+                        w.setEstado(a.estado());
+                    }
+                } catch (RuntimeException e) {
+                    log.info("[topologia] {} sem resposta: {}", f.getClass().getSimpleName(), e.getMessage());
+                }
+            }
+        }
+        if (porIp.isEmpty()) {
+            return s;
+        }
+        String[] ips = porIp.keySet().toArray(String[]::new);
+        jdbcTemplate.query(con -> {
+            var ps = con.prepareStatement("SELECT DISTINCT ON (a.ip) a.ip, a.id, a.dept_id IN (" + DEPS + " SELECT id FROM deps),"
+                    + " coalesce(u.name, d.name), (SELECT count(*) FROM cmdb.switch_porta p WHERE p.switch_id = a.id)"
+                    + " FROM cmdb.ativo a LEFT JOIN system_dept d ON d.id = a.dept_id"
+                    + " LEFT JOIN monitor_unit u ON u.dept_id = a.dept_id AND u.deleted = 0"
+                    + " WHERE a.deleted = 0 AND a.ip = ANY (?) ORDER BY a.ip, a.situacao = 'baixado', a.id");
+            ps.setLong(1, deptId);
+            ps.setArray(2, con.createArrayOf("varchar", ips));
+            return ps;
+        }, rs -> {
+            TopologiaVOs.SwitchUnidade w = porIp.get(rs.getString(1));
+            w.setAtivoId(rs.getLong(2));
+            w.setOutraUnidade(!rs.getBoolean(3));
+            w.setUnidadeDoAtivo(rs.getBoolean(3) ? null : rs.getString(4));
+            w.setPortas(rs.getInt(5));
+        });
+        jdbcTemplate.query(con -> {
+            var ps = con.prepareStatement("SELECT ip, ultima_resposta IS NOT NULL, erro FROM cmdb.snmp_alvo WHERE deleted = 0 AND ip = ANY (?)");
+            ps.setArray(1, con.createArrayOf("varchar", ips));
+            return ps;
+        }, rs -> {
+            TopologiaVOs.SwitchUnidade w = porIp.get(rs.getString(1));
+            w.setRespondeu(rs.getBoolean(2));
+            w.setErro(rs.getString(3));
+        });
+        s.getSwitches().addAll(porIp.values());
+        return s;
+    }
+
     TopologiaVOs.Diagnostico diagnostico() {
         TopologiaVOs.Diagnostico d = new TopologiaVOs.Diagnostico();
         d.setCredenciais(jdbcTemplate.queryForObject("SELECT count(*) FROM cmdb.snmp_credencial WHERE deleted = 0 AND ativo", Integer.class));

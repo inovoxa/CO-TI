@@ -10,7 +10,9 @@ import lombok.NoArgsConstructor;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /** Topologia de uma unidade: a árvore de equipamentos pelas portas dos switches, com o estado dos monitores. */
 public class TopologiaVOs {
@@ -21,6 +23,10 @@ public class TopologiaVOs {
         private String unidade;
         /** O link principal da unidade (Monitoramento → Unidades), quando há */
         private Estado link;
+        /** Monitores da unidade (o principal primeiro, depois os fora do ar): aparecem mesmo sem as portas lidas */
+        private List<Monitor> monitores = new ArrayList<>();
+        /** O que a unidade tem e o que falta para o mapa dela (sempre preenchido) */
+        private Situacao situacao;
         private List<No> nos = new ArrayList<>();
         private List<Desconhecido> desconhecidos = new ArrayList<>();
         /** Nenhuma ligação calculada em toda a instalação */
@@ -34,6 +40,49 @@ public class TopologiaVOs {
     }
 
     /** Onde a corrente Kuma/descoberta → SNMP → portas → ligações parou */
+    /** Um monitor da unidade */
+    @Data
+    public static class Monitor {
+        private String nome;
+        private String alvo;
+        /** principal | redundante | servico */
+        private String papel;
+        private Integer estado;
+    }
+
+    /** O que a unidade tem: inventário por tipo, faixas de IP e os switches dela (do inventário e do Kuma) */
+    @Data
+    public static class Situacao {
+        /** Equipamentos do inventário na unidade e nos subsetores (sem os baixados) */
+        private Integer ativos;
+        /** tipo → quantidade */
+        private Map<String, Integer> porTipo = new LinkedHashMap<>();
+        /** Faixas de IP cadastradas para a unidade */
+        private List<String> faixas = new ArrayList<>();
+        private List<SwitchUnidade> switches = new ArrayList<>();
+    }
+
+    /** Um switch da unidade e até onde ele chegou: cadastrado, respondeu ao SNMP, portas lidas */
+    @Data
+    public static class SwitchUnidade {
+        private String ip;
+        private String nome;
+        /** De onde se sabe dele: "Inventário" ou "Kuma <servidor>" */
+        private String origem;
+        /** Estado no Kuma, quando vem de lá */
+        private Integer estado;
+        /** Ativo do inventário com este IP, se houver */
+        private Long ativoId;
+        /** O ativo está cadastrado em outra unidade */
+        private Boolean outraUnidade;
+        private String unidadeDoAtivo;
+        /** Respondeu ao SNMP do CTI alguma vez */
+        private Boolean respondeu;
+        private String erro;
+        /** Linhas de porta lidas (MACs e vizinhos) */
+        private Integer portas;
+    }
+
     @Data
     public static class Diagnostico {
         /** Credenciais SNMP ativas cadastradas; 0 = a varredura usa a comunidade public padrão */

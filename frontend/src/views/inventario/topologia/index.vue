@@ -37,7 +37,21 @@
           textoEstado(t.link)
         }}</el-tag>
       </span>
-      <span>{{ t.nos.length }} equipamentos no mapa</span>
+      <span v-if="t.monitores.length">
+        Monitores:
+        <el-tag
+          :type="monitoresFora ? 'danger' : 'success'"
+          class="ml-2px"
+          disable-transitions
+          size="small"
+          >{{
+            monitoresFora
+              ? `${monitoresFora} de ${t.monitores.length} fora do ar`
+              : `${t.monitores.length} no ar`
+          }}</el-tag
+        >
+      </span>
+      <span v-if="t.nos.length">{{ t.nos.length }} equipamentos no mapa</span>
       <span v-if="foraDoAr.length" class="text-[var(--el-color-danger)]">
         <Icon class="mr-2px align-middle" icon="ep:warning-filled" />{{ foraDoAr.length }} fora do
         ar
@@ -46,7 +60,7 @@
         <Icon class="mr-2px align-middle" icon="ep:question-filled" />{{ t.desconhecidos.length }}
         {{ t.desconhecidos.length === 1 ? 'desconhecido' : 'desconhecidos' }} nas portas
       </span>
-      <span class="text-[var(--el-text-color-secondary)]">
+      <span v-if="t.nos.length" class="text-[var(--el-text-color-secondary)]">
         Portas lidas em {{ quando(t.atualizadoEm) }} · estado atualizado às {{ horaCarga }}
         (a cada minuto)
       </span>
@@ -57,7 +71,8 @@
     <div v-loading="carregando && !t" class="min-h-200px">
       <el-empty v-if="!deptId" :image-size="80" description="Escolha uma unidade" />
       <template v-else-if="t">
-        <div v-if="t.semDados" class="vazio">
+        <template v-if="t.semDados">
+        <div class="vazio">
           <div class="mb-6px text-15px font-600">O mapa ainda está vazio</div>
           <div class="mb-10px text-13px text-[var(--el-text-color-secondary)]">
             Ele é montado pelas portas dos switches lidas pelo SNMP (tabela de MACs e LLDP). Veja
@@ -81,28 +96,22 @@
             <Icon class="mr-4px" icon="ep:connection" />Abrir Inventário → SNMP (Varrer agora)
           </el-button>
         </div>
-        <div v-else-if="!t.nos.length" class="vazio">
-          <div class="mb-6px text-15px font-600">
-            Nenhum equipamento desta unidade aparece nas portas dos switches lidos
-          </div>
-          <div class="mb-10px text-13px text-[var(--el-text-color-secondary)]">
-            Os switches que atendem esta unidade ainda não tiveram as portas lidas pelo SNMP, ou os
-            equipamentos dela estão cadastrados em outra unidade. Como está a leitura:
-          </div>
-          <ul v-if="t.diagnostico" class="passos">
-            <li v-for="p in passos" :key="p.texto" :class="p.ok ? 'ok' : 'falta'">
-              <Icon
-                :color="p.ok ? 'var(--el-color-success)' : 'var(--el-color-warning)'"
-                :icon="p.ok ? 'ep:circle-check-filled' : 'ep:warning-filled'"
-                class="mr-6px"
-              />
-              <span>{{ p.texto }}</span>
-            </li>
-          </ul>
-          <el-button class="mt-10px" type="primary" @click="router.push('/inventario/snmp')">
-            <Icon class="mr-4px" icon="ep:connection" />Abrir Inventário → SNMP (Varrer agora)
-          </el-button>
-        </div>
+        <SituacaoUnidade
+          class="mt-16px"
+          :dept-id="t.deptId"
+          :monitores="t.monitores"
+          :situacao="t.situacao"
+          @abrir="(id: number) => fichaRef?.abrir(id)"
+        />
+        </template>
+        <SituacaoUnidade
+          v-else-if="!t.nos.length"
+          :dept-id="t.deptId"
+          :monitores="t.monitores"
+          :situacao="t.situacao"
+          vazio
+          @abrir="(id: number) => fichaRef?.abrir(id)"
+        />
         <DesenhoTopologia
           v-else
           :key="t.deptId"
@@ -112,6 +121,28 @@
         />
       </template>
     </div>
+  </ContentWrap>
+
+  <ContentWrap v-if="t?.nos.length">
+    <el-collapse class="situacao">
+      <el-collapse-item name="s">
+        <template #title>
+          <span class="text-14px font-600">Situação da unidade</span>
+          <span class="ml-8px text-12px text-[var(--el-text-color-secondary)]">
+            {{ t.monitores.length }} {{ t.monitores.length === 1 ? 'monitor' : 'monitores' }} ·
+            {{ t.situacao.switches.length }}
+            {{ t.situacao.switches.length === 1 ? 'switch' : 'switches' }} ·
+            {{ t.situacao.ativos }} no inventário
+          </span>
+        </template>
+        <SituacaoUnidade
+          :dept-id="t.deptId"
+          :monitores="t.monitores"
+          :situacao="t.situacao"
+          @abrir="(id: number) => fichaRef?.abrir(id)"
+        />
+      </el-collapse-item>
+    </el-collapse>
   </ContentWrap>
 
   <ContentWrap v-if="t?.nos.length">
@@ -215,6 +246,7 @@ import { TIPOS_ATIVO } from '@/api/inventario'
 import download from '@/utils/download'
 import FichaAtivo from '../ativo/FichaAtivo.vue'
 import DesenhoTopologia from './DesenhoTopologia.vue'
+import SituacaoUnidade from './SituacaoUnidade.vue'
 
 defineOptions({ name: 'InventarioTopologia' })
 
@@ -318,6 +350,9 @@ const passos = computed(() => {
 
 const porId = computed(() => new Map((t.value?.nos ?? []).map((n) => [n.id, n])))
 const foraDoAr = computed(() => (t.value?.nos ?? []).filter((n) => n.estado?.estado === 0))
+const monitoresFora = computed(
+  () => (t.value?.monitores ?? []).filter((m) => m.estado === 0).length
+)
 
 // ---------------------------------------------------------------- tabela
 const nosFiltrados = computed(() => {
@@ -362,7 +397,10 @@ const carregar = async (silencioso = false) => {
 const trocarUnidade = () => {
   t.value = undefined
   filtro.value = ''
-  router.replace({ query: { ...route.query, deptId: deptId.value } })
+  // só a URL (para compartilhar e voltar): trocar a rota abriria outra aba "Topologia (2)" na barra de abas
+  const url = new URL(window.location.href)
+  url.searchParams.set('deptId', String(deptId.value))
+  window.history.replaceState(window.history.state, '', url)
   carregar()
 }
 const exportar = async () => {

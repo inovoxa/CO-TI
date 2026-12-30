@@ -373,10 +373,39 @@ export interface DesconhecidoTopologia {
   aleatorio?: boolean
   vistoEm?: string
 }
+/** Monitor da unidade (Monitoramento → Monitores) */
+export interface MonitorUnidade {
+  nome: string
+  alvo?: string
+  papel: string
+  estado?: number | null
+}
+/** Um switch da unidade e até onde chegou: cadastrado, responde ao SNMP do CTI, portas lidas */
+export interface SwitchUnidade {
+  ip: string
+  nome?: string
+  origem: string
+  estado?: number | null
+  ativoId?: number
+  outraUnidade?: boolean
+  unidadeDoAtivo?: string
+  respondeu?: boolean | null
+  erro?: string
+  portas?: number
+}
+/** O que a unidade tem: inventário por tipo, faixas de IP e switches */
+export interface SituacaoUnidade {
+  ativos: number
+  porTipo: Record<string, number>
+  faixas: string[]
+  switches: SwitchUnidade[]
+}
 export interface Topologia {
   deptId: number
   unidade?: string
   link?: EstadoTopologia
+  monitores: MonitorUnidade[]
+  situacao: SituacaoUnidade
   nos: NoTopologia[]
   desconhecidos: DesconhecidoTopologia[]
   semDados: boolean
