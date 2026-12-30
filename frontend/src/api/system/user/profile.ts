@@ -25,6 +25,8 @@ export interface ProfileVO {
   loginIp: string
   loginDate: Date
   createTime: Date
+  /** CTI: conta da rede (AD): nome, e-mail, telefone e senha vêm de lá */
+  contaDaRede?: boolean
 }
 
 export interface UserProfileUpdateReqVO {

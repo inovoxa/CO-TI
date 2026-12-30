@@ -97,7 +97,7 @@ import * as IdentidadeApi from '@/api/identidade'
 
 defineOptions({ name: 'VerificacaoDuasEtapas' })
 
-const emit = defineEmits<{ ativada: [] }>()
+const emit = defineEmits<{ ativada: []; desativada: [] }>()
 
 const { t } = useI18n()
 const message = useMessage()
@@ -155,6 +155,7 @@ const desativar = async () => {
     codigoDesativar.value = ''
     message.success(t('coti.mfa.desativada'))
     await carregar()
+    emit('desativada')
   } finally {
     carregando.value = false
   }

@@ -1,67 +1,80 @@
+<!-- Meu perfil: quem sou no CTI (à esquerda) e o que posso mudar (à direita). Para conta da rede, nome, e-mail,
+     telefone e senha vêm do AD: a tela mostra de onde vêm em vez de deixar editar algo que o próximo login desfaz. -->
 <template>
-  <!-- TODO @芋艿：可优化，对标 vben 版本 -->
-  <div class="flex">
-    <el-card class="user w-1/3" shadow="hover">
-      <template #header>
-        <div class="card-header">
-          <span>{{ t('profile.user.title') }}</span>
-        </div>
-      </template>
-      <ProfileUser ref="profileUserRef" />
-    </el-card>
-    <el-card class="user ml-3 w-2/3" shadow="hover">
-      <div>
-        <el-tabs v-model="activeName" class="profile-tabs" style="min-height: 400px" tab-position="top">
-          <el-tab-pane :label="t('profile.info.basicInfo')" name="basicInfo">
-            <BasicInfo @success="handleBasicInfoSuccess" />
-          </el-tab-pane>
-          <el-tab-pane :label="t('profile.info.resetPwd')" name="resetPwd">
-            <ResetPwd />
-          </el-tab-pane>
-          <el-tab-pane :label="t('coti.mfa.titulo')" name="mfa">
-            <VerificacaoDuasEtapas />
-          </el-tab-pane>
-        </el-tabs>
-      </div>
-    </el-card>
+  <div v-loading="!perfil" class="meu-perfil">
+    <el-row v-if="perfil" :gutter="16">
+      <el-col :lg="8" :md="10" :xs="24" class="mb-16px">
+        <el-card class="h-full" shadow="never">
+          <ProfileUser :perfil="perfil" :mfa="mfa" @atualizado="carregar" />
+        </el-card>
+      </el-col>
+      <el-col :lg="16" :md="14" :xs="24">
+        <el-card class="h-full" shadow="never">
+          <el-tabs v-model="aba" class="meu-perfil__abas">
+            <el-tab-pane label="Meus dados" name="dados">
+              <BasicInfo :perfil="perfil" @success="carregar" />
+            </el-tab-pane>
+            <el-tab-pane label="Senha" name="senha">
+              <ResetPwd :perfil="perfil" />
+            </el-tab-pane>
+            <el-tab-pane name="mfa">
+              <template #label>
+                <span class="inline-flex items-center gap-6px">
+                  {{ t('coti.mfa.titulo') }}
+                  <el-badge v-if="mfa && !mfa.ativo && mfa.obrigatorio" is-dot type="danger" />
+                </span>
+              </template>
+              <VerificacaoDuasEtapas @ativada="carregarMfa" @desativada="carregarMfa" />
+            </el-tab-pane>
+          </el-tabs>
+        </el-card>
+      </el-col>
+    </el-row>
   </div>
 </template>
 <script lang="ts" setup>
+import { getUserProfile, type ProfileVO } from '@/api/system/user/profile'
+import * as IdentidadeApi from '@/api/identidade'
+import { useUserStore } from '@/store/modules/user'
 import { BasicInfo, ProfileUser, ResetPwd, VerificacaoDuasEtapas } from './components'
 
-const { t } = useI18n()
 defineOptions({ name: 'Profile' })
-const activeName = ref('basicInfo')
-const profileUserRef = ref()
 
-// 处理基本信息更新成功
-const handleBasicInfoSuccess = async () => {
-  await profileUserRef.value?.refresh()
+const { t } = useI18n()
+const route = useRoute()
+// /user/profile?aba=mfa abre direto na verificação em duas etapas
+const aba = ref(['dados', 'senha', 'mfa'].includes(String(route.query.aba)) ? String(route.query.aba) : 'dados')
+const perfil = ref<ProfileVO>()
+const mfa = ref<IdentidadeApi.MfaStatus>()
+
+const carregar = async () => {
+  perfil.value = await getUserProfile()
 }
+const carregarMfa = async () => {
+  mfa.value = await IdentidadeApi.getMfaStatus().catch(() => undefined)
+}
+
+// a foto nova chega pelo store (UserAvatar): a apresentação acompanha sem recarregar
+const userStore = useUserStore()
+watch(
+  () => userStore.getUser.avatar,
+  (foto) => {
+    if (foto && perfil.value) perfil.value.avatar = foto
+  }
+)
+
+onMounted(() => Promise.all([carregar(), carregarMfa()]))
 </script>
-<style scoped>
-.user {
-  max-height: 960px;
-  padding: 15px 20px 20px;
-}
+<style lang="scss" scoped>
+.meu-perfil {
+  min-height: 300px;
 
-.card-header {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-}
+  :deep(.el-card__body) {
+    padding: 20px 24px;
+  }
 
-:deep(.el-card .el-card__header, .el-card .el-card__body) {
-  padding: 15px !important;
-}
-
-.profile-tabs > .el-tabs__content {
-  padding: 32px;
-  font-weight: 600;
-  color: #6b778c;
-}
-
-.el-tabs--left .el-tabs__content {
-  height: 100%;
+  &__abas :deep(.el-tabs__content) {
+    padding: 8px 4px 4px;
+  }
 }
 </style>

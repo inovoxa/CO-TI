@@ -53,4 +53,12 @@ public interface AutenticadorExterno {
 
     Resultado autenticar(String username, String password);
 
+    /**
+     * A conta é do diretório: nome, e-mail, telefone e senha vêm de lá (o login regrava os dados), então o perfil não
+     * deixa mudar esses campos nem a senha local, que nunca é usada.
+     */
+    default boolean gerencia(Long userId) {
+        return false;
+    }
+
 }

@@ -61,6 +61,7 @@ public interface ErrorCodeConstants {
     ErrorCode USER_REGISTER_DISABLED = new ErrorCode(1_002_003_011, "Cadastro desativado");
     ErrorCode USER_ADMIN_NOT_ALLOW_DISABLE = new ErrorCode(1_002_003_012, "A conta de administrador não pode ser desativada");
     ErrorCode USER_ADMIN_NOT_ALLOW_DELETE = new ErrorCode(1_002_003_013, "A conta de administrador não pode ser excluída");
+    ErrorCode USER_SENHA_DA_REDE = new ErrorCode(1_002_003_050, "Sua senha é a da rede: troque num computador da rede (Ctrl+Alt+Del) ou peça em \"Esqueci minha senha\"");
 
     // ========== 部门模块 1-002-004-000 ==========
     ErrorCode DEPT_NAME_DUPLICATE = new ErrorCode(1_002_004_000, "Já existe um departamento com esse nome");

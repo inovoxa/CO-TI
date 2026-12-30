@@ -1,121 +1,124 @@
+<!-- Dados que a pessoa pode mudar. Conta da rede: nome, e-mail e telefone vêm do AD e o login regrava,
+     então aparecem só para conferir (o servidor também ignora a mudança). -->
 <template>
-  <Form ref="formRef" :labelWidth="200" :rules="rules" :schema="schema">
-    <template #sex="form">
-      <el-radio-group v-model="form['sex']">
-        <el-radio :value="1">{{ t('profile.user.man') }}</el-radio>
-        <el-radio :value="2">{{ t('profile.user.woman') }}</el-radio>
-      </el-radio-group>
-    </template>
-  </Form>
-  <div style="text-align: center">
-    <el-button type="primary" @click="submit()">{{ t('common.save') }}</el-button>
-    <el-button type="danger" @click="init()">{{ t('common.reset') }}</el-button>
+  <div class="dados">
+    <el-alert
+      v-if="perfil.contaDaRede"
+      :closable="false"
+      class="mb-18px"
+      show-icon
+      title="Nome, e-mail e telefone vêm da rede (AD) e são atualizados a cada entrada. Se algo estiver errado, peça à TI para corrigir no AD."
+      type="info"
+    />
+    <el-form ref="formRef" :model="form" :rules="regras" label-position="top">
+      <el-form-item label="Nome" prop="nickname">
+        <el-input v-model="form.nickname" :disabled="perfil.contaDaRede" maxlength="100" />
+      </el-form-item>
+      <el-row :gutter="16">
+        <el-col :sm="14" :xs="24">
+          <el-form-item label="E-mail" prop="email">
+            <el-input v-model="form.email" :disabled="perfil.contaDaRede" maxlength="128" />
+          </el-form-item>
+        </el-col>
+        <el-col :sm="10" :xs="24">
+          <el-form-item label="Telefone" prop="mobile">
+            <el-input
+              v-model="form.mobile"
+              :disabled="perfil.contaDaRede"
+              maxlength="32"
+              placeholder="(16) 3301-5000"
+            />
+          </el-form-item>
+        </el-col>
+      </el-row>
+      <el-form-item label="Sexo">
+        <el-radio-group v-model="form.sex">
+          <el-radio :value="1">{{ t('profile.user.man') }}</el-radio>
+          <el-radio :value="2">{{ t('profile.user.woman') }}</el-radio>
+          <el-radio :value="0">Prefiro não informar</el-radio>
+        </el-radio-group>
+      </el-form-item>
+      <div class="dados__acoes">
+        <el-button :disabled="!mudou" @click="preencher">Desfazer</el-button>
+        <el-button :disabled="!mudou" :loading="salvando" type="primary" @click="salvar"
+          >Salvar</el-button
+        >
+      </div>
+    </el-form>
   </div>
 </template>
 <script lang="ts" setup>
-import type { FormRules } from 'element-plus'
-import { FormSchema } from '@/types/form'
-import type { FormExpose } from '@/components/Form'
-import {
-  getUserProfile,
-  updateUserProfile,
-  UserProfileUpdateReqVO
-} from '@/api/system/user/profile'
+import type { FormInstance, FormRules } from 'element-plus'
+import { updateUserProfile, type ProfileVO } from '@/api/system/user/profile'
 import { useUserStore } from '@/store/modules/user'
 
 defineOptions({ name: 'BasicInfo' })
 
+const props = defineProps<{ perfil: ProfileVO }>()
+const emit = defineEmits<{ (e: 'success'): void }>()
+
 const { t } = useI18n()
-const message = useMessage() // 消息弹窗
+const message = useMessage()
 const userStore = useUserStore()
+const formRef = ref<FormInstance>()
+const salvando = ref(false)
+const form = reactive({ nickname: '', email: '', mobile: '', sex: 0 })
 
-// 定义事件
-const emit = defineEmits<{
-  (e: 'success'): void
-}>()
-
-// 表单校验
-const rules = reactive<FormRules>({
-  nickname: [{ required: true, message: t('profile.rules.nickname'), trigger: 'blur' }],
-  email: [
-    { required: true, message: t('profile.rules.mail'), trigger: 'blur' },
-    {
-      type: 'email',
-      message: t('profile.rules.truemail'),
-      trigger: ['blur', 'change']
-    }
-  ],
-  mobile: [
-    { required: true, message: t('profile.rules.phone'), trigger: 'blur' },
-    {
-      pattern: /^\+?[0-9][0-9 ()-]{6,22}[0-9]$/,
-      message: t('profile.rules.truephone'),
-      trigger: 'blur'
-    }
-  ]
-})
-const schema = reactive<FormSchema[]>([
-  {
-    field: 'nickname',
-    label: t('profile.user.nickname'),
-    component: 'Input'
-  },
-  {
-    field: 'mobile',
-    label: t('profile.user.mobile'),
-    component: 'Input'
-  },
-  {
-    field: 'email',
-    label: t('profile.user.email'),
-    component: 'Input'
-  },
-  {
-    field: 'sex',
-    label: t('profile.user.sex'),
-    component: 'InputNumber',
-    value: 0
-  }
-])
-const formRef = ref<FormExpose>() // 表单 Ref
-
-// 监听 userStore 中头像的变化，同步更新表单数据
-watch(
-  () => userStore.getUser.avatar,
-  (newAvatar) => {
-    if (newAvatar && formRef.value) {
-      // 直接更新表单模型中的头像字段
-      const formModel = formRef.value.formModel
-      if (formModel) {
-        formModel.avatar = newAvatar
+const regras = computed<FormRules>(() =>
+  props.perfil.contaDaRede
+    ? {}
+    : {
+        nickname: [{ required: true, whitespace: true, message: t('profile.rules.nickname'), trigger: 'blur' }],
+        email: [{ type: 'email', message: t('profile.rules.truemail'), trigger: ['blur', 'change'] }],
+        mobile: [
+          { pattern: /^\+?[0-9][0-9 ()-]{6,22}[0-9]$/, message: 'Telefone inválido', trigger: 'blur' }
+        ]
       }
-    }
-  }
 )
 
-const submit = () => {
-  const elForm = unref(formRef)?.getElFormRef()
-  if (!elForm) return
-  elForm.validate(async (valid) => {
-    if (valid) {
-      const data = unref(formRef)?.formModel as UserProfileUpdateReqVO
-      await updateUserProfile(data)
-      message.success(t('common.updateSuccess'))
-      const profile = await init()
-      await userStore.setUserNicknameAction(profile.nickname)
-      // 发送成功事件
-      emit('success')
-    }
-  })
+const preencher = () => {
+  form.nickname = props.perfil.nickname || ''
+  form.email = props.perfil.email || ''
+  form.mobile = props.perfil.mobile || ''
+  form.sex = props.perfil.sex ?? 0
+  formRef.value?.clearValidate()
 }
+watch(() => props.perfil, preencher, { immediate: true })
 
-const init = async () => {
-  const res = await getUserProfile()
-  unref(formRef)?.setValues(res)
-  return res
+const mudou = computed(
+  () =>
+    form.nickname !== (props.perfil.nickname || '') ||
+    form.email !== (props.perfil.email || '') ||
+    form.mobile !== (props.perfil.mobile || '') ||
+    form.sex !== (props.perfil.sex ?? 0)
+)
+
+const salvar = async () => {
+  if (!(await formRef.value?.validate().catch(() => false))) return
+  salvando.value = true
+  try {
+    // conta da rede: só o sexo é do portal (o servidor ignora o resto de qualquer forma)
+    await updateUserProfile(
+      props.perfil.contaDaRede
+        ? { sex: form.sex }
+        : { nickname: form.nickname.trim(), email: form.email.trim(), mobile: form.mobile.trim(), sex: form.sex }
+    )
+    message.success('Dados salvos')
+    if (!props.perfil.contaDaRede) await userStore.setUserNicknameAction(form.nickname.trim())
+    emit('success')
+  } finally {
+    salvando.value = false
+  }
 }
-
-onMounted(async () => {
-  await init()
-})
 </script>
+<style lang="scss" scoped>
+.dados {
+  max-width: 620px;
+
+  &__acoes {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+}
+</style>

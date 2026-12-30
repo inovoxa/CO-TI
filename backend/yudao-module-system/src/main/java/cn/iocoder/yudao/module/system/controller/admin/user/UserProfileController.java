@@ -46,6 +46,13 @@ public class UserProfileController {
     private PermissionService permissionService;
     @Resource
     private RoleService roleService;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private cn.iocoder.yudao.module.system.service.auth.AutenticadorExterno autenticadorExterno;
+
+    /** CTI: conta da rede tem nome, e-mail, telefone e senha no AD */
+    private boolean contaDaRede(Long userId) {
+        return autenticadorExterno != null && autenticadorExterno.gerencia(userId);
+    }
 
     @GetMapping("/get")
     @Operation(summary = "获得登录用户信息")
@@ -59,12 +66,21 @@ public class UserProfileController {
         DeptDO dept = user.getDeptId() != null ? deptService.getDept(user.getDeptId()) : null;
         // 获得岗位信息
         List<PostDO> posts = CollUtil.isNotEmpty(user.getPostIds()) ? postService.getPostList(user.getPostIds()) : null;
-        return success(UserConvert.INSTANCE.convert(user, userRoles, dept, posts));
+        UserProfileRespVO vo = UserConvert.INSTANCE.convert(user, userRoles, dept, posts);
+        vo.setContaDaRede(contaDaRede(user.getId()));
+        vo.setRemark(user.getRemark());
+        return success(vo);
     }
 
     @PutMapping("/update")
     @Operation(summary = "修改用户个人信息")
     public CommonResult<Boolean> updateUserProfile(@Valid @RequestBody UserProfileUpdateReqVO reqVO) {
+        if (contaDaRede(getLoginUserId())) {
+            // o próximo login regravaria estes campos com os do AD: só a foto e o sexo são do portal
+            reqVO.setNickname(null);
+            reqVO.setEmail(null);
+            reqVO.setMobile(null);
+        }
         userService.updateUserProfile(getLoginUserId(), reqVO);
         return success(true);
     }
@@ -72,6 +88,10 @@ public class UserProfileController {
     @PutMapping("/update-password")
     @Operation(summary = "修改用户个人密码")
     public CommonResult<Boolean> updateUserProfilePassword(@Valid @RequestBody UserProfileUpdatePasswordReqVO reqVO) {
+        if (contaDaRede(getLoginUserId())) {
+            throw cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception(
+                    cn.iocoder.yudao.module.system.enums.ErrorCodeConstants.USER_SENHA_DA_REDE);
+        }
         userService.updateUserPassword(getLoginUserId(), reqVO);
         return success(true);
     }

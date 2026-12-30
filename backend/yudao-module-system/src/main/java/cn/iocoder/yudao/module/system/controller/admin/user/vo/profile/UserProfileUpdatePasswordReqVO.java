@@ -12,12 +12,13 @@ public class UserProfileUpdatePasswordReqVO {
 
     @Schema(description = "旧密码", requiredMode = Schema.RequiredMode.REQUIRED, example = "123456")
     @NotEmpty(message = "Informe a senha atual")
-    @Length(min = 4, max = 16, message = "A senha deve ter de 4 a 16 caracteres")
+    @Length(max = 128, message = "Senha atual muito longa")
     private String oldPassword;
 
     @Schema(description = "新密码", requiredMode = Schema.RequiredMode.REQUIRED, example = "654321")
     @NotEmpty(message = "Informe a nova senha")
-    @Length(min = 4, max = 16, message = "A senha deve ter de 4 a 16 caracteres")
+    // CTI: conta local é a de contingência (administrador): senha curta não serve
+    @Length(min = 8, max = 64, message = "A nova senha deve ter de 8 a 64 caracteres")
     private String newPassword;
 
 }

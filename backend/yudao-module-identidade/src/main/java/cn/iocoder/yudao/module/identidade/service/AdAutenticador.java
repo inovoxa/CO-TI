@@ -37,6 +37,12 @@ public class AdAutenticador implements AutenticadorExterno {
 
     @Override
     @DataPermission(enable = false)
+    public boolean gerencia(Long userId) {
+        return userId != null && configuracao.atual().isHabilitado() && vinculoAdMapper.selectByUserId(userId) != null;
+    }
+
+    @Override
+    @DataPermission(enable = false)
     public Resultado autenticar(String username, String password) {
         if (!configuracao.atual().isHabilitado()) {
             return Resultado.naoAplicavel();

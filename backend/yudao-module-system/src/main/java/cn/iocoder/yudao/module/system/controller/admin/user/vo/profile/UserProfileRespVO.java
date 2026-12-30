@@ -43,6 +43,12 @@ public class UserProfileRespVO {
     @Schema(description = "创建时间", requiredMode = Schema.RequiredMode.REQUIRED, example = "时间戳格式")
     private LocalDateTime createTime;
 
+    @Schema(description = "CTI: conta da rede (AD): nome, e-mail, telefone e senha vêm de lá")
+    private Boolean contaDaRede;
+
+    @Schema(description = "CTI: cargo (no AD, o campo title)")
+    private String remark;
+
     /**
      * 所属角色
      */

@@ -1,52 +1,69 @@
 <template>
-  <div>
-    <div class="text-center">
-      <UserAvatar :img="userInfo?.avatar" />
+  <div class="perfil">
+    <div class="perfil__topo">
+      <UserAvatar :img="perfil.avatar" />
+      <div class="perfil__nome">{{ perfil.nickname }}</div>
+      <div class="perfil__login">
+        {{ perfil.username }}<span v-if="perfil.remark"> · {{ perfil.remark }}</span>
+      </div>
+      <div class="perfil__selos">
+        <el-tooltip
+          :content="
+            perfil.contaDaRede
+              ? 'Você entra com o usuário e a senha da rede (AD). Nome, e-mail e telefone vêm de lá.'
+              : 'Conta criada no próprio CTI, com senha própria.'
+          "
+        >
+          <el-tag :type="perfil.contaDaRede ? 'primary' : 'info'" effect="plain" round>
+            <Icon :icon="perfil.contaDaRede ? 'ep:connection' : 'ep:key'" class="mr-4px" />
+            {{ perfil.contaDaRede ? 'Conta da rede' : 'Conta local' }}
+          </el-tag>
+        </el-tooltip>
+        <el-tag v-if="mfa" :type="mfa.ativo ? 'success' : mfa.obrigatorio ? 'danger' : 'warning'" effect="plain" round>
+          <Icon :icon="mfa.ativo ? 'ep:lock' : 'ep:unlock'" class="mr-4px" />
+          {{ mfa.ativo ? 'Duas etapas ativa' : 'Sem duas etapas' }}
+        </el-tag>
+      </div>
     </div>
-    <ul class="list-group list-group-striped">
-      <li class="list-group-item">
-        <Icon class="mr-5px" icon="ep:user" />
-        {{ t('profile.user.username') }}
-        <div class="pull-right">{{ userInfo?.username }}</div>
-      </li>
-      <li class="list-group-item">
-        <Icon class="mr-5px" icon="ep:phone" />
-        {{ t('profile.user.mobile') }}
-        <div class="pull-right">{{ userInfo?.mobile }}</div>
-      </li>
-      <li class="list-group-item">
-        <Icon class="mr-5px" icon="fontisto:email" />
-        {{ t('profile.user.email') }}
-        <div class="pull-right">{{ userInfo?.email }}</div>
-      </li>
-      <li class="list-group-item">
-        <Icon class="mr-5px" icon="carbon:tree-view-alt" />
-        {{ t('profile.user.dept') }}
-        <div v-if="userInfo?.dept" class="pull-right">{{ userInfo?.dept.name }}</div>
-      </li>
-      <li class="list-group-item">
-        <Icon class="mr-5px" icon="ep:suitcase" />
-        {{ t('profile.user.posts') }}
-        <div v-if="userInfo?.posts" class="pull-right">
-          {{ userInfo?.posts.map((post) => post.name).join(',') }}
-        </div>
-      </li>
-      <li class="list-group-item">
-        <Icon class="mr-5px" icon="icon-park-outline:peoples" />
-        {{ t('profile.user.roles') }}
-        <div v-if="userInfo?.roles" class="pull-right">
-          {{ userInfo?.roles.map((role) => role.name).join(',') }}
-        </div>
-      </li>
-      <li class="list-group-item">
-        <Icon class="mr-5px" icon="ep:calendar" />
-        {{ t('profile.user.createTime') }}
-        <div class="pull-right">{{ formatDate(userInfo.createTime) }}</div>
-      </li>
-      <li class="list-group-item">
-        <Icon class="mr-5px" icon="ep:present" />
-        Data de nascimento
-        <div v-if="!editandoNascimento" class="pull-right">
+
+    <dl class="perfil__lista">
+      <div class="perfil__item">
+        <dt><Icon icon="ep:message" /> E-mail</dt>
+        <dd>{{ perfil.email || '—' }}</dd>
+      </div>
+      <div class="perfil__item">
+        <dt><Icon icon="ep:phone" /> Telefone</dt>
+        <dd>{{ perfil.mobile || '—' }}</dd>
+      </div>
+      <div class="perfil__item">
+        <dt><Icon icon="carbon:tree-view-alt" /> Setor</dt>
+        <dd>{{ perfil.dept?.name || '—' }}</dd>
+      </div>
+      <div v-if="perfil.posts?.length" class="perfil__item">
+        <dt><Icon icon="ep:suitcase" /> Cargos</dt>
+        <dd>{{ perfil.posts.map((p) => p.name).join(', ') }}</dd>
+      </div>
+      <div class="perfil__item perfil__item--bloco">
+        <dt><Icon icon="icon-park-outline:peoples" /> Perfis de acesso</dt>
+        <dd class="perfil__perfis">
+          <el-tag v-for="r in perfil.roles" :key="r.id" size="small" type="info">{{ r.name }}</el-tag>
+          <span v-if="!perfil.roles?.length">—</span>
+        </dd>
+      </div>
+      <div class="perfil__item">
+        <dt><Icon icon="ep:clock" /> Último acesso</dt>
+        <dd>
+          {{ perfil.loginDate ? formatDate(perfil.loginDate, 'DD/MM/YYYY HH:mm') : '—' }}
+          <div v-if="perfil.loginIp" class="ajuda">de {{ perfil.loginIp }}</div>
+        </dd>
+      </div>
+      <div class="perfil__item">
+        <dt><Icon icon="ep:calendar" /> No CTI desde</dt>
+        <dd>{{ formatDate(perfil.createTime, 'DD/MM/YYYY') }}</dd>
+      </div>
+      <div class="perfil__item perfil__item--bloco">
+        <dt><Icon icon="ep:present" /> Data de nascimento</dt>
+        <dd v-if="!editandoNascimento">
           <template v-if="nascimento.data">
             {{ dataBr(nascimento.data) }}
             <el-tag :type="nascimento.publico ? 'success' : 'info'" class="ml-4px" size="small">
@@ -54,11 +71,11 @@
             </el-tag>
           </template>
           <span v-else class="ajuda">Não informada</span>
-          <el-link class="ml-6px" type="primary" @click="editarNascimento">
-            <Icon icon="ep:edit" />
-          </el-link>
-        </div>
-        <div v-else class="nascimento-edicao">
+          <el-button class="ml-6px" link type="primary" @click="editarNascimento">
+            <Icon icon="ep:edit" class="mr-2px" /> {{ nascimento.data ? 'Alterar' : 'Informar' }}
+          </el-button>
+        </dd>
+        <dd v-else class="nascimento-edicao">
           <el-date-picker
             v-model="formNascimento.data"
             :disabled-date="(d: Date) => d.getTime() > Date.now()"
@@ -73,32 +90,36 @@
             <el-radio :value="false">Privada</el-radio>
           </el-radio-group>
           <p class="ajuda">
-            Pública: seu nome aparece nos aniversariantes do Calendário, só com dia e mês (o ano não aparece para ninguém).
-            Privada: só você vê.
+            Pública: seu nome aparece nos aniversariantes do Calendário, só com dia e mês (o ano não
+            aparece para ninguém). Privada: só você vê.
           </p>
           <div class="text-right">
             <el-button size="small" @click="editandoNascimento = false">Cancelar</el-button>
-            <el-button :loading="salvandoNascimento" size="small" type="primary" @click="salvarNascimento">Salvar</el-button>
+            <el-button
+              :loading="salvandoNascimento"
+              size="small"
+              type="primary"
+              @click="salvarNascimento"
+              >Salvar</el-button
+            >
           </div>
-        </div>
-      </li>
-    </ul>
+        </dd>
+      </div>
+    </dl>
   </div>
 </template>
 <script lang="ts" setup>
 import { formatDate } from '@/utils/formatTime'
 import UserAvatar from './UserAvatar.vue'
-import { useUserStore } from '@/store/modules/user'
-
-import { getUserProfile, ProfileVO } from '@/api/system/user/profile'
+import type { ProfileVO } from '@/api/system/user/profile'
+import type { MfaStatus } from '@/api/identidade'
 import * as CalendarioApi from '@/api/calendario'
 
 defineOptions({ name: 'ProfileUser' })
 
-const { t } = useI18n()
+defineProps<{ perfil: ProfileVO; mfa?: MfaStatus }>()
+
 const message = useMessage()
-const userStore = useUserStore()
-const userInfo = ref({} as ProfileVO)
 
 const nascimento = ref<CalendarioApi.Nascimento>({ data: null, publico: false })
 const formNascimento = reactive<CalendarioApi.Nascimento>({ data: null, publico: false })
@@ -116,7 +137,10 @@ const editarNascimento = () => {
 const salvarNascimento = async () => {
   salvandoNascimento.value = true
   try {
-    await CalendarioApi.salvarMeuNascimento({ data: formNascimento.data || null, publico: formNascimento.publico })
+    await CalendarioApi.salvarMeuNascimento({
+      data: formNascimento.data || null,
+      publico: formNascimento.publico
+    })
     nascimento.value = { data: formNascimento.data || null, publico: formNascimento.publico }
     editandoNascimento.value = false
     message.success('Data de nascimento salva')
@@ -125,66 +149,95 @@ const salvarNascimento = async () => {
   }
 }
 
-const getUserInfo = async () => {
-  const [users, nasc] = await Promise.all([getUserProfile(), CalendarioApi.getMeuNascimento().catch(() => null)])
-  userInfo.value = users
-  if (nasc) nascimento.value = nasc
-}
-
-// 监听 userStore 中头像的变化，同步更新本地 userInfo
-watch(
-  () => userStore.getUser.avatar,
-  (newAvatar) => {
-    if (newAvatar && userInfo.value) {
-      userInfo.value.avatar = newAvatar
-    }
-  }
-)
-
-// 暴露刷新方法
-defineExpose({
-  refresh: getUserInfo
-})
-
 onMounted(async () => {
-  await getUserInfo()
+  const nasc = await CalendarioApi.getMeuNascimento().catch(() => null)
+  if (nasc) nascimento.value = nasc
 })
 </script>
 
-<style scoped>
-.text-center {
-  position: relative;
-  height: 120px;
-  text-align: center;
-}
+<style lang="scss" scoped>
+.perfil {
+  &__topo {
+    display: flex;
+    padding-bottom: 18px;
+    text-align: center;
+    border-bottom: 1px solid var(--el-border-color-lighter);
+    flex-direction: column;
+    align-items: center;
+  }
 
-.list-group-striped > .list-group-item {
-  padding-right: 0;
-  padding-left: 0;
-  border-right: 0;
-  border-left: 0;
-  border-radius: 0;
-}
+  &__nome {
+    margin-top: 12px;
+    font-size: 18px;
+    font-weight: 600;
+    line-height: 1.3;
+    color: var(--el-text-color-primary);
+  }
 
-.list-group {
-  padding-left: 0;
-  list-style: none;
-}
+  &__login {
+    margin-top: 2px;
+    font-size: 13px;
+    color: var(--el-text-color-secondary);
+  }
 
-.list-group-item {
-  padding: 11px 0;
-  margin-bottom: -1px;
-  font-size: 13px;
-  border-top: 1px solid #e7eaec;
-  border-bottom: 1px solid #e7eaec;
-}
+  &__selos {
+    display: flex;
+    margin-top: 12px;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px;
+  }
 
-.pull-right {
-  float: right !important;
+  &__lista {
+    margin: 0;
+  }
+
+  &__item {
+    display: flex;
+    padding: 11px 0;
+    font-size: 13px;
+    border-bottom: 1px solid var(--el-border-color-lighter);
+    justify-content: space-between;
+    gap: 12px;
+
+    &:last-child {
+      border-bottom: 0;
+    }
+
+    dt {
+      display: flex;
+      color: var(--el-text-color-secondary);
+      white-space: nowrap;
+      align-items: center;
+      gap: 6px;
+    }
+
+    dd {
+      margin: 0;
+      color: var(--el-text-color-primary);
+      text-align: right;
+      overflow-wrap: anywhere;
+    }
+
+    &--bloco {
+      flex-direction: column;
+      gap: 6px;
+
+      dd {
+        text-align: left;
+      }
+    }
+  }
+
+  &__perfis {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
 }
 
 .nascimento-edicao {
-  margin-top: 8px;
+  margin-top: 2px;
 }
 
 .ajuda {

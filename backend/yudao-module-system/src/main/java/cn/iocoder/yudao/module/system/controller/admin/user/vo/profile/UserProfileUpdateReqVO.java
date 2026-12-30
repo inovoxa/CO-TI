@@ -2,7 +2,6 @@ package cn.iocoder.yudao.module.system.controller.admin.user.vo.profile;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
-import org.hibernate.validator.constraints.Length;
 
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.Pattern;
@@ -14,16 +13,16 @@ import jakarta.validation.constraints.Size;
 public class UserProfileUpdateReqVO {
 
     @Schema(description = "用户昵称", example = "芋艿")
-    @Size(max = 30, message = "O nome pode ter no máximo 30 caracteres")
+    @Size(max = 100, message = "O nome pode ter no máximo 100 caracteres")
     private String nickname;
 
     @Schema(description = "用户邮箱", example = "yudao@iocoder.cn")
     @Email(message = "E-mail inválido")
-    @Size(max = 50, message = "O e-mail pode ter no máximo 50 caracteres")
+    @Size(max = 128, message = "O e-mail pode ter no máximo 128 caracteres")
     private String email;
 
     @Schema(description = "手机号码", example = "15601691300")
-    @Length(min = 11, max = 11, message = "Celular inválido")
+    @Pattern(regexp = "^$|^\\+?[0-9][0-9 ()-]{6,22}[0-9]$", message = "Telefone inválido")
     private String mobile;
 
     @Schema(description = "用户性别，参见 SexEnum 枚举类", example = "1")
