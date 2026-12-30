@@ -19,9 +19,6 @@
           </el-tooltip>
         </div>
         <div class="bv__acoes">
-          <el-button v-if="tem('AssistenteInterno')" @click="ir('AssistenteInterno')">
-            <Icon icon="ep:magic-stick" class="mr-6px" /> Perguntar ao assistente
-          </el-button>
           <el-button v-if="tem('ItsmCatalogo')" type="primary" @click="ir('ItsmCatalogo')">
             <Icon icon="ep:plus" class="mr-6px" /> Abrir chamado
           </el-button>

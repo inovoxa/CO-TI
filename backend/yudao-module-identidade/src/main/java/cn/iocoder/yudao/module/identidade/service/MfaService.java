@@ -15,6 +15,7 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import jakarta.annotation.Resource;
 import lombok.Value;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -57,6 +58,8 @@ public class MfaService implements SegundoFator {
     private PermissionService permissionService;
     @Resource
     private RoleService roleService;
+    @Resource
+    private JdbcTemplate jdbcTemplate;
 
     @org.springframework.beans.factory.annotation.Value("${coti.seguranca.mfa.emissor:CTI}")
     private String emissor;
@@ -66,12 +69,18 @@ public class MfaService implements SegundoFator {
             + "super_admin,aprovador,aprovador_ad,cofre,noc,soc,gestao_ti,coordenador_chamados}")
     private Set<String> papeisObrigatorios;
 
+    /** Dias que a pessoa pode adiar o cadastro, contados do primeiro aviso; depois o aviso trava a tela */
+    @org.springframework.beans.factory.annotation.Value("${coti.seguranca.mfa.prazo-dias:7}")
+    private int prazoDias;
+
     @Value
     public static class Status {
         boolean ativo;
         int codigosRecuperacaoRestantes;
         /** Sem verificação ativa e com papel que exige: a tela avisa ao entrar */
         boolean obrigatorio;
+        /** Dias que ainda pode adiar; 0 = o aviso não fecha mais. Nulo quando não é obrigatório */
+        Integer diasParaAdiar;
     }
 
     @Value
@@ -109,7 +118,16 @@ public class MfaService implements SegundoFator {
     public Status status(Long userId) {
         MfaTotpDO m = mfaTotpMapper.selectByUserId(userId);
         boolean ativo = m != null && Boolean.TRUE.equals(m.getAtivo());
-        return new Status(ativo, ativo ? lerHashes(m).size() : 0, !ativo && cifrador.configurado() && temPapelObrigatorio(userId));
+        boolean obrigatorio = !ativo && cifrador.configurado() && temPapelObrigatorio(userId);
+        return new Status(ativo, ativo ? lerHashes(m).size() : 0, obrigatorio, obrigatorio ? diasParaAdiar(userId) : null);
+    }
+
+    /** O prazo conta da primeira vez que o aviso apareceu (gravada agora, se é a primeira) */
+    int diasParaAdiar(Long userId) {
+        jdbcTemplate.update("INSERT INTO identidade.mfa_aviso (user_id) VALUES (?) ON CONFLICT (user_id) DO NOTHING", userId);
+        Integer passados = jdbcTemplate.queryForObject(
+                "SELECT (current_date - primeiro_aviso::date) FROM identidade.mfa_aviso WHERE user_id = ?", Integer.class, userId);
+        return Math.max(0, prazoDias - (passados == null ? 0 : passados));
     }
 
     boolean temPapelObrigatorio(Long userId) {

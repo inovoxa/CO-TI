@@ -8,6 +8,8 @@ export interface MfaStatus {
   codigosRecuperacaoRestantes: number
   /** Tem papel que exige e ainda não ativou: a tela avisa ao entrar */
   obrigatorio: boolean
+  /** Dias que ainda pode adiar; 0 = o aviso não fecha mais */
+  diasParaAdiar?: number
 }
 
 export interface MfaCadastro {

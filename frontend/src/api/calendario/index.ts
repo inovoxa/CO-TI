@@ -111,6 +111,17 @@ export interface RecadoVO {
   /** vazio: recado geral */
   unidades: RecadoUnidade[]
   ciente: boolean
+  /** recado geral que aparece também na tela de login */
+  naTelaDeLogin: boolean
+}
+
+/** O que a tela de login mostra (página pública) */
+export interface RecadoPublico {
+  titulo: string
+  texto: string
+  inicio: string
+  fim: string
+  cor: string | null
 }
 
 export interface Recado {
@@ -120,6 +131,7 @@ export interface Recado {
   fim: string
   cor?: string | null
   unidades: number[]
+  naTelaDeLogin?: boolean
 }
 
 export const getRecados = (de: string, ate: string): Promise<RecadoVO[]> =>
@@ -127,6 +139,9 @@ export const getRecados = (de: string, ate: string): Promise<RecadoVO[]> =>
 /** Recados de hoje que ainda não recebi "Ciente" (aviso ao entrar) */
 export const getRecadosPendentes = (): Promise<RecadoVO[]> =>
   request.get({ url: '/calendario/recados/pendentes' })
+/** Público: recados gerais de hoje marcados para a tela de login */
+export const getRecadosTelaDeLogin = (): Promise<RecadoPublico[]> =>
+  request.get({ url: '/calendario/recados/tela-de-login' })
 export const recadosCiente = (ids: number[]) =>
   request.post({ url: '/calendario/recados/ciente', data: { ids } })
 export const criarRecado = (data: Recado): Promise<number> =>

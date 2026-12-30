@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.identidade.service;
 
 import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
+import cn.iocoder.yudao.module.identidade.ad.AdContaRecusadaException;
 import cn.iocoder.yudao.module.identidade.ad.AdDiretorio;
 import cn.iocoder.yudao.module.identidade.ad.AdIndisponivelException;
 import cn.iocoder.yudao.module.identidade.ad.AdUsuario;
@@ -260,8 +261,20 @@ public class AdConfiguracaoService {
                         + (u.isAtivo() ? "ativo" : "DESATIVADO no AD") + ", " + u.getGrupos().size() + " grupo(s)"
                         + (u.getCaminhoOus().isEmpty() ? "" : ", OU " + String.join(" / ", u.getCaminhoOus())));
                 if (senhaUsuario != null && !senhaUsuario.isEmpty()) {
-                    if (teste.autenticar(sam, senhaUsuario).isEmpty()) {
-                        return new Teste(false, etapas, "O AD recusou a senha de " + sam + " (senha errada, conta bloqueada ou expirada)");
+                    try {
+                        if (teste.autenticar(sam, senhaUsuario).isEmpty()) {
+                            return new Teste(false, etapas, "O AD recusou a senha de " + sam + " (senha errada)");
+                        }
+                    } catch (AdContaRecusadaException e) {
+                        return new Teste(false, etapas, "O AD recusou " + sam + ": " + switch (e.getMotivo()) {
+                            case BLOQUEADA -> "conta bloqueada por tentativas erradas";
+                            case SENHA_VENCIDA -> "a senha venceu";
+                            case TROCAR_SENHA -> "precisa trocar a senha no próximo logon";
+                            case DESATIVADA -> "conta desativada";
+                            case CONTA_VENCIDA -> "a conta venceu";
+                            case FORA_DO_HORARIO -> "fora do horário ou do computador permitido";
+                            default -> "senha errada";
+                        });
                     }
                     etapas.add("A senha de " + sam + " foi aceita");
                 }

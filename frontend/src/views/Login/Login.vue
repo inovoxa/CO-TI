@@ -54,7 +54,6 @@
             <span class="text-20px font-bold">{{ underlineToHump(appStore.getTitle) }}</span>
           </div>
           <div class="flex items-center justify-end space-x-10px h-48px">
-            <ThemeSwitch />
           </div>
         </div>
         <!-- 右边的登录界面 -->
@@ -64,16 +63,8 @@
           >
             <!-- 账号登录 -->
             <LoginForm class="m-auto h-auto p-20px lt-xl:(rounded-3xl light:bg-white)" />
-            <!-- 手机登录 -->
-            <MobileForm class="m-auto h-auto p-20px lt-xl:(rounded-3xl light:bg-white)" />
-            <!-- 二维码登录 -->
-            <QrCodeForm class="m-auto h-auto p-20px lt-xl:(rounded-3xl light:bg-white)" />
-            <!-- 注册 -->
-            <RegisterForm class="m-auto h-auto p-20px lt-xl:(rounded-3xl light:bg-white)" />
             <!-- 三方登录 -->
             <SSOLoginVue class="m-auto h-auto p-20px lt-xl:(rounded-3xl light:bg-white)" />
-            <!-- 忘记密码 -->
-            <ForgetPasswordForm class="m-auto h-auto p-20px lt-xl:(rounded-3xl light:bg-white)" />
           </div>
         </Transition>
         <div class="absolute bottom-14px left-0 right-0 text-center">
@@ -90,16 +81,8 @@ import { useDesign } from '@/hooks/web/useDesign'
 import { useAppStore } from '@/store/modules/app'
 import { useMarcaStore } from '@/store/modules/marca'
 import InovoxaAssinatura from '@/components/Inovoxa/index.vue'
-import { ThemeSwitch } from '@/layout/components/ThemeSwitch'
 
-import {
-  LoginForm,
-  MobileForm,
-  QrCodeForm,
-  RegisterForm,
-  SSOLoginVue,
-  ForgetPasswordForm
-} from './components'
+import { LoginForm, SSOLoginVue } from './components'
 
 defineOptions({ name: 'Login' })
 
@@ -261,7 +244,33 @@ $prefix-cls: #{$namespace}-login;
 </style>
 
 <style lang="scss">
+/* o formulário num cartão: separa do fundo e dá foco ao que a pessoa precisa preencher */
+.login-form {
+  width: 100%;
+  max-width: 440px;
+  padding: 32px 28px 12px !important;
+  background: #fff;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 16px;
+  box-shadow: 0 12px 32px rgb(15 23 42 / 8%);
+}
+
 .dark .login-form {
+  background: rgb(255 255 255 / 4%);
+  border-color: rgb(255 255 255 / 10%);
+  box-shadow: 0 16px 40px rgb(0 0 0 / 25%);
+
+  /* campos no tom do painel, em vez de preto sobre o azul */
+  .el-input {
+    --el-input-bg-color: rgb(255 255 255 / 6%);
+    --el-input-border-color: rgb(255 255 255 / 14%);
+    --el-input-hover-border-color: rgb(255 255 255 / 28%);
+  }
+
+  .el-input__wrapper {
+    background-color: var(--el-input-bg-color);
+  }
+
   .el-divider__text {
     background-color: var(--login-bg-color);
   }

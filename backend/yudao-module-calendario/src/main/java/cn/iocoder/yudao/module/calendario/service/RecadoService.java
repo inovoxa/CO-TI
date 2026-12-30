@@ -25,6 +25,8 @@ import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionU
  *   <li>Sem unidade é recado geral: todo mundo vê. Com unidades, vê quem está numa delas ou numa que fica abaixo.</li>
  *   <li>Quem dá "Ciente" não vê mais o aviso daquele recado ao entrar; ele continua no calendário.</li>
  *   <li>Quem publica (permissão {@code calendario:recado}) vê e altera todos, inclusive os de outras unidades.</li>
+ *   <li>Recado geral marcado "na tela de login" aparece também antes de entrar, para qualquer um que abra a página:
+ *       só título, texto e período (ex.: manutenção, AD fora do ar).</li>
  * </ul>
  */
 @Service
@@ -40,7 +42,11 @@ public class RecadoService {
 
     /** Datas como texto "aaaa-mm-dd" (o Jackson do projeto mandaria LocalDate como lista). */
     public record Recado(Long id, String titulo, String texto, String inicio, String fim, String cor, Long autorId,
-                         String autor, List<Unidade> unidades, boolean ciente) {
+                         String autor, List<Unidade> unidades, boolean ciente, boolean naTelaDeLogin) {
+    }
+
+    /** O que a tela de login mostra: nada de autor nem unidade, a página é pública */
+    public record RecadoPublico(String titulo, String texto, String inicio, String fim, String cor) {
     }
 
     public record Unidade(Long id, String nome) {
@@ -63,6 +69,8 @@ public class RecadoService {
         /** Vazio: recado geral */
         @Size(max = 200, message = "Escolha até 200 unidades")
         private List<Long> unidades = new ArrayList<>();
+        /** Só recado geral: aparece também na tela de login */
+        private Boolean naTelaDeLogin;
     }
 
     // ------------------------------------------------------------------ consulta
@@ -83,11 +91,23 @@ public class RecadoService {
                 + "WHERE c.recado_id = r.id AND c.usuario_id = ?)", List.of(hoje, hoje, userId));
     }
 
+    /** Recados gerais de hoje marcados para a tela de login (público). */
+    public List<RecadoPublico> naTelaDeLogin(LocalDate hoje) {
+        return jdbcTemplate.query("""
+                SELECT r.titulo, r.texto, r.inicio, r.fim, r.cor FROM calendario.recado r
+                WHERE r.na_tela_de_login AND r.inicio <= ? AND r.fim >= ?
+                  AND NOT EXISTS (SELECT 1 FROM calendario.recado_unidade x WHERE x.recado_id = r.id)
+                ORDER BY r.inicio, r.id LIMIT 5
+                """, (rs, i) -> new RecadoPublico(rs.getString("titulo"), rs.getString("texto"),
+                rs.getObject("inicio", LocalDate.class).toString(), rs.getObject("fim", LocalDate.class).toString(),
+                rs.getString("cor")), hoje, hoje);
+    }
+
     private List<Recado> buscar(Long userId, boolean todos, String filtro, List<Object> args) {
         List<Object> a = new ArrayList<>();
         a.add(userId);
         StringBuilder sql = new StringBuilder("""
-                SELECT r.id, r.titulo, r.texto, r.inicio, r.fim, r.cor, r.autor_id, u.nickname AS autor,
+                SELECT r.id, r.titulo, r.texto, r.inicio, r.fim, r.cor, r.autor_id, u.nickname AS autor, r.na_tela_de_login,
                        EXISTS (SELECT 1 FROM calendario.recado_ciente c WHERE c.recado_id = r.id AND c.usuario_id = ?) AS ciente
                 FROM calendario.recado r
                 LEFT JOIN system_users u ON u.id = r.autor_id
@@ -111,11 +131,12 @@ public class RecadoService {
         }
         sql.append(" ORDER BY r.inicio, r.id LIMIT ").append(LIMITE);
         record Linha(Long id, String titulo, String texto, LocalDate inicio, LocalDate fim, String cor, Long autorId,
-                     String autor, boolean ciente) {
+                     String autor, boolean ciente, boolean naTelaDeLogin) {
         }
         List<Linha> linhas = jdbcTemplate.query(sql.toString(), (rs, i) -> new Linha(rs.getLong("id"), rs.getString("titulo"),
                 rs.getString("texto"), rs.getObject("inicio", LocalDate.class), rs.getObject("fim", LocalDate.class),
-                rs.getString("cor"), rs.getLong("autor_id"), rs.getString("autor"), rs.getBoolean("ciente")), a.toArray());
+                rs.getString("cor"), rs.getLong("autor_id"), rs.getString("autor"), rs.getBoolean("ciente"),
+                rs.getBoolean("na_tela_de_login")), a.toArray());
         Map<Long, List<Unidade>> unidades = new HashMap<>();
         if (!linhas.isEmpty()) {
             jdbcTemplate.query("""
@@ -127,7 +148,7 @@ public class RecadoService {
                     arrayPg(linhas.stream().map(Linha::id).toList()));
         }
         return linhas.stream().map(l -> new Recado(l.id(), l.titulo(), l.texto(), l.inicio().toString(), l.fim().toString(),
-                l.cor(), l.autorId(), l.autor(), unidades.getOrDefault(l.id(), List.of()), l.ciente())).toList();
+                l.cor(), l.autorId(), l.autor(), unidades.getOrDefault(l.id(), List.of()), l.ciente(), l.naTelaDeLogin())).toList();
     }
 
     // ------------------------------------------------------------------ "ciente"
@@ -166,6 +187,10 @@ public class RecadoService {
         if (req.getUnidades() == null) {
             req.setUnidades(new ArrayList<>());
         }
+        req.setNaTelaDeLogin(Boolean.TRUE.equals(req.getNaTelaDeLogin()));
+        if (req.getNaTelaDeLogin() && !req.getUnidades().isEmpty()) {
+            throw exception(INVALIDO, "Só recado geral (sem unidade) aparece na tela de login");
+        }
         return req;
     }
 
@@ -188,8 +213,8 @@ public class RecadoService {
         normalizar(req);
         Set<Long> unidades = unidadesValidas(req.getUnidades());
         Long id = jdbcTemplate.queryForObject("SELECT nextval('calendario.recado_seq')", Long.class);
-        jdbcTemplate.update("INSERT INTO calendario.recado (id, autor_id, titulo, texto, inicio, fim, cor) VALUES (?, ?, ?, ?, ?, ?, ?)",
-                id, userId, req.getTitulo(), req.getTexto(), req.getInicio(), req.getFim(), req.getCor());
+        jdbcTemplate.update("INSERT INTO calendario.recado (id, autor_id, titulo, texto, inicio, fim, cor, na_tela_de_login) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                id, userId, req.getTitulo(), req.getTexto(), req.getInicio(), req.getFim(), req.getCor(), req.getNaTelaDeLogin());
         unidades.forEach(d -> jdbcTemplate.update("INSERT INTO calendario.recado_unidade (recado_id, dept_id) VALUES (?, ?)", id, d));
         return id;
     }
@@ -204,8 +229,8 @@ public class RecadoService {
         if (antes.isEmpty()) {
             throw exception(NAO_ENCONTRADO);
         }
-        jdbcTemplate.update("UPDATE calendario.recado SET titulo = ?, texto = ?, inicio = ?, fim = ?, cor = ?, update_time = now() WHERE id = ?",
-                req.getTitulo(), req.getTexto(), req.getInicio(), req.getFim(), req.getCor(), id);
+        jdbcTemplate.update("UPDATE calendario.recado SET titulo = ?, texto = ?, inicio = ?, fim = ?, cor = ?, na_tela_de_login = ?, update_time = now() WHERE id = ?",
+                req.getTitulo(), req.getTexto(), req.getInicio(), req.getFim(), req.getCor(), req.getNaTelaDeLogin(), id);
         jdbcTemplate.update("DELETE FROM calendario.recado_unidade WHERE recado_id = ?", id);
         unidades.forEach(d -> jdbcTemplate.update("INSERT INTO calendario.recado_unidade (recado_id, dept_id) VALUES (?, ?)", id, d));
         Map<String, Object> a = antes.get(0);

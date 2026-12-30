@@ -1,17 +1,8 @@
 import LoginForm from './LoginForm.vue'
-import MobileForm from './MobileForm.vue'
 import LoginFormTitle from './LoginFormTitle.vue'
-import RegisterForm from './RegisterForm.vue'
-import QrCodeForm from './QrCodeForm.vue'
 import SSOLoginVue from './SSOLogin.vue'
-import ForgetPasswordForm from './ForgetPasswordForm.vue'
+import RecadosNoLogin from './RecadosNoLogin.vue'
 
-export {
-  LoginForm,
-  MobileForm,
-  LoginFormTitle,
-  RegisterForm,
-  QrCodeForm,
-  SSOLoginVue,
-  ForgetPasswordForm
-}
+// CTI: login por celular, QR code, cadastro e "esqueci a senha" por SMS do RuoYi foram removidos
+// (coti.seguranca.login-alternativo desligado); a senha é a do AD e o "Esqueci minha senha" é o AssistenteSenha.
+export { LoginForm, LoginFormTitle, SSOLoginVue, RecadosNoLogin }

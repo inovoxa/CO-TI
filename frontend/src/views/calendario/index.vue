@@ -337,6 +337,15 @@
             Vazio é recado geral. Com unidades, vê quem está nelas ou nas que ficam abaixo delas.
           </div>
         </el-form-item>
+        <el-form-item>
+          <el-checkbox v-model="recado.naTelaDeLogin" :disabled="recado.unidades.length > 0">
+            Mostrar também na tela de login
+          </el-checkbox>
+          <div class="ajuda">
+            Aparece antes de entrar, para qualquer pessoa que abrir a página (ex.: manutenção, AD fora do ar). Só
+            para recado geral.
+          </div>
+        </el-form-item>
         <el-form-item label="Cor">
           <el-color-picker v-model="recado.cor" :predefine="cores" />
         </el-form-item>
@@ -625,6 +634,7 @@ interface RecadoForm {
   periodo: [string, string] | null
   unidades: number[]
   cor: string | null
+  naTelaDeLogin: boolean
 }
 const DURACOES = [
   { dias: 1, rotulo: 'só o dia' },
@@ -637,7 +647,14 @@ const dialogoRecado = ref(false)
 const dialogoLerRecado = ref(false)
 const lendo = ref<Api.RecadoVO>()
 const recadoRef = ref<FormInstance>()
-const recado = ref<RecadoForm>({ titulo: '', texto: '', periodo: null, unidades: [], cor: null })
+const recado = ref<RecadoForm>({
+  titulo: '',
+  texto: '',
+  periodo: null,
+  unidades: [],
+  cor: null,
+  naTelaDeLogin: false
+})
 const regrasRecado: FormRules = {
   titulo: [{ required: true, whitespace: true, message: 'Informe o título', trigger: 'blur' }],
   texto: [{ required: true, whitespace: true, message: 'Escreva o recado', trigger: 'blur' }],
@@ -653,7 +670,14 @@ const durar = (dias: number) => {
   recado.value.periodo = [ini, somarDias(ini, dias - 1)]
 }
 const novoRecado = (dia: string) => {
-  recado.value = { titulo: '', texto: '', periodo: [dia, dia], unidades: [], cor: null }
+  recado.value = {
+    titulo: '',
+    texto: '',
+    periodo: [dia, dia],
+    unidades: [],
+    cor: null,
+    naTelaDeLogin: false
+  }
   destinosAntigos.value = []
   dialogoRecado.value = true
   nextTick(() => recadoRef.value?.clearValidate())
@@ -670,7 +694,8 @@ const abrirRecado = (r: Api.RecadoVO) => {
     texto: r.texto,
     periodo: [r.inicio, r.fim],
     unidades: r.unidades.map((u) => u.id),
-    cor: r.cor
+    cor: r.cor,
+    naTelaDeLogin: r.naTelaDeLogin
   }
   destinosAntigos.value = r.unidades.map((u) => ({ id: u.id, nome: u.nome }))
   dialogoRecado.value = true
@@ -685,7 +710,8 @@ const salvarRecado = async () => {
     inicio: f.periodo![0],
     fim: f.periodo![1],
     cor: f.cor,
-    unidades: f.unidades
+    unidades: f.unidades,
+    naTelaDeLogin: f.naTelaDeLogin && !f.unidades.length
   }
   salvando.value = true
   try {

@@ -16,6 +16,9 @@
         </el-form-item>
       </el-col>
       <el-col :span="24" class="px-10px">
+        <RecadosNoLogin />
+      </el-col>
+      <el-col :span="24" class="px-10px">
         <el-form-item v-if="loginData.tenantEnable === 'true'" prop="tenantName">
           <el-input
             v-model="loginData.loginForm.tenantName"
@@ -53,6 +56,10 @@
           />
           <div v-if="capsLock" class="dica-login dica-login--alerta">
             <Icon icon="ep:warning-filled" :size="13" /> Caps Lock ligado
+          </div>
+          <div v-if="erroLogin" class="erro-login" role="alert">
+            <Icon icon="ep:circle-close-filled" :size="15" class="mt-1px shrink-0" />
+            <span>{{ erroLogin }}</span>
           </div>
         </el-form-item>
       </el-col>
@@ -133,6 +140,7 @@
 <script lang="ts" setup>
 import { ElLoading } from 'element-plus'
 import LoginFormTitle from './LoginFormTitle.vue'
+import RecadosNoLogin from './RecadosNoLogin.vue'
 import AssistenteSenha from './AssistenteSenha.vue'
 import type { RouteLocationNormalizedLoaded } from 'vue-router'
 import { assistenteDisponivel } from '@/api/atendimento/widget'
@@ -237,6 +245,13 @@ const getTenantByWebsite = async () => {
 }
 const loading = ref() // ElLoading.service 返回的实例
 // 登录
+/** Recusa do login (senha errada, conta bloqueada no AD...), mostrada abaixo da senha */
+const erroLogin = ref('')
+watch(
+  () => [loginData.loginForm.username, loginData.loginForm.password],
+  () => (erroLogin.value = '')
+)
+
 const handleLogin = async (params: any) => {
   loginLoading.value = true
   try {
@@ -247,7 +262,14 @@ const handleLogin = async (params: any) => {
     }
     const loginDataLoginForm = { ...loginData.loginForm }
     loginDataLoginForm.captchaVerification = params.captchaVerification
-    const res = await LoginApi.login(loginDataLoginForm)
+    erroLogin.value = ''
+    let res: any
+    try {
+      res = await LoginApi.login(loginDataLoginForm)
+    } catch (e: any) {
+      erroLogin.value = e?.message || t('sys.api.errorMessage')
+      return
+    }
     if (!res) {
       return
     }
@@ -362,6 +384,28 @@ onMounted(() => {
     font-weight: 500;
     color: var(--el-color-warning);
   }
+}
+
+/* recusa do login logo abaixo da senha, onde a pessoa está olhando */
+.erro-login {
+  display: flex;
+  width: 100%;
+  padding: 8px 10px;
+  margin-top: 8px;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--el-color-danger);
+  background: var(--el-color-danger-light-9);
+  border: 1px solid var(--el-color-danger-light-7);
+  border-radius: 6px;
+  gap: 8px;
+  align-items: flex-start;
+}
+
+.dark .erro-login {
+  color: #fca5a5;
+  background: rgb(245 108 108 / 12%);
+  border-color: rgb(245 108 108 / 35%);
 }
 
 .login-code {

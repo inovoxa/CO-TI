@@ -7,7 +7,9 @@ import cn.iocoder.yudao.module.calendario.service.CalendarioService;
 import cn.iocoder.yudao.module.calendario.service.RecadoService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import cn.iocoder.yudao.framework.tenant.core.aop.TenantIgnore;
 import jakarta.annotation.Resource;
+import jakarta.annotation.security.PermitAll;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -165,6 +167,14 @@ public class CalendarioController {
     }
 
     public record CienteReq(@NotNull @Size(max = 100) List<Long> ids) {
+    }
+
+    @GetMapping("/recados/tela-de-login")
+    @Operation(summary = "Recados gerais de hoje marcados para a tela de login (público: aparece antes de entrar)")
+    @PermitAll
+    @TenantIgnore
+    public CommonResult<List<RecadoService.RecadoPublico>> recadosTelaDeLogin() {
+        return success(recados.naTelaDeLogin(LocalDate.now()));
     }
 
     @PostMapping("/recados/ciente")

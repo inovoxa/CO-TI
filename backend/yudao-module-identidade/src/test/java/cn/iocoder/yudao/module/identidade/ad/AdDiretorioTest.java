@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.identidade.ad;
 
 import cn.iocoder.yudao.module.identidade.config.AdProperties;
+import cn.iocoder.yudao.module.system.service.auth.AutenticadorExterno.Motivo;
 import com.unboundid.ldap.listener.InMemoryDirectoryServer;
 import com.unboundid.ldap.listener.InMemoryDirectoryServerConfig;
 import com.unboundid.ldap.sdk.LDAPConnection;
@@ -216,6 +217,21 @@ class AdDiretorioTest {
         byte[] b = {0x67, 0x45, 0x23, 0x01, (byte) 0xab, (byte) 0x89, (byte) 0xef, (byte) 0xcd,
                 0x01, 0x23, 0x45, 0x67, (byte) 0x89, (byte) 0xab, (byte) 0xcd, (byte) 0xef};
         assertEquals("01234567-89ab-cdef-0123-456789abcdef", AdDiretorio.guidParaTexto(b, "x"));
+    }
+
+    @Test
+    void motivoDaRecusaVemDoCodigoDoAd() {
+        String base = "80090308: LdapErr: DSID-0C09044E, comment: AcceptSecurityContext error, data %s, v4563";
+        assertEquals(Motivo.SENHA, AdDiretorio.motivoDaRecusa(String.format(base, "52e")));
+        assertEquals(Motivo.SENHA, AdDiretorio.motivoDaRecusa(String.format(base, "525")));
+        assertEquals(Motivo.BLOQUEADA, AdDiretorio.motivoDaRecusa(String.format(base, "775")));
+        assertEquals(Motivo.SENHA_VENCIDA, AdDiretorio.motivoDaRecusa(String.format(base, "532")));
+        assertEquals(Motivo.TROCAR_SENHA, AdDiretorio.motivoDaRecusa(String.format(base, "773")));
+        assertEquals(Motivo.DESATIVADA, AdDiretorio.motivoDaRecusa(String.format(base, "533")));
+        assertEquals(Motivo.CONTA_VENCIDA, AdDiretorio.motivoDaRecusa(String.format(base, "701")));
+        assertEquals(Motivo.FORA_DO_HORARIO, AdDiretorio.motivoDaRecusa(String.format(base, "530")));
+        assertEquals(Motivo.SENHA, AdDiretorio.motivoDaRecusa("Invalid credentials"));
+        assertEquals(Motivo.SENHA, AdDiretorio.motivoDaRecusa(null));
     }
 
 }

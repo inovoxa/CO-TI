@@ -16,8 +16,10 @@ export const login = (data: UserLoginVO) => {
   return request.post({
     url: '/system/auth/login',
     data,
+    // CTI: o erro aparece abaixo da senha, não no canto da tela
     headers: {
-      isEncrypt: false
+      isEncrypt: false,
+      semAviso: true
     }
   })
 }

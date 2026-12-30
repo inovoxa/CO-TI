@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.identidade.ad;
 
 import cn.iocoder.yudao.module.identidade.config.AdProperties;
+import cn.iocoder.yudao.module.system.service.auth.AutenticadorExterno.Motivo;
 import com.unboundid.asn1.ASN1OctetString;
 import com.unboundid.ldap.sdk.*;
 import com.unboundid.ldap.sdk.controls.SimplePagedResultsControl;
@@ -65,6 +66,7 @@ public class AdDiretorio implements AutoCloseable {
      * Confere a senha do usuário com um bind no AD.
      *
      * @return a conta, se a senha estiver certa; vazio se a conta não existir ou a senha estiver errada
+     * @throws AdContaRecusadaException se o AD recusar por outro motivo (bloqueada, senha vencida, desativada...)
      * @throws AdIndisponivelException se o AD não puder ser consultado
      */
     public Optional<AdUsuario> autenticar(String login, String senha) {
@@ -83,10 +85,40 @@ public class AdDiretorio implements AutoCloseable {
             if (e.getResultCode() == ResultCode.INVALID_CREDENTIALS) {
                 // inclui conta bloqueada ou expirada: o AD devolve 49 com o detalhe no diagnóstico
                 log.info("[autenticar][AD recusou {}: {}]", login, e.getDiagnosticMessage());
+                Motivo motivo = motivoDaRecusa(e.getDiagnosticMessage());
+                if (motivo != Motivo.SENHA) {
+                    throw new AdContaRecusadaException(motivo);
+                }
                 return Optional.empty();
             }
             throw new AdIndisponivelException("Falha ao validar a senha no AD", e);
         }
+    }
+
+    private static final java.util.regex.Pattern CODIGO_RECUSA = java.util.regex.Pattern.compile("(?i)\\bdata ([0-9a-f]{3,8})\\b");
+
+    /**
+     * O código que o AD põe no diagnóstico do erro 49: 52e senha errada, 525 usuário não existe, 775 bloqueada,
+     * 532 senha vencida, 773 tem de trocar a senha, 533 desativada, 701 conta vencida, 530/531 fora do horário ou
+     * do computador permitido. Sem código conhecido, trata como senha errada.
+     */
+    static Motivo motivoDaRecusa(String diagnostico) {
+        if (diagnostico == null) {
+            return Motivo.SENHA;
+        }
+        java.util.regex.Matcher m = CODIGO_RECUSA.matcher(diagnostico);
+        if (!m.find()) {
+            return Motivo.SENHA;
+        }
+        return switch (m.group(1).toLowerCase(java.util.Locale.ROOT)) {
+            case "775" -> Motivo.BLOQUEADA;
+            case "532" -> Motivo.SENHA_VENCIDA;
+            case "773" -> Motivo.TROCAR_SENHA;
+            case "533" -> Motivo.DESATIVADA;
+            case "701" -> Motivo.CONTA_VENCIDA;
+            case "530", "531" -> Motivo.FORA_DO_HORARIO;
+            default -> Motivo.SENHA;
+        };
     }
 
     public Optional<AdUsuario> buscarPorLogin(String login) {

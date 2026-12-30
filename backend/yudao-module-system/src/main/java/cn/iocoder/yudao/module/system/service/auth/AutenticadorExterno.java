@@ -20,22 +20,34 @@ public interface AutenticadorExterno {
 
     enum Tipo { ACEITO, RECUSADO, NAO_APLICAVEL }
 
+    /**
+     * Por que o diretório recusou. Fora {@link #SENHA} e {@link #BLOQUEADA}, o AD só conta o motivo quando a senha
+     * confere, então mostrar a mensagem não ajuda quem está chutando senha.
+     */
+    enum Motivo { SENHA, BLOQUEADA, SENHA_VENCIDA, TROCAR_SENHA, DESATIVADA, CONTA_VENCIDA, FORA_DO_HORARIO, INDISPONIVEL }
+
     @Getter
     @AllArgsConstructor
     class Resultado {
         private final Tipo tipo;
         private final AdminUserDO usuario;
+        /** Só em {@link Tipo#RECUSADO} */
+        private final Motivo motivo;
 
         public static Resultado aceito(AdminUserDO usuario) {
-            return new Resultado(Tipo.ACEITO, usuario);
+            return new Resultado(Tipo.ACEITO, usuario, null);
         }
 
         public static Resultado recusado(AdminUserDO usuario) {
-            return new Resultado(Tipo.RECUSADO, usuario);
+            return new Resultado(Tipo.RECUSADO, usuario, Motivo.SENHA);
+        }
+
+        public static Resultado recusado(AdminUserDO usuario, Motivo motivo) {
+            return new Resultado(Tipo.RECUSADO, usuario, motivo == null ? Motivo.SENHA : motivo);
         }
 
         public static Resultado naoAplicavel() {
-            return new Resultado(Tipo.NAO_APLICAVEL, null);
+            return new Resultado(Tipo.NAO_APLICAVEL, null, null);
         }
     }
 

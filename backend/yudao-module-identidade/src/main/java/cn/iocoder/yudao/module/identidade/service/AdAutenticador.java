@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.identidade.service;
 
 import cn.iocoder.yudao.framework.datapermission.core.annotation.DataPermission;
+import cn.iocoder.yudao.module.identidade.ad.AdContaRecusadaException;
 import cn.iocoder.yudao.module.identidade.ad.AdDiretorio;
 import cn.iocoder.yudao.module.identidade.ad.AdIndisponivelException;
 import cn.iocoder.yudao.module.identidade.ad.AdUsuario;
@@ -53,10 +54,13 @@ public class AdAutenticador implements AutenticadorExterno {
                 return Resultado.naoAplicavel();
             }
             conta = diretorio.get().autenticar(username, password);
+        } catch (AdContaRecusadaException e) {
+            // a conta existe no AD e ele disse por que não entra: a pessoa recebe o motivo
+            return Resultado.recusado(local, e.getMotivo());
         } catch (AdIndisponivelException e) {
             log.error("[autenticar][AD indisponível no login de {}]", username, e);
             // conta do AD sem AD não entra; conta desconhecida segue o fluxo local (que vai recusar)
-            return vinculo != null ? Resultado.recusado(local) : Resultado.naoAplicavel();
+            return vinculo != null ? Resultado.recusado(local, AutenticadorExterno.Motivo.INDISPONIVEL) : Resultado.naoAplicavel();
         }
         if (conta.isEmpty()) {
             return vinculo != null ? Resultado.recusado(local) : Resultado.naoAplicavel();

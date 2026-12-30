@@ -68,6 +68,8 @@ public class AdminAuthServiceImpl implements AdminAuthService {
     private EventosSeguranca eventosSeguranca;
     @Resource
     private StringRedisTemplate stringRedisTemplate;
+    @Autowired(required = false)
+    private LimiteTentativasLogin limiteTentativas;
     /** CTI: auto-cadastro, SMS e login social ficam desligados; o acesso é por usuário e senha (AD ou local) */
     @Value("${coti.seguranca.login-alternativo:false}")
     private boolean loginAlternativo;
@@ -100,32 +102,67 @@ public class AdminAuthServiceImpl implements AdminAuthService {
     @Override
     public AdminUserDO authenticate(String username, String password) {
         final LoginLogTypeEnum logTypeEnum = LoginLogTypeEnum.LOGIN_USERNAME;
+        // CTI: depois de várias senhas erradas seguidas o acesso fica suspenso aqui, antes de o AD bloquear a conta da rede
+        if (limiteTentativas != null) {
+            limiteTentativas.verificar(username);
+        }
         // CTI: diretório externo (AD) primeiro; se ele não decidir, segue a senha local
         if (autenticadorExterno != null) {
             AutenticadorExterno.Resultado externo = autenticadorExterno.autenticar(username, password);
             if (externo.getTipo() == AutenticadorExterno.Tipo.ACEITO) {
                 validateUserStatus(externo.getUsuario(), username, logTypeEnum);
+                acertou(username);
                 return externo.getUsuario();
             }
             if (externo.getTipo() == AutenticadorExterno.Tipo.RECUSADO) {
                 createLoginLog(externo.getUsuario() != null ? externo.getUsuario().getId() : null,
                         username, logTypeEnum, LoginResultEnum.BAD_CREDENTIALS);
-                throw exception(AUTH_LOGIN_BAD_CREDENTIALS);
+                throw recusa(username, externo.getMotivo());
             }
         }
         // 校验账号是否存在
         AdminUserDO user = userService.getUserByUsername(username);
         if (user == null) {
             createLoginLog(null, username, logTypeEnum, LoginResultEnum.BAD_CREDENTIALS);
-            throw exception(AUTH_LOGIN_BAD_CREDENTIALS);
+            throw recusa(username, AutenticadorExterno.Motivo.SENHA);
         }
         if (!userService.isPasswordMatch(password, user.getPassword())) {
             createLoginLog(user.getId(), username, logTypeEnum, LoginResultEnum.BAD_CREDENTIALS);
-            throw exception(AUTH_LOGIN_BAD_CREDENTIALS);
+            throw recusa(username, AutenticadorExterno.Motivo.SENHA);
         }
         // 校验是否禁用
         validateUserStatus(user, username, logTypeEnum);
+        acertou(username);
         return user;
+    }
+
+    private void acertou(String username) {
+        if (limiteTentativas != null) {
+            limiteTentativas.acertou(username);
+        }
+    }
+
+    /** CTI: a mensagem diz o motivo; só a senha errada conta para a suspensão (as outras vêm com a senha certa). */
+    private RuntimeException recusa(String username, AutenticadorExterno.Motivo motivo) {
+        return switch (motivo == null ? AutenticadorExterno.Motivo.SENHA : motivo) {
+            case SENHA -> {
+                int restam = limiteTentativas == null ? Integer.MAX_VALUE : limiteTentativas.errou(username);
+                if (restam <= 0) {
+                    yield exception(AUTH_LOGIN_MUITAS_TENTATIVAS, LimiteTentativasLogin.minutos(limiteTentativas.getMinutos()));
+                }
+                yield restam <= 2 ? exception(AUTH_LOGIN_RESTAM_TENTATIVAS,
+                        restam == 1 ? "Mais 1 tentativa errada" : "Mais " + restam + " tentativas erradas",
+                        LimiteTentativasLogin.minutos(limiteTentativas.getMinutos()))
+                        : exception(AUTH_LOGIN_BAD_CREDENTIALS);
+            }
+            case BLOQUEADA -> exception(AUTH_LOGIN_AD_BLOQUEADA);
+            case SENHA_VENCIDA -> exception(AUTH_LOGIN_AD_SENHA_VENCIDA);
+            case TROCAR_SENHA -> exception(AUTH_LOGIN_AD_TROCAR_SENHA);
+            case DESATIVADA -> exception(AUTH_LOGIN_AD_DESATIVADA);
+            case CONTA_VENCIDA -> exception(AUTH_LOGIN_AD_CONTA_VENCIDA);
+            case FORA_DO_HORARIO -> exception(AUTH_LOGIN_AD_FORA_DO_HORARIO);
+            case INDISPONIVEL -> exception(AUTH_LOGIN_AD_INDISPONIVEL);
+        };
     }
 
     @Override

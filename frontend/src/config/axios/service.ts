@@ -217,6 +217,9 @@ service.interceptors.response.use(
         // hard coding：忽略这个提示，直接登出
         console.log(msg)
         return handleAuthorized()
+      } else if ((config?.headers || {}).semAviso) {
+        // CTI: a tela mostra o erro no lugar certo (ex.: login, abaixo da senha)
+        return Promise.reject(Object.assign(new Error(msg), { code }))
       } else {
         ElNotification.error({ title: msg })
       }

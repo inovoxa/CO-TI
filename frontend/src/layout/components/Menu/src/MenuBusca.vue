@@ -179,7 +179,8 @@ const sair = () => setTimeout(() => (aberta.value = false), 150)
   position: relative;
   z-index: 10;
   /* a coluna da esquerda tem a largura do conteúdo: sem isto o input natural alargava a barra */
-  width: var(--left-menu-max-width);
+  /* 1px a menos: a risca da direita da coluna (layout-border__right, z-index 3) fica por baixo desta caixa */
+  width: calc(var(--left-menu-max-width) - 1px);
   height: var(--menu-busca-height);
   padding: 6px 12px;
   background: var(--left-menu-bg-color);

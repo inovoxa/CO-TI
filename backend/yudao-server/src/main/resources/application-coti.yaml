@@ -366,7 +366,13 @@ coti:
       emissor: ${CO_TI_MFA_EMISSOR:CTI}   # nome que aparece no aplicativo autenticador
       # quem tem um destes papéis é lembrado de cadastrar a verificação a cada entrada, até ativar
       papeis-obrigatorios: ${CO_TI_MFA_PAPEIS_OBRIGATORIOS:super_admin,aprovador,aprovador_ad,cofre,noc,soc,gestao_ti,coordenador_chamados}
+      # dias que dá para clicar em "Agora não", contados do primeiro aviso; depois o aviso trava a tela até cadastrar
+      prazo-dias: ${CO_TI_MFA_PRAZO_DIAS:7}
     login-alternativo: false               # auto-cadastro, SMS e login social do RuoYi ficam desligados
+    login:
+      # senhas erradas seguidas para o mesmo usuário antes de o CTI suspender o login (abaixo do bloqueio do AD)
+      tentativas: ${CO_TI_LOGIN_TENTATIVAS:4}
+      suspensao-minutos: ${CO_TI_LOGIN_SUSPENSAO_MINUTOS:5}
   ad:
     habilitado: ${CO_TI_AD_HABILITADO:false}
     url: ${CO_TI_AD_URL:}                         # ldaps://dc01.empresa.local:636,ldaps://dc02.empresa.local:636

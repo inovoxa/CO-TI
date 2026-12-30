@@ -20,6 +20,15 @@ public interface ErrorCodeConstants {
     ErrorCode AUTH_MFA_DESAFIO_INVALIDO = new ErrorCode(1_002_000_050, "A verificação expirou. Entre com usuário e senha de novo");
     ErrorCode AUTH_MFA_CODIGO_INVALIDO = new ErrorCode(1_002_000_051, "Código de verificação incorreto");
     ErrorCode AUTH_LOGIN_ALTERNATIVO_DESLIGADO = new ErrorCode(1_002_000_052, "Esta forma de acesso está desativada");
+    ErrorCode AUTH_LOGIN_MUITAS_TENTATIVAS = new ErrorCode(1_002_000_053, "Muitas tentativas com a senha errada. Para não bloquear sua conta da rede, o acesso fica suspenso por {}");
+    ErrorCode AUTH_LOGIN_RESTAM_TENTATIVAS = new ErrorCode(1_002_000_054, "Usuário ou senha incorretos. {} e o acesso fica suspenso por {}");
+    ErrorCode AUTH_LOGIN_AD_BLOQUEADA = new ErrorCode(1_002_000_055, "Sua conta está bloqueada na rede por tentativas com a senha errada. Aguarde o desbloqueio ou procure a TI");
+    ErrorCode AUTH_LOGIN_AD_SENHA_VENCIDA = new ErrorCode(1_002_000_056, "Sua senha da rede venceu. Peça uma nova em \"Esqueci minha senha\" ou procure a TI");
+    ErrorCode AUTH_LOGIN_AD_TROCAR_SENHA = new ErrorCode(1_002_000_057, "Você precisa trocar a senha da rede antes de entrar. Troque no computador da rede ou peça em \"Esqueci minha senha\"");
+    ErrorCode AUTH_LOGIN_AD_DESATIVADA = new ErrorCode(1_002_000_058, "Sua conta está desativada na rede. Procure a TI");
+    ErrorCode AUTH_LOGIN_AD_CONTA_VENCIDA = new ErrorCode(1_002_000_059, "O prazo da sua conta na rede acabou. Procure a TI para renovar");
+    ErrorCode AUTH_LOGIN_AD_FORA_DO_HORARIO = new ErrorCode(1_002_000_060, "Sua conta da rede não pode entrar neste horário ou neste computador. Procure a TI");
+    ErrorCode AUTH_LOGIN_AD_INDISPONIVEL = new ErrorCode(1_002_000_061, "Não deu para conferir a senha agora: o servidor da rede não respondeu. Tente de novo em instantes");
 
     // ========== 菜单模块 1-002-001-000 ==========
     ErrorCode MENU_NAME_DUPLICATE = new ErrorCode(1_002_001_000, "Já existe um menu com esse nome");
