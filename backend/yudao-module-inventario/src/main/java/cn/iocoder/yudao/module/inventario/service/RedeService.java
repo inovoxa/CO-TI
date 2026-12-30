@@ -6,6 +6,7 @@ import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
 import cn.iocoder.yudao.framework.datapermission.core.annotation.DataPermission;
 import cn.iocoder.yudao.framework.mybatis.core.query.LambdaQueryWrapperX;
+import cn.iocoder.yudao.module.inventario.dominio.Normalizacao;
 import cn.iocoder.yudao.module.inventario.config.InventarioProperties;
 import cn.iocoder.yudao.module.inventario.controller.admin.vo.AtivoVOs;
 import cn.iocoder.yudao.module.inventario.controller.admin.vo.RedeVOs;
@@ -178,7 +179,10 @@ public class RedeService {
             if (conhecido != null && "telefone".equals(conhecido.getTipo()) && "manual".equals(conhecido.getOrigem())
                     && !ip.equals(conhecido.getIp())) {
                 // telefone pega IP por DHCP: a ficha acompanha (o SNMP e os agentes cuidam do IP dos seus ativos)
-                cmdbAtivoMapper.updateById(AtivoDO.builder().id(conhecido.getId()).ip(ip).build());
+                // nome automático (o IP antigo, um AVX… de outro aparelho) vira o nome real do telefone; o da equipe fica
+                String real = Normalizacao.nomeAutomatico(conhecido.getNome()) ? Normalizacao.nomeDoTelefone(null, mac) : null;
+                cmdbAtivoMapper.updateById(AtivoDO.builder().id(conhecido.getId()).ip(ip)
+                        .nome(real != null && !real.equals(conhecido.getNome()) ? real : null).build());
                 // e a unidade também, pela faixa do IP novo (se não foi escolhida à mão)
                 if (!Boolean.TRUE.equals(conhecido.getDeptManual())) {
                     Long dept = unidadeRedeService.unidadeDoIp(ip);
@@ -232,7 +236,10 @@ public class RedeService {
             return;
         }
         AtivoVOs.CriarReq c = new AtivoVOs.CriarReq();
-        c.setNome(d.getNome() != null && !d.getNome().isBlank() ? d.getNome() : f.fabricante() + " " + d.getIp());
+        // nome real do aparelho (AVX… pelo MAC); um nome dado na rede que não é automático vale mais
+        String real = Normalizacao.nomeDoTelefone(null, d.getMac());
+        boolean daRede = d.getNome() != null && !d.getNome().isBlank() && !Normalizacao.nomeAutomatico(d.getNome());
+        c.setNome(daRede ? d.getNome() : real != null ? real : f.fabricante() + " " + d.getIp());
         c.setTipo("telefone");
         c.setIp(d.getIp());
         c.setFabricante(f.fabricante());

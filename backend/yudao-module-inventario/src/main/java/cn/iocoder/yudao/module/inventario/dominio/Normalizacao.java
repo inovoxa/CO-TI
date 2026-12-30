@@ -13,6 +13,40 @@ import java.util.regex.Pattern;
  */
 public final class Normalizacao {
 
+    private static final Pattern NOME_AUTOMATICO = Pattern.compile(
+            "(?i)((\\p{L}+ )?\\d{1,3}(\\.\\d{1,3}){3}|AVX[0-9A-F]{6}(\\..*)?)");
+
+    private static final Pattern SO_IP = Pattern.compile("\\d{1,3}(\\.\\d{1,3}){3}");
+
+    /**
+     * Nome que ninguém escolheu: um IP (o que a varredura ou o SNMP gravou ao cadastrar), "Avaya 10.0.0.1" (o
+     * cadastro sozinho sem nome na rede) ou o nome de fábrica do Avaya ("AVX9B1866", às vezes com o domínio do DNS).
+     * Esse nome é trocado pelo nome real do telefone; o que a equipe digitou fica.
+     */
+    public static boolean nomeAutomatico(String nome) {
+        return nome != null && NOME_AUTOMATICO.matcher(nome.strip()).matches();
+    }
+
+    /**
+     * Nome que o próprio telefone usa: o sysName lido por SNMP (pega também o nome configurado no aparelho); sem
+     * SNMP, o nome de fábrica do Avaya, "AVX" + os 6 últimos dígitos do MAC (o mesmo que ele devolve no sysName e
+     * registra no DNS); sem MAC Avaya, null (fica o que estava).
+     */
+    public static String nomeDoTelefone(String sysName, String mac) {
+        String s = sysName == null ? null : sysName.strip();
+        if (s != null && !s.isEmpty() && !SO_IP.matcher(s).matches()) {
+            int ponto = s.indexOf('.');
+            // "AVX9B1866.pma.local" → "AVX9B1866"; o nome curto é o do aparelho
+            return ponto > 0 && s.regionMatches(true, 0, "AVX", 0, 3) ? s.substring(0, ponto) : s;
+        }
+        FabricanteMac.Info f = FabricanteMac.de(mac);
+        if (f == null || !"Avaya".equalsIgnoreCase(f.fabricante())) {
+            return null;
+        }
+        String hex = mac.replaceAll("[^0-9A-Fa-f]", "").toUpperCase(Locale.ROOT);
+        return hex.length() == 12 ? "AVX" + hex.substring(6) : null;
+    }
+
     private Normalizacao() {
     }
 

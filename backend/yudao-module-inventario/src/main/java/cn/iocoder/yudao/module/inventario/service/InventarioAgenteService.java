@@ -303,7 +303,15 @@ public class InventarioAgenteService {
 
         novo.setId(atual.getId());
         if ("snmp".equals(origem)) {
-            novo.setNome(null);
+            // nome automático (um IP, um AVX… de outro aparelho) vira o nome real: do telefone, o sysName (senão o de
+            // fábrica pelo MAC); do resto, o IP de agora. O que a equipe digitou fica.
+            String real = null;
+            if (Normalizacao.nomeAutomatico(atual.getNome())) {
+                real = "telefone".equals(atual.getTipo())
+                        ? Normalizacao.nomeDoTelefone(novo.getNome(), novo.getMac() != null ? novo.getMac() : atual.getMac())
+                        : novo.getIp();
+            }
+            novo.setNome(real != null && !real.equals(atual.getNome()) ? real : null);
             novo.setTipo(null);
         }
         if ("baixado".equals(atual.getSituacao()) && !"snmp".equals(origem)) {

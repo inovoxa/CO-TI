@@ -16,6 +16,23 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class InventarioDominioTest {
 
+    @Test
+    void nomeAutomaticoDoTelefoneAcompanhaOIp() {
+        assertTrue(Normalizacao.nomeAutomatico("172.19.10.36"));
+        assertTrue(Normalizacao.nomeAutomatico("AVX9B1866.pma.local"));
+        assertTrue(Normalizacao.nomeAutomatico("avxac1c7a"));
+        assertFalse(Normalizacao.nomeAutomatico("5AUPGD-09.pma.local"));
+        assertFalse(Normalizacao.nomeAutomatico("Recepção"));
+        assertFalse(Normalizacao.nomeAutomatico(null));
+        assertTrue(Normalizacao.nomeAutomatico("Avaya 10.0.0.7"));
+        // nome real: o sysName; sem SNMP, o de fábrica pelo MAC (o mesmo que o aparelho devolve)
+        assertEquals("AVXB40779", Normalizacao.nomeDoTelefone(null, "C8:1F:EA:B4:07:79"));
+        assertEquals("AVXB40779", Normalizacao.nomeDoTelefone("AVXB40779.pma.local", "C8:1F:EA:B4:07:79"));
+        assertEquals("Recepcao-01", Normalizacao.nomeDoTelefone("Recepcao-01", "C8:1F:EA:B4:07:79"));
+        assertEquals("AVXB40779", Normalizacao.nomeDoTelefone("172.21.1.102", "C8:1F:EA:B4:07:79"));
+        assertNull(Normalizacao.nomeDoTelefone(null, "00:11:22:33:44:55"));
+    }
+
     private static byte[] amostra() throws Exception {
         try (InputStream in = InventarioDominioTest.class.getResourceAsStream("/inventario/ocs-windows.xml")) {
             return in.readAllBytes();
