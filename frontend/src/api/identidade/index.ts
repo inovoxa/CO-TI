@@ -6,6 +6,8 @@ import type { ImportacaoPrevia, ImportacaoResultado } from '@/api/monitoramento'
 export interface MfaStatus {
   ativo: boolean
   codigosRecuperacaoRestantes: number
+  /** Tem papel que exige e ainda não ativou: a tela avisa ao entrar */
+  obrigatorio: boolean
 }
 
 export interface MfaCadastro {

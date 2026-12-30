@@ -364,6 +364,8 @@ coti:
     chave-mestra: ${CO_TI_CHAVE_MESTRA:}
     mfa:
       emissor: ${CO_TI_MFA_EMISSOR:CTI}   # nome que aparece no aplicativo autenticador
+      # quem tem um destes papéis é lembrado de cadastrar a verificação a cada entrada, até ativar
+      papeis-obrigatorios: ${CO_TI_MFA_PAPEIS_OBRIGATORIOS:super_admin,aprovador,aprovador_ad,cofre,noc,soc,gestao_ti,coordenador_chamados}
     login-alternativo: false               # auto-cadastro, SMS e login social do RuoYi ficam desligados
   ad:
     habilitado: ${CO_TI_AD_HABILITADO:false}

@@ -44,7 +44,7 @@
         <li>{{ t('coti.mfa.passo1') }}</li>
         <li>{{ t('coti.mfa.passo2') }}</li>
       </ol>
-      <img v-if="qrCode" :src="qrCode" alt="QR code" class="my-12px h-200px w-200px" />
+      <img v-if="qrCode" :src="qrCode" alt="QR code" class="mx-auto my-12px block h-200px w-200px" />
       <p class="text-12px text-[var(--el-text-color-secondary)]">
         {{ t('coti.mfa.semCamera') }} <code class="select-all">{{ segredoFormatado }}</code>
       </p>
@@ -74,6 +74,7 @@
       :close-on-click-modal="false"
       :close-on-press-escape="false"
       :show-close="false"
+      append-to-body
       :title="t('coti.mfa.codigosTitulo')"
       width="460px"
     >
@@ -95,6 +96,8 @@ import QRCode from 'qrcode'
 import * as IdentidadeApi from '@/api/identidade'
 
 defineOptions({ name: 'VerificacaoDuasEtapas' })
+
+const emit = defineEmits<{ ativada: [] }>()
 
 const { t } = useI18n()
 const message = useMessage()
@@ -176,6 +179,7 @@ const baixarCodigos = () => {
 const fecharCodigos = () => {
   mostrarCodigos.value = false
   codigos.value = []
+  emit('ativada')
 }
 
 onMounted(carregar)

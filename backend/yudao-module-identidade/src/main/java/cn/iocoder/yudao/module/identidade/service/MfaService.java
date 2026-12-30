@@ -8,6 +8,9 @@ import cn.iocoder.yudao.module.identidade.seguranca.CifradorSegredos;
 import cn.iocoder.yudao.module.identidade.seguranca.Totp;
 import cn.iocoder.yudao.module.system.service.auth.EventosSeguranca;
 import cn.iocoder.yudao.module.system.service.auth.SegundoFator;
+import cn.iocoder.yudao.module.system.dal.dataobject.permission.RoleDO;
+import cn.iocoder.yudao.module.system.service.permission.PermissionService;
+import cn.iocoder.yudao.module.system.service.permission.RoleService;
 import com.fasterxml.jackson.core.type.TypeReference;
 import jakarta.annotation.Resource;
 import lombok.Value;
@@ -25,6 +28,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.OptionalLong;
+import java.util.Set;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.module.identidade.enums.ErrorCodeConstants.*;
@@ -49,14 +53,25 @@ public class MfaService implements SegundoFator {
     private PasswordEncoder passwordEncoder;
     @Resource
     private AuditoriaService auditoria;
+    @Resource
+    private PermissionService permissionService;
+    @Resource
+    private RoleService roleService;
 
     @org.springframework.beans.factory.annotation.Value("${coti.seguranca.mfa.emissor:CTI}")
     private String emissor;
+
+    /** Quem tem algum destes papéis recebe o aviso para cadastrar, a cada entrada, até ativar */
+    @org.springframework.beans.factory.annotation.Value("${coti.seguranca.mfa.papeis-obrigatorios:"
+            + "super_admin,aprovador,aprovador_ad,cofre,noc,soc,gestao_ti,coordenador_chamados}")
+    private Set<String> papeisObrigatorios;
 
     @Value
     public static class Status {
         boolean ativo;
         int codigosRecuperacaoRestantes;
+        /** Sem verificação ativa e com papel que exige: a tela avisa ao entrar */
+        boolean obrigatorio;
     }
 
     @Value
@@ -94,7 +109,20 @@ public class MfaService implements SegundoFator {
     public Status status(Long userId) {
         MfaTotpDO m = mfaTotpMapper.selectByUserId(userId);
         boolean ativo = m != null && Boolean.TRUE.equals(m.getAtivo());
-        return new Status(ativo, ativo ? lerHashes(m).size() : 0);
+        return new Status(ativo, ativo ? lerHashes(m).size() : 0, !ativo && cifrador.configurado() && temPapelObrigatorio(userId));
+    }
+
+    boolean temPapelObrigatorio(Long userId) {
+        Set<Long> ids = permissionService.getUserRoleIdListByUserIdFromCache(userId);
+        if (ids == null || ids.isEmpty()) {
+            return false;
+        }
+        for (RoleDO r : roleService.getRoleListFromCache(ids)) {
+            if (r != null && Integer.valueOf(0).equals(r.getStatus()) && papeisObrigatorios.contains(r.getCode())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Gera o segredo e devolve o que vai no QR code. Só vale depois de {@link #confirmar}. */
