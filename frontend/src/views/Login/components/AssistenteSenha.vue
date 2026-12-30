@@ -10,10 +10,11 @@
   >
     <div class="assistente">
       <header class="assistente__topo">
-        <div class="assistente__avatar"><Icon icon="ep:key" :size="20" /></div>
+        <!-- logo e nome da instância (Sistema > Identidade visual), como na tela de login -->
+        <div class="assistente__avatar"><img :src="marca.logoUrl" alt="" /></div>
         <div class="min-w-0 flex-1">
           <div class="text-16px font-600">Esqueci minha senha</div>
-          <div class="text-12px opacity-80">Assistente da TI · pedido de reset de senha (1.2)</div>
+          <div class="truncate text-12px opacity-85">{{ appStore.getTitle }}</div>
         </div>
         <el-tooltip content="Recomeçar a conversa">
           <el-button circle text @click="recomecar"><Icon icon="ep:refresh-right" /></el-button>
@@ -95,8 +96,13 @@ import {
   listarMensagens,
   type MensagemWidget
 } from '@/api/atendimento/widget'
+import { useAppStore } from '@/store/modules/app'
+import { useMarcaStore } from '@/store/modules/marca'
 
 defineOptions({ name: 'AssistenteSenha' })
+
+const marca = useMarcaStore()
+const appStore = useAppStore()
 
 const aberto = defineModel<boolean>({ default: false })
 
@@ -256,13 +262,21 @@ onBeforeUnmount(() => window.clearInterval(timer))
 
   &__avatar {
     display: flex;
-    width: 38px;
-    height: 38px;
-    background: rgb(255 255 255 / 20%);
-    border-radius: 50%;
+    width: 40px;
+    height: 40px;
+    padding: 5px;
+    background: #fff;
+    border-radius: 12px;
+    box-shadow: 0 2px 8px rgb(0 0 0 / 18%);
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
+
+    img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
   }
 
   &__lista {
@@ -384,5 +398,35 @@ onBeforeUnmount(() => window.clearInterval(timer))
 <style lang="scss">
 .assistente-senha .el-drawer__body {
   padding: 0;
+}
+
+/* no escuro, o mesmo azul da tela de login (e não preto) */
+.dark .assistente-senha {
+  --el-drawer-bg-color: var(--login-bg-color);
+
+  background-color: var(--login-bg-color);
+
+  .assistente__lista {
+    background: rgb(0 0 0 / 14%);
+  }
+
+  .assistente__opcoes {
+    border-top-color: rgb(255 255 255 / 8%);
+  }
+
+  .balao--ti {
+    background: rgb(255 255 255 / 7%);
+    border: 1px solid rgb(255 255 255 / 8%);
+  }
+
+  .el-input {
+    --el-input-bg-color: rgb(255 255 255 / 6%);
+    --el-input-border-color: rgb(255 255 255 / 14%);
+    --el-input-hover-border-color: rgb(255 255 255 / 28%);
+  }
+
+  .el-input__wrapper {
+    background-color: var(--el-input-bg-color);
+  }
 }
 </style>
