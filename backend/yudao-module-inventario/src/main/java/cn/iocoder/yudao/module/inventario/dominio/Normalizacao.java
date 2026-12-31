@@ -251,11 +251,22 @@ public final class Normalizacao {
 
     // ================================================================================== regras
 
-    /** Tipo do equipamento pelo chassi da BIOS, pelo sistema e pela virtualização. */
+    /** Fabricante ou modelo da BIOS que só existe em máquina virtual */
+    static final String[] HIPERVISORES = {"vmware", "virtualbox", "innotek", "kvm", "qemu", "xen", "hyper-v", "virtual machine",
+            "proxmox", "bochs", "parallels", "openstack", "google compute engine", "amazon ec2"};
+
+    /**
+     * Tipo do equipamento pelo chassi da BIOS, pelo sistema e pela virtualização.
+     *
+     * <p>Virtual é quem tem hipervisor no fabricante ou no modelo da BIOS. O campo de virtualização do agente (VMSYSTEM)
+     * só decide quando a BIOS não diz nada: no Windows 10 e 11 com Hyper-V ou Integridade da memória (VBS) ligados, o
+     * próprio Windows roda sobre um hipervisor e o agente informa "Hyper-V" numa máquina física (Dell OptiPlex etc.).
+     */
     static String tipo(String chassi, String so, String vm, String fabricante, String modelo) {
         String v = simples(vm);
         String fm = simples(fabricante) + " " + simples(modelo);
-        if ((!v.isEmpty() && !v.equals("physical") && !v.equals("fisico")) || Termos.contem(fm, "vmware", "virtualbox", "kvm", "qemu", "xen", "hyper-v", "virtual machine")) {
+        boolean semBios = fm.isBlank();
+        if (Termos.contem(fm, HIPERVISORES) || (semBios && !v.isEmpty() && !v.equals("physical") && !v.equals("fisico"))) {
             return "virtual";
         }
         String c = simples(chassi);

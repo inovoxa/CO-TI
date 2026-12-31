@@ -134,6 +134,15 @@ class InventarioDominioTest {
         assertEquals("notebook", Normalizacao.tipo("Notebook", "Windows 11", "Physical", "Dell", "Latitude"));
         assertEquals("servidor", Normalizacao.tipo("Desktop", "Microsoft Windows Server 2019 Standard", null, "Dell", "R740"));
         assertEquals("virtual", Normalizacao.tipo("Other", "Ubuntu", null, "VMware, Inc.", "VMware Virtual Platform"));
+        assertEquals("virtual", Normalizacao.tipo("Desktop", "Windows Server 2022", "Hyper-V", "Microsoft Corporation", "Virtual Machine"));
+        assertEquals("virtual", Normalizacao.tipo("Other", "Debian", "", "QEMU", "Standard PC (Q35 + ICH9, 2009)"));
+        // Windows com Hyper-V/VBS ligado: o agente diz Hyper-V, mas a BIOS é de máquina física
+        assertEquals("desktop", Normalizacao.tipo("Desktop", "Windows 11 Pro", "Hyper-V", "Dell Inc.", "OptiPlex 3080"));
+        assertEquals("notebook", Normalizacao.tipo("Notebook", "Windows 11 Pro", "Hyper-V", "LENOVO", "20T7S1UF00"));
+        assertEquals("desktop", Normalizacao.tipo("Desktop", "Windows 10 Pro", "Hyper-V", "System manufacturer", "System Product Name"));
+        assertEquals("notebook", Normalizacao.tipo("Notebook", "Windows 11 Pro", "Hyper-V", "Microsoft Corporation", "Surface Laptop 5"));
+        // sem nada na BIOS, vale o que o agente diz
+        assertEquals("virtual", Normalizacao.tipo(null, "Ubuntu", "KVM", null, null));
         assertTrue(Normalizacao.semSuporte("Microsoft Windows 7 Professional", null, LocalDate.of(2026, 1, 1)));
         assertTrue(Normalizacao.semSuporte("Microsoft Windows 10 Pro", null, LocalDate.of(2026, 1, 1)));
         assertFalse(Normalizacao.semSuporte("Microsoft Windows 10 Pro", null, LocalDate.of(2025, 1, 1)));
