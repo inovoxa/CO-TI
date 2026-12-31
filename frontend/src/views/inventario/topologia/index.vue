@@ -117,6 +117,7 @@
           :key="t.deptId"
           :topologia="t"
           @abrir="(id: number) => fichaRef?.abrir(id)"
+          @desconhecidos="verDesconhecidos"
           @recarregar="carregar(true)"
         />
       </template>
@@ -145,7 +146,7 @@
     </el-collapse>
   </ContentWrap>
 
-  <ContentWrap v-if="t?.nos.length">
+  <ContentWrap v-if="t?.nos.length" id="topologia-tabela">
     <div class="mb-8px flex flex-wrap items-center gap-8px">
       <el-radio-group v-model="aba" size="small">
         <el-radio-button value="equipamentos">Equipamentos ({{ t.nos.length }})</el-radio-button>
@@ -166,11 +167,12 @@
         <template #default="{ row }">
           <Icon :icon="icone(row.tipo)" class="mr-4px align-middle" />
           <el-link type="primary" @click="fichaRef?.abrir(row.id)">{{ row.nome }}</el-link>
-          <span
+          <el-tooltip
             v-if="row.foraDaUnidade"
-            class="ml-4px text-12px text-[var(--el-text-color-secondary)]"
-            >(outra unidade)</span
+            content="Cadastrado em outra unidade no inventário: ou está no caminho até esta, ou a unidade da ficha está errada"
           >
+            <el-tag class="ml-4px" disable-transitions size="small" type="info">outra unidade</el-tag>
+          </el-tooltip>
         </template>
       </el-table-column>
       <el-table-column label="IP" prop="ip" width="120" />
@@ -220,12 +222,19 @@
         </template>
       </el-table-column>
       <el-table-column label="IP" prop="ip" width="120" />
-      <el-table-column
-        label="Nome (descoberta)"
-        min-width="140"
-        prop="nome"
-        show-overflow-tooltip
-      />
+      <el-table-column label="Nome na rede" min-width="190" show-overflow-tooltip>
+        <template #default="{ row }">
+          {{ row.nome }}
+          <el-tooltip
+            v-if="row.nome"
+            content="Tem nome na rede (DNS): é uma máquina de verdade. Instale o agente OCS ou cadastre no inventário para ela entrar no mapa."
+          >
+            <el-tag class="ml-4px" disable-transitions size="small" type="warning"
+              >falta no inventário</el-tag
+            >
+          </el-tooltip>
+        </template>
+      </el-table-column>
       <el-table-column label="Fabricante" min-width="120" prop="fabricante" show-overflow-tooltip />
       <el-table-column label="Visto em" width="130">
         <template #default="{ row }">{{ quando(row.vistoEm) }}</template>
@@ -366,7 +375,8 @@ const nosFiltrados = computed(() => {
 })
 const desconhecidosFiltrados = computed(() => {
   const f = filtro.value.trim().toLowerCase()
-  const l = t.value?.desconhecidos ?? []
+  // os com nome na rede primeiro: são máquinas de verdade que faltam no inventário
+  const l = [...(t.value?.desconhecidos ?? [])].sort((a, b) => Number(!a.nome) - Number(!b.nome))
   return f
     ? l.filter((x) =>
         `${x.mac} ${x.ip ?? ''} ${x.nome ?? ''} ${x.porta ?? ''} ${x.switchNome ?? ''} ${x.fabricante ?? ''}`
@@ -402,6 +412,13 @@ const trocarUnidade = () => {
   url.searchParams.set('deptId', String(deptId.value))
   window.history.replaceState(window.history.state, '', url)
   carregar()
+}
+/** Clique em "N desconhecidos" num switch: a tabela de desconhecidos filtrada por ele */
+const verDesconhecidos = async (switchId: number) => {
+  aba.value = 'desconhecidos'
+  filtro.value = porId.value.get(switchId)?.nome ?? ''
+  await nextTick()
+  document.getElementById('topologia-tabela')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 }
 const exportar = async () => {
   if (!deptId.value) return

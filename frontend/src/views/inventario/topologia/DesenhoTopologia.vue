@@ -75,6 +75,19 @@
     um.
     <span v-if="salvando"> · gravando…</span>
   </div>
+  <el-alert
+    v-if="partes.length > 1"
+    :closable="false"
+    class="!mb-8px"
+    show-icon
+    type="warning"
+    :title="`O desenho está partido em ${partes.length} pedaços`"
+  >
+    O CTI não achou como {{ partes.slice(0, 4).join(', ')
+    }}{{ partes.length > 4 ? ` e mais ${partes.length - 4}` : '' }} se ligam: falta ler as portas do
+    switch que fica acima deles (SNMP) ou cadastrá-lo no inventário. As linhas tracejadas saindo do link
+    não foram confirmadas.
+  </el-alert>
   <el-empty
     v-if="soProblemas && !temProblemas"
     :image-size="60"
@@ -119,6 +132,45 @@
         <Handle :position="Position.Right" type="source" />
       </template>
 
+      <template #node-switch="{ data }">
+        <Handle :position="Position.Left" type="target" />
+        <div
+          :class="{ achado: achado === data.chave, fora: data.no.estado?.estado === 0 }"
+          :style="fundoSwitch(data)"
+          :title="data.dica"
+          class="cartao switch"
+        >
+          <Icon :icon="icone(data.no.tipo)" :style="{ color: cor(data.no.estado) ?? COR.sem }" class="icone" />
+          <div class="min-w-0 flex-1">
+            <div class="nome">{{ data.no.nome }}</div>
+            <div class="linha">
+              {{ [data.no.ip, data.no.porta ? `porta ${data.no.porta}` : ''].filter(Boolean).join(' · ') || '—' }}
+            </div>
+            <div class="mt-2px flex flex-wrap items-center gap-4px">
+              <span :style="{ color: corTexto(data.no.estado) }" class="linha estado">{{
+                textoEstado(data.no.estado)
+              }}</span>
+              <span v-if="data.semRede" class="etiqueta perigo">sem rede</span>
+              <span v-if="data.no.foraDaUnidade" class="etiqueta" :title="DICA_OUTRA">outra unidade</span>
+              <span
+                v-if="data.desconhecidos"
+                class="etiqueta clicavel"
+                title="MACs nas portas deste switch que não são de nenhum equipamento do inventário: ver na tabela"
+                >{{ data.desconhecidos }} {{ data.desconhecidos === 1 ? 'desconhecido' : 'desconhecidos' }}</span
+              >
+            </div>
+          </div>
+          <span
+            v-if="data.recolhivel"
+            class="alternar"
+            title="Recolher ou expandir o que está atrás"
+          >
+            {{ data.recolhido ? `▸ ${data.atras}` : '▾' }}
+          </span>
+        </div>
+        <Handle :position="Position.Right" type="source" />
+      </template>
+
       <template #node-ativo="{ data }">
         <Handle :position="Position.Left" type="target" />
         <div
@@ -131,7 +183,7 @@
           <div class="min-w-0 flex-1">
             <div class="nome">
               {{ data.no.nome }}
-              <span v-if="data.no.foraDaUnidade" class="detalhe">(outra unidade)</span>
+              <span v-if="data.no.foraDaUnidade" class="detalhe" :title="DICA_OUTRA">· outra unidade</span>
             </div>
             <div class="linha">
               {{
@@ -158,13 +210,9 @@
 
       <template #node-grupo="{ data }">
         <Handle :position="Position.Left" type="target" />
-        <div
-          :class="{ achado: achado === data.chave, tracejado: data.desconhecidos }"
-          :style="borda(data)"
-          class="cartao grupo"
-        >
+        <div :class="{ achado: achado === data.chave }" :style="borda(data)" class="cartao grupo">
           <Icon
-            :icon="data.desconhecidos ? 'ep:question-filled' : 'ep:files'"
+            icon="ep:files"
             :style="{ color: data.algumFora ? COR.fora : COR.sem }"
             class="icone"
           />
@@ -182,28 +230,6 @@
         <Handle :position="Position.Right" type="source" />
       </template>
 
-      <template #node-desconhecido="{ data }">
-        <Handle :position="Position.Left" type="target" />
-        <div :class="{ achado: achado === data.chave }" :title="data.dica" class="cartao tracejado">
-          <Icon :style="{ color: COR.sem }" class="icone" icon="ep:question-filled" />
-          <div class="min-w-0">
-            <div class="nome">{{ data.desc.nome || data.desc.ip || data.desc.mac }}</div>
-            <div class="linha">
-              {{
-                [
-                  data.desc.nome || data.desc.ip ? data.desc.mac : '',
-                  `porta ${data.desc.porta ?? '—'}`
-                ]
-                  .filter(Boolean)
-                  .join(' · ')
-              }}
-            </div>
-            <div class="linha">
-              Não está no inventário<template v-if="data.desc.aleatorio"> · MAC aleatório</template>
-            </div>
-          </div>
-        </div>
-      </template>
     </VueFlow>
   </div>
 
@@ -236,7 +262,7 @@ import ImportarPlanilha from '@/components/ImportarPlanilha/index.vue'
 defineOptions({ name: 'DesenhoTopologia' })
 
 const props = defineProps<{ topologia: Inv.Topologia }>()
-const emit = defineEmits<{ abrir: [id: number]; recarregar: [] }>()
+const emit = defineEmits<{ abrir: [id: number]; recarregar: []; desconhecidos: [switchId: number] }>()
 
 const appStore = useAppStore()
 const message = useMessage()
@@ -261,11 +287,13 @@ const AGRUPAVEIS: Record<string, [string, string]> = {
 }
 const LIMITE_GRUPO = 3
 const TAMANHO: Record<string, [number, number]> = {
-  link: [240, 56],
-  ativo: [240, 66],
-  grupo: [210, 50],
-  desconhecido: [220, 62]
+  link: [260, 60],
+  switch: [270, 84],
+  ativo: [220, 62],
+  grupo: [200, 50]
 }
+const DICA_OUTRA =
+  'Cadastrado em outra unidade no inventário: ou está no caminho até esta, ou a unidade da ficha está errada'
 
 const { viewport, zoomIn, zoomOut, zoomTo, fitView, setCenter, findNode } = useVueFlow(
   `topologia-${props.topologia.deptId}`
@@ -319,8 +347,19 @@ const borda = (d: any) => {
         : cor(d.no?.estado)
   return c ? { borderLeftColor: c, borderLeftWidth: '4px' } : {}
 }
+/** Switch: fundo levemente tingido pelo estado, para saltar aos olhos no meio das máquinas */
+const fundoSwitch = (d: any) => {
+  const c = cor(d.no?.estado) ?? COR.sem
+  return { borderColor: c, borderLeftWidth: '5px', background: `color-mix(in srgb, ${c} 10%, var(--el-bg-color-overlay))` }
+}
+/** Pedaços soltos da árvore (mais de um = ninguém sabe como se ligam): os nomes do topo de cada um */
+const partes = computed(() =>
+  props.topologia.nos
+    .filter((n) => !n.paiId || !porId.value.has(n.paiId))
+    .map((n) => n.nome)
+)
 const corMinimapa = (n: Node) =>
-  n.type === 'ativo'
+  n.type === 'ativo' || n.type === 'switch'
     ? (cor(n.data.no.estado) ?? COR.sem)
     : n.type === 'grupo' && n.data.algumFora
       ? COR.fora
@@ -331,18 +370,20 @@ const corMinimapa = (n: Node) =>
 // ---------------------------------------------------------------- estrutura visível
 interface Elemento {
   chave: string
-  tipo: 'link' | 'ativo' | 'grupo' | 'desconhecido'
+  tipo: 'link' | 'switch' | 'ativo' | 'grupo'
   pai?: string
   semRede?: boolean
+  /** Ligação não confirmada pelas portas (do link até um pedaço solto da árvore) */
+  incerta?: boolean
   no?: Inv.NoTopologia
-  desc?: Inv.DesconhecidoTopologia
   titulo?: string
   subtitulo?: string
   dica?: string
   estado?: number | null
   aberto?: boolean
   algumFora?: boolean
-  desconhecidos?: boolean
+  /** Quantos MACs desconhecidos nas portas deste switch */
+  desconhecidos?: number
   recolhivel?: boolean
   recolhido?: boolean
   atras?: number
@@ -384,7 +425,6 @@ const estrutura = computed<Elemento[]>(() => {
   const contarAtras = (id: number, vistos = new Set<number>()): number => {
     vistos.add(id)
     return (
-      (desconhecidosDe.get(id)?.length ?? 0) +
       (filhosDe.get(id) ?? [])
         .filter((f) => !vistos.has(f.id))
         .reduce((s, f) => s + 1 + contarAtras(f.id, vistos), 0)
@@ -403,22 +443,24 @@ const estrutura = computed<Elemento[]>(() => {
       .join('\n')
 
   const vistos = new Set<number>()
-  const montar = (n: Inv.NoTopologia, pai: string, semRede: boolean) => {
+  const montar = (n: Inv.NoTopologia, pai: string, semRede: boolean, incerta = false) => {
     vistos.add(n.id)
     const chave = `a:${n.id}`
     const filhos = filtrar((filhosDe.get(n.id) ?? []).filter((f) => !vistos.has(f.id)))
     const desc = desconhecidosDe.get(n.id) ?? []
-    const recolhivel = filhos.length > 0 || desc.length > 0
+    const recolhivel = filhos.length > 0
     const recolhido = recolhivel && recolhidos.has(n.id)
     l.push({
       chave,
-      tipo: 'ativo',
+      tipo: filhos.length || desc.length || n.tipo === 'rede' ? 'switch' : 'ativo',
       pai,
       no: n,
       semRede,
+      incerta,
       dica: dica(n),
       recolhivel,
       recolhido,
+      desconhecidos: desc.length || undefined,
       atras: recolhido ? contarAtras(n.id) : undefined
     })
     if (recolhido) return
@@ -475,37 +517,6 @@ const estrutura = computed<Elemento[]>(() => {
         )
       }
     }
-    if (desc.length) {
-      const g = `g:${n.id}:desconhecidos`
-      l.push({
-        chave: g,
-        tipo: 'grupo',
-        pai: chave,
-        desconhecidos: true,
-        titulo: `${desc.length} ${desc.length === 1 ? 'desconhecido' : 'desconhecidos'}`,
-        subtitulo: 'MACs fora do inventário',
-        aberto: abertos.has(g)
-      })
-      if (abertos.has(g)) {
-        desc.forEach((x) =>
-          l.push({
-            chave: `d:${x.switchId}:${x.mac}`,
-            tipo: 'desconhecido',
-            pai: g,
-            desc: x,
-            dica: [
-              `MAC ${x.mac}${x.aleatorio ? ' (aleatório: Wi-Fi ou máquina virtual)' : ''}`,
-              x.ip ? `IP ${x.ip}` : '',
-              x.nome ? `Nome: ${x.nome}` : '',
-              x.fabricante ? `Fabricante: ${x.fabricante}` : '',
-              `Porta ${x.porta ?? '—'} de ${x.switchNome ?? ''}`
-            ]
-              .filter(Boolean)
-              .join('\n')
-          })
-        )
-      }
-    }
   }
 
   const link = t.link
@@ -521,7 +532,8 @@ const estrutura = computed<Elemento[]>(() => {
     estado: link?.estado
   })
   const linkFora = link?.estado === 0
-  for (const n of filtrar(filhosDe.get(undefined) ?? [])) montar(n, 'link', linkFora)
+  const raizes = filtrar(filhosDe.get(undefined) ?? [])
+  for (const n of raizes) montar(n, 'link', linkFora, raizes.length > 1)
   return l
 })
 
@@ -581,17 +593,16 @@ const arestas = computed<Edge[]>(() => {
   return estrutura.value
     .filter((e) => e.pai)
     .map((e) => {
-      const semRede = e.semRede && e.tipo !== 'desconhecido'
       return {
         id: `${e.pai}>${e.chave}`,
         source: e.pai!,
         target: e.chave,
         type: 'default',
-        style: semRede
+        style: e.semRede
           ? { stroke: COR.fora, strokeWidth: 1.5, strokeDasharray: '6 4' }
-          : e.tipo === 'desconhecido' || e.desconhecidos
+          : e.incerta
             ? { stroke: linha, strokeWidth: 1, strokeDasharray: '4 4' }
-            : { stroke: linha, strokeWidth: 1.5 }
+            : { stroke: linha, strokeWidth: e.tipo === 'switch' ? 2.5 : 1.5 }
       }
     })
 })
@@ -687,8 +698,9 @@ const clicar = ({ node, event }: NodeMouseEvent) => {
   if (e.tipo === 'grupo') {
     if (abertos.has(e.chave)) abertos.delete(e.chave)
     else abertos.add(e.chave)
-  } else if (e.tipo === 'ativo' && e.no) {
-    if (noAlternar && e.recolhivel) {
+  } else if ((e.tipo === 'ativo' || e.tipo === 'switch') && e.no) {
+    if ((event.target as HTMLElement | null)?.closest?.('.clicavel')) emit('desconhecidos', e.no.id)
+    else if (noAlternar && e.recolhivel) {
       if (recolhidos.has(e.no.id)) recolhidos.delete(e.no.id)
       else recolhidos.add(e.no.id)
     } else emit('abrir', e.no.id)
@@ -701,7 +713,8 @@ const primeiraVez = () => {
   ajustado = true
   ajustar()
 }
-const ajustar = () => fitView({ padding: 0.12, maxZoom: 1, duration: 200 })
+// nunca abaixo de 35%: menor que isso ninguém lê os cartões (o resto se alcança arrastando o fundo)
+const ajustar = () => fitView({ padding: 0.12, maxZoom: 1, minZoom: 0.35, duration: 200 })
 
 const chavesGrupos = () => estrutura.value.filter((e) => e.tipo === 'grupo').map((e) => e.chave)
 const expandirTudo = async () => {
@@ -724,10 +737,7 @@ const recolherTudo = () => {
     nivel.set(n.id, v)
     return v
   }
-  const temAtras = new Set<number>([
-    ...t.nos.filter((n) => n.paiId).map((n) => n.paiId!),
-    ...t.desconhecidos.map((x) => x.switchId)
-  ])
+  const temAtras = new Set<number>(t.nos.filter((n) => n.paiId).map((n) => n.paiId!))
   const candidatos = t.nos.filter((n) => temAtras.has(n.id))
   const fundo = candidatos.filter((n) => nivelDe(n) >= 2)
   ;(fundo.length ? fundo : candidatos).forEach((n) => recolhidos.add(n.id))
@@ -772,7 +782,7 @@ const opcoesLocalizar = computed(() => [
   })),
   ...props.topologia.desconhecidos.map((x) => ({
     valor: `d:${x.switchId}:${x.mac}`,
-    rotulo: [x.mac, x.ip, x.nome, '(desconhecido)'].filter(Boolean).join(' · ')
+    rotulo: [x.mac, x.ip, x.nome, '(desconhecido: na tabela)'].filter(Boolean).join(' · ')
   }))
 ])
 /** Abre o caminho até o item (switches recolhidos e grupo), centraliza nele e o destaca */
@@ -781,6 +791,12 @@ const localizar = async (valor?: string) => {
   // a:<id> ou d:<switch>:<mac> (o MAC também tem dois-pontos: só os dois primeiros pedaços importam)
   const [tipo, a] = valor.split(':')
   const alvo = tipo === 'a' ? porId.value.get(Number(a)) : undefined
+  if (tipo === 'd') {
+    // desconhecido não é desenhado: mostra o switch dele e a tabela filtrada
+    emit('desconhecidos', Number(a))
+    achado.value = `a:${a}`
+    valor = achado.value
+  }
   const switchId = tipo === 'd' ? Number(a) : alvo?.paiId
   if (
     soProblemas.value &&
@@ -789,8 +805,7 @@ const localizar = async (valor?: string) => {
     !props.topologia.desconhecidos.some((x) => x.switchId === alvo.id)
   )
     soProblemas.value = false
-  if (tipo === 'd') abertos.add(`g:${a}:desconhecidos`)
-  else if (alvo && switchId) abertos.add(`g:${switchId}:${alvo.tipo}`)
+  if (alvo && switchId) abertos.add(`g:${switchId}:${alvo.tipo}`)
   if (alvo) recolhidos.delete(alvo.id)
   for (let id = switchId, n = 0; id && n < 50; id = porId.value.get(id)?.paiId, n++)
     recolhidos.delete(id)
@@ -832,22 +847,48 @@ defineExpose({ localizar })
   box-shadow: var(--el-box-shadow-lighter);
 }
 .cartao.link {
-  min-height: 56px;
+  width: 260px;
+  min-height: 60px;
 }
-.cartao.grupo {
-  width: 210px;
-  min-height: 50px;
+.cartao.switch {
+  width: 270px;
+  min-height: 84px;
+  padding: 10px 12px;
 }
-.cartao.tracejado {
+.cartao.switch .nome {
+  font-size: 13px;
+}
+.cartao.switch .icone {
+  font-size: 24px;
+}
+.cartao:not(.switch):not(.link):not(.grupo) {
   width: 220px;
   min-height: 62px;
-  border-style: dashed;
-  cursor: default;
 }
-.cartao.grupo.tracejado {
-  width: 210px;
-  min-height: 50px;
+.etiqueta {
+  padding: 0 6px;
+  border-radius: 8px;
+  background: var(--el-fill-color);
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--el-text-color-regular);
+  white-space: nowrap;
+}
+.etiqueta.perigo {
+  background: var(--el-color-danger-light-9);
+  color: var(--el-color-danger);
+}
+.etiqueta.clicavel {
   cursor: pointer;
+  text-decoration: underline dotted;
+}
+.etiqueta.clicavel:hover {
+  background: var(--el-fill-color-darker);
+}
+.cartao.grupo {
+  width: 200px;
+  min-height: 50px;
+  border-style: dashed;
 }
 .cartao.achado {
   outline: 3px solid var(--el-color-primary);
